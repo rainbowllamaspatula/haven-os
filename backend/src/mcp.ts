@@ -62,7 +62,12 @@ export const haServer = async (env: Env): Promise<McpServer> => ({
 // the one it speaks and we echo that back on every later request.
 const PROTOCOL_VERSION = "2025-06-18";
 
-type Session = { sessionId: string | null; protocolVersion: string };
+type Session = {
+	sessionId: string | null;
+	protocolVersion: string;
+	/** Advertised tool names (tools/list), fetched lazily once per session. */
+	toolNames?: Promise<string[] | null>;
+};
 
 // Handshake cache, keyed by server URL, per isolate — lives as long as the
 // isolate does.
@@ -227,6 +232,56 @@ export async function pingMcp(server: McpServer): Promise<{ ok: boolean; detail:
 	}
 }
 
+/**
+ * Map a curated bare name (GetLiveContext, HassTurnOn) onto the name the
+ * server actually advertises. HA core 2026.9 began namespacing its MCP tools
+ * by LLM API / domain (homeassistant__GetLiveContext, intent__HassTurnOn,
+ * light__HassLightSet), which broke every bare-name call ("Tool not found").
+ * Exact match wins; otherwise the unique `<prefix>__<name>` match. Anything
+ * ambiguous or unknown passes through unchanged so the server's own error
+ * speaks. Exported for tests.
+ */
+export function resolveToolName(tool: string, advertised: string[] | null): string {
+	if (!advertised || advertised.includes(tool)) return tool;
+	const hits = advertised.filter((n) => n.endsWith(`__${tool}`));
+	return hits.length === 1 ? hits[0] : tool;
+}
+
+/** tools/list for this session, cached on it. Null on any failure — never throws. */
+function listToolNames(server: McpServer, session: Session): Promise<string[] | null> {
+	session.toolNames ??= (async () => {
+		try {
+			const names: string[] = [];
+			let cursor: string | undefined;
+			do {
+				const id = ++rpcId;
+				const res = await post(
+					server,
+					{ jsonrpc: "2.0", id, method: "tools/list", params: cursor ? { cursor } : {} },
+					session,
+				);
+				if (!res.ok) return null;
+				const msg = parseJsonRpc(await res.text(), res.headers.get("content-type") ?? "", id);
+				const tools = msg?.result?.tools;
+				if (!Array.isArray(tools)) return null;
+				for (const t of tools as { name?: unknown }[]) {
+					if (typeof t.name === "string") names.push(t.name);
+				}
+				const next = msg?.result?.nextCursor;
+				cursor = typeof next === "string" && next ? next : undefined;
+			} while (cursor);
+			return names;
+		} catch {
+			return null;
+		}
+	})().then((names) => {
+		// Don't pin a transient failure to the session — try again next call.
+		if (!names) session.toolNames = undefined;
+		return names;
+	});
+	return session.toolNames;
+}
+
 type McpContentBlock = { type?: string; text?: string };
 
 function flattenResult(result: Record<string, unknown>): string {
@@ -252,14 +307,16 @@ export async function callMcpTool(
 	try {
 		let session = await ensureSession(server);
 		const id = ++rpcId;
-		const body = {
-			jsonrpc: "2.0",
-			id,
-			method: "tools/call",
-			params: { name: tool, arguments: args },
+		const call = async (s: Session) => {
+			const name = resolveToolName(tool, await listToolNames(server, s));
+			return post(
+				server,
+				{ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } },
+				s,
+			);
 		};
 
-		let res = await post(server, body, session);
+		let res = await call(session);
 		// 404 on a cached session = the server dropped it (spec). 401/403 = the
 		// session predates a token rotation (the Fuse Box rotates HA_TOKEN now)
 		// and the server invalidated it. Either way: one clean retry with a
@@ -267,7 +324,7 @@ export async function callMcpTool(
 		if ((res.status === 404 || res.status === 401 || res.status === 403) && sessions.has(server.url)) {
 			sessions.delete(server.url);
 			session = await ensureSession(server);
-			res = await post(server, body, session);
+			res = await call(session);
 		}
 		if (!res.ok) return err(await httpFailure(server, res));
 
