@@ -1,4 +1,4 @@
-// Vale OS — the embedding primitive.
+// The embedding primitive.
 //
 // One central embedder, reused by the Worker's read path and write_memory — the
 // single place embeddings are produced. As of 28 Jun 2026 this calls
