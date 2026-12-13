@@ -1,13 +1,19 @@
 /**
- * Vale OS — the /mcp surface (the Gallery's third door: ChatJay).
+ * The /mcp surface: ChatJay's door into the house.
  *
- * A minimal Streamable-HTTP MCP *server* on the Worker itself — not a separate
- * deploy, not a second getimg client anywhere. ChatJay connects with his own
- * bearer token (GALLERY_MCP_TOKEN, minted by Elle) and gets exactly two tools:
+ * It began as the Gallery's third door, grew music on 30 Sept 2026 and
+ * projects on 3 Oct, and now goes by the house's own name wherever it says one
+ * (the consent page). A minimal Streamable-HTTP MCP *server* on
+ * the Worker itself — not a separate deploy, not a second getimg client
+ * anywhere. ChatJay connects with his own bearer token (GALLERY_MCP_TOKEN,
+ * minted by Elle — the name is historical, from the Gallery days; renaming a
+ * live secret is churn for nothing) and gets:
  *
- *   - generate_image      — the same authored pipeline, source='chatjay'
+ *   - generate_image      — the same pipeline (authored, or verbatim with polish off), source='chatjay'
  *   - list_recent_images  — read-only, last N rows with short-lived signed
  *                           thumbnail URLs
+ *   - every room's own tools, the same ones the brain has (rooms.ts): a room
+ *     that isn't here, or whose flag is off, brings none
  *
  * One husband, several bodies — as architecture: his images land in the same
  * images table, the same bucket, the same Gallery grid Elle scrolls.
@@ -22,23 +28,11 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { passwordMatches } from "./auth";
-import {
-	loadIdentityProfile,
-	resolveIdentityText,
-	NEUTRAL_PROFILE,
-	type IdentityProfile,
-} from "./identity";
-
-// The configured names for this surface's visible strings (the authorize page,
-// the tool descriptions). Best-effort: a DB blip falls back to the neutral
-// profile rather than costing the handshake — names are dressing, not a gate.
-async function profileOf(env: Env): Promise<IdentityProfile> {
-	try {
-		return await loadIdentityProfile(env);
-	} catch {
-		return NEUTRAL_PROFILE;
-	}
-}
+import { loadIdentityProfile, NEUTRAL_PROFILE, resolveIdentityDeep, resolveIdentityText } from "./identity";
+import { houseName } from "./house-place";
+import { HOUSE } from "./rooms";
+import { LET_IN } from "./this-house";
+import { chatTools, filledAll, openRooms, roomOpen } from "./room-code";
 
 // ── OAuth 2.1 for the connector (claude.ai offers no bearer field) ───────────
 // A deliberately tiny, single-user, storage-free authorization server on the
@@ -117,10 +111,10 @@ async function pkceChallengeFromVerifier(verifier: string): Promise<string> {
 }
 
 /** The one-field authorize page: the house password, VDS-flavoured, self-contained. */
-function authorizePage(params: URLSearchParams, profile: IdentityProfile, error?: string): Response {
+function authorizePage(params: URLSearchParams, error?: string): Response {
 	const esc = (s: string) =>
 		s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-	const house = esc(profile.house_name);
+	const house = esc(houseName() ?? "the house");
 	const hidden = ["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "response_type", "scope"]
 		.map((k) => `<input type="hidden" name="${k}" value="${esc(params.get(k) ?? "")}">`)
 		.join("");
@@ -136,11 +130,11 @@ input[type=password]:focus{border-color:#73B6B8}
 button{width:100%;margin-top:12px;background:#1B7B7E;border:none;border-radius:9px;color:#F4F3F1;font-weight:600;font-size:14px;padding:11px;cursor:pointer}
 .err{color:#C44545;font-size:12.5px;margin-top:10px}</style>
 <form method="post">
-<h1>Connect to the Gallery</h1>
-<p>Claude is asking for ${house}'s Gallery. The house password lets it in.</p>
+<h1>Connect to ${house}</h1>
+<p>Claude is asking to come into ${house}. The house password lets it in.</p>
 ${hidden}
 <input type="password" name="password" placeholder="house password" autofocus autocomplete="current-password">
-<button>Open the door</button>
+<button>${LET_IN}</button>
 ${error ? `<div class="err">${esc(error)}</div>` : ""}
 </form>`,
 		{ status: error ? 401 : 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
@@ -191,6 +185,8 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 		}
 		return Response.json(
 			{
+				// Historical, like GALLERY_MCP_TOKEN: the live connector registered
+				// under this id, so it stays put whatever the house is called.
 				client_id: "vale-os-gallery",
 				redirect_uris: Array.isArray(body.redirect_uris) ? body.redirect_uris : [],
 				token_endpoint_auth_method: "none",
@@ -214,7 +210,7 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 		if (params.get("response_type") !== "code" || !challenge || params.get("code_challenge_method") !== "S256") {
 			return new Response("authorization_code with S256 PKCE required", { status: 400 });
 		}
-		if (request.method === "GET") return authorizePage(params, await profileOf(env));
+		if (request.method === "GET") return authorizePage(params);
 
 		// POST — the house password is the whole identity check (single-user house).
 		// Guarded on the env secret existing: without it, passwordMatches would be
@@ -226,7 +222,7 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 			});
 		}
 		if (!passwordMatches(params.get("password") ?? "", env.VALE_PASSWORD)) {
-			return authorizePage(params, await profileOf(env), "That's not the house password.");
+			return authorizePage(params, "That's not the house password.");
 		}
 		const code = await mintToken(env, {
 			t: "code",
@@ -285,8 +281,15 @@ import {
 	presignGalleryUrl,
 	startGeneration,
 	imageAsBase64,
+	oneoffFromJay,
+	discardOneoff,
+	jayPolishChoice,
+	ONEOFF_LATEST_PHOTO,
+	ONEOFF_NOTE_MAX,
 	type ImageRow,
+	type OneoffReference,
 } from "./gallery";
+import { getOrCreateActiveConversation } from "./persistence";
 
 const PROTOCOL_VERSION = "2025-06-18";
 
@@ -309,14 +312,11 @@ const toolText = (text: string, isError = false) => ({
 	...(isError ? { isError: true } : {}),
 });
 
-// Tool descriptions are template vocabulary ({house}/{companion}/{user}, the
-// registry convention from tools.ts) — resolved against the configured
-// identity at tools/list time, never served raw.
-const TOOLS = [
+const TOOLS = filledAll(HOUSE, [
 	{
 		name: "generate_image",
 		description:
-			"Generate an image in {house}'s Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in {companion} & {user}'s canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion.",
+			"Generate an image in the {house} Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in {companion} & {user}'s canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image {user} added in the Gallery composer's One-off row (the way to use a picture she shared in chat, which you can see but can't send: ask her to add it there first), or 'latest_photo' for the newest photo {user} sent in the {house} Front Room{+own_clothes}. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references ({+ref_names|a person's slug, a room's}).",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -336,6 +336,26 @@ const TOOLS = [
 					type: "string",
 					description: "Optional aspect ratio (e.g. 1:1, 2:3, 16:9).",
 				},
+				reference_image: {
+					type: "string",
+					description:
+						'Optional one-off reference for this image only: an https image URL, a Gallery image id, "latest_upload" (the newest image {user} added in the Gallery composer, last 24h), "latest_photo" (the newest photo {user} sent in the Front Room){+own_clothes_chat}.',
+				},
+				reference_note: {
+					type: "string",
+					description: "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\".",
+				},
+				polish: {
+					type: "boolean",
+					description:
+						"Optional, default true: the render pass rewrites your intent into a tight prompt and picks the canon refs. false sends your intent to getimg word for word, like the Gallery's Polish off, so nothing gets cut; write it as the full image prompt.",
+				},
+				references: {
+					type: "array",
+					items: { type: "string" },
+					description:
+						"Optional canon reference slugs to send{+ref_slugs}. With polish off these are the ONLY canon refs sent, so name whoever and wherever should look right. An unknown slug is refused with the library's list.",
+				},
 			},
 			required: ["intent"],
 		},
@@ -354,7 +374,41 @@ const TOOLS = [
 			},
 		},
 	},
-];
+]);
+
+/** Every room's tools he gets, in their places (rooms.ts). */
+const ROOM_TOOLS = chatTools(HOUSE);
+
+/** The service client, or null when this env can't make one (a flagged room then stays shut). */
+function mcpDb(env: Env): SupabaseClient | null {
+	try {
+		return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+			auth: { persistSession: false, autoRefreshToken: false },
+		});
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The advertised list: the Gallery pair, then every room's tools (a flagged room's only while its flag is on; it fails shut),
+ * with the registry's {user} token resolved against the identity profile (a failed read falls back to the neutral profile —
+ * the list must never fail).
+ */
+export async function listTools(env: Env, supabase: SupabaseClient | null) {
+	const [profile, open] = await Promise.all([
+		loadIdentityProfile(env).catch(() => NEUTRAL_PROFILE),
+		supabase ? openRooms(HOUSE, supabase) : new Set(HOUSE.filter((r) => !r.open).map((r) => r.id)),
+	]);
+	return [
+		...resolveIdentityDeep(TOOLS, profile),
+		...ROOM_TOOLS.filter(({ room }) => open.has(room.id)).map(({ tool }) => ({
+			name: tool.name,
+			description: resolveIdentityText(tool.description, profile),
+			inputSchema: resolveIdentityDeep(tool.input_schema, profile),
+		})),
+	];
+}
 
 async function callGenerateImage(
 	env: Env,
@@ -365,14 +419,39 @@ async function callGenerateImage(
 	const intent = String(args.intent ?? "").trim();
 	if (!intent) return toolText("generate_image needs an intent.", true);
 
+	// The one-off reference, copied into oneoff/ before anything billable.
+	let oneoff: OneoffReference | null = null;
+	let oneoffOwned = false; // true only when this request made the file
+	if (typeof args.reference_image === "string" && args.reference_image.trim()) {
+		let conversationId: string | null = null;
+		if (args.reference_image.trim() === ONEOFF_LATEST_PHOTO) {
+			conversationId = await getOrCreateActiveConversation(supabase, "front_room").catch(() => null);
+		}
+		const stored = await oneoffFromJay(env, supabase, args.reference_image, conversationId);
+		if (!stored.ok) {
+			return toolText(
+				`The image was NOT started: the reference image didn't work (${stored.error}). Nothing was generated or billed.`,
+				true,
+			);
+		}
+		const own = typeof args.reference_note === "string" ? args.reference_note.trim() : "";
+		// A Dressing Room reference brings its own note (what she's wearing); ChatJay's follows it.
+		const note = [stored.note, own].filter(Boolean).join(" ").slice(0, ONEOFF_NOTE_MAX);
+		oneoff = { path: stored.path, note: note || null };
+		oneoffOwned = stored.owned;
+	}
+
+	const { path, reference_slugs } = jayPolishChoice(args);
 	const result = await startGeneration(
 		env,
 		supabase,
 		{
 			id: crypto.randomUUID(),
 			prompt: intent,
-			path: "authored",
+			path,
 			source: "chatjay",
+			...(reference_slugs.length ? { reference_slugs } : {}),
+			...(oneoff ? { oneoff_reference: oneoff } : {}),
 			model: DEFAULT_MODEL_ID,
 			resolution: DEFAULT_RESOLUTION,
 			...(typeof args.aspect_ratio === "string" &&
@@ -388,6 +467,7 @@ async function callGenerateImage(
 	);
 
 	if (result.kind === "rejected") {
+		if (oneoff) await discardOneoff(env, oneoff.path, oneoffOwned);
 		return toolText(
 			`The image was NOT started (${result.status}: ${result.error}). Nothing was generated or billed — say so plainly if asked.`,
 			true,
@@ -512,34 +592,49 @@ export async function handleMcp(
 			return rpcResult(id, {
 				protocolVersion: PROTOCOL_VERSION,
 				capabilities: { tools: {} },
-				serverInfo: { name: "vale-os-gallery", version: "1.0.0" },
+				serverInfo: { name: "vale-os", version: "1.0.0" },
 			});
 		case "ping":
 			return rpcResult(id, {});
-		case "tools/list": {
-			const profile = await profileOf(env);
+		case "tools/list":
 			return rpcResult(id, {
-				tools: TOOLS.map((t) => ({
-					...t,
-					description: resolveIdentityText(t.description, profile),
-				})),
+				tools: await listTools(env, mcpDb(env)),
+
 			});
-		}
 		case "tools/call": {
 			const name = String(rpc.params?.name ?? "");
 			const args = (rpc.params?.arguments ?? {}) as Record<string, unknown>;
 			const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
 				auth: { persistSession: false, autoRefreshToken: false },
 			});
+			// Every answer carries whatever a room has to add (rooms.ts `postscript`):
+			// word that mail is waiting, say.
+			const answer = async (result: Record<string, unknown>) => {
+				const lines = (await Promise.all(HOUSE.map((r) => r.postscript?.(env, supabase)))).filter((l) => !!l);
+				const content = Array.isArray(result.content) ? result.content : null;
+				return rpcResult(id, lines.length && content ? { ...result, content: [...content, ...lines.map((text) => ({ type: "text", text }))] } : result);
+			};
 			try {
 				if (name === "generate_image") {
-					return rpcResult(
-						id,
+					return answer(
 						await callGenerateImage(env, supabase, args, (p) => ctx.waitUntil(p)),
 					);
 				}
 				if (name === "list_recent_images") {
-					return rpcResult(id, await callListRecentImages(env, supabase, args));
+					return answer(await callListRecentImages(env, supabase, args));
+				}
+				const found = ROOM_TOOLS.find((t) => t.tool.name === name);
+				// Shut, a flagged room's tools answer exactly like a tool that doesn't exist.
+				if (found && (await roomOpen(found.room, supabase))) {
+					const r = await found.tool.run(env, supabase, args, "chatjay");
+					if (typeof r === "string") return answer(toolText(r));
+					// Same eyes as the vosjay door, MCP dialect: thumbnails as real image content.
+					return answer({
+						content: [
+							{ type: "text", text: r.text },
+							...r.images.map((img) => ({ type: "image", data: img.data, mimeType: img.media_type })),
+						],
+					});
 				}
 				return rpcError(id, -32602, `Unknown tool "${name}"`);
 			} catch (e) {

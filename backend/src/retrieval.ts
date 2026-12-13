@@ -1,5 +1,5 @@
 /**
- * Vale OS — semantic memory retrieval.
+ * Semantic memory retrieval.
  *
  * The retrieve-on-relevance half of the memory layer (Memory Architecture §4):
  * embed a small window of the live conversation, find the closest non-core

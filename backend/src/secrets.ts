@@ -1,7 +1,7 @@
 /**
  * The one door to the managed keys — Phase 2B of the Fuse Box brief (v0.3).
  *
- * The six outbound keys live in Cloudflare Secrets Store and reach the Worker
+ * The outbound keys live in Cloudflare Secrets Store and reach the Worker
  * as per-name bindings (wrangler.jsonc `secrets_store_secrets`): async
  * handles, not strings. This accessor is the ONLY place allowed to call
  * `.get()` — no direct binding reads anywhere else, so the rules live here:
@@ -14,6 +14,17 @@
  *  - Fail LOUD, by name. A missing secret throws naming the key and where to
  *    fix it (the Fuse Box keys circuit). Never a fallback to env — a silent
  *    bridge hides a broken migration until 11pm; an error names it at once.
+ *
+ * One scope, not a cache (26 Oct 2026): a sync run reads the same keys dozens
+ * of times — every OPDS page, every write — and the Secrets Store (beta)
+ * failed reads intermittently under that. withSecretScope() gives ONE run its
+ * own map, so each key is read once per run and forgotten when the run ends.
+ * Nothing outlives the run, so a rotation still lands on the next one.
+ * Outside a scope every read goes to the store, as before.
+ *
+ * A read that FAILS is not a missing key: it's retried once, then reported
+ * with the store's own reason. "Missing" is said only when the store answers
+ * with no value — the old catch-all hid the real failure behind "missing".
  *
  * Wrangler-resident secrets (the locks and the plumbing: VALE_PASSWORD,
  * SESSION_SECRET, GALLERY_MCP_TOKEN, SUPABASE_SERVICE_ROLE_KEY, R2 creds,
@@ -31,6 +42,16 @@ export type ManagedKeyName =
 	| "NOTION_TOKEN"
 	| "OPENROUTER_API_KEY";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/** One run's reads (see the header). Never module-level values: a scope per run. */
+const scope = new AsyncLocalStorage<Map<string, string>>();
+
+/** Run fn with its own secret scope: each managed key read at most once inside it. */
+export function withSecretScope<T>(fn: () => Promise<T>): Promise<T> {
+	return scope.run(new Map(), fn);
+}
+
 /** The shape a secrets_store_secrets binding exposes at runtime. */
 type SecretBinding = { get(): Promise<string> };
 
@@ -44,18 +65,50 @@ export async function getSecret(env: Env, name: ManagedKeyName): Promise<string>
 			`${name} has no Secrets Store binding — wrangler.jsonc is missing its secrets_store_secrets entry (or this deploy predates the cutover).`,
 		);
 	}
+	const memo = scope.getStore();
+	const known = memo?.get(name);
+	if (known) return known;
 	let value: string | null = null;
-	try {
-		value = await binding.get();
-	} catch {
-		value = null;
+	let failure: unknown = null;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			value = await binding.get();
+			failure = null;
+			break;
+		} catch (e) {
+			failure = e;
+			if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
+		}
+	}
+	if (failure) {
+		throw new SecretReadError(
+			`${name} couldn't be read from the Secrets Store (it may well exist): ${failure instanceof Error ? failure.message : String(failure)}`,
+		);
 	}
 	if (!value) {
 		throw new Error(
 			`${name} is missing from the Secrets Store — open the Fuse Box keys circuit and set it.`,
 		);
 	}
+	memo?.set(name, value);
 	return value;
+}
+
+/** A failed read, as distinct from an absent key. */
+export class SecretReadError extends Error {}
+
+/**
+ * Present, absent, or unreadable right now. The syncs ask this so a store
+ * blip surfaces as a failed run with its reason, never as a source quietly
+ * treated as "not configured".
+ */
+export async function secretPresence(env: Env, name: ManagedKeyName): Promise<"present" | "absent" | "unreadable"> {
+	try {
+		await getSecret(env, name);
+		return "present";
+	} catch (e) {
+		return e instanceof SecretReadError ? "unreadable" : "absent";
+	}
 }
 
 /**

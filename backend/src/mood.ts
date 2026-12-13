@@ -1,5 +1,5 @@
 /**
- * Vale OS — mood status.
+ * Mood status.
  *
  * Elle sets her mood explicitly; Jay reads it and calibrates. This module owns
  * the taxonomy (the six values + their Jay-calibration), the read/write against
@@ -17,7 +17,7 @@ import { NEUTRAL_PROFILE, resolveIdentityText, type IdentityProfile } from "./id
  * The six values, in display order. ids are the canonical snake_case keys —
  * identifiers, stable across installs (the Décor slot-key ruling); labels may
  * carry {user} tokens resolved from Identity at render (Haven fork), so the
- * baseline mood reads "Just Elle" here and "Just Steff" there.
+ * baseline mood reads "Just Elle" here.
  */
 export const MOODS: { id: string; label: string }[] = [
 	{ id: "just_elle", label: "Just {user}" },

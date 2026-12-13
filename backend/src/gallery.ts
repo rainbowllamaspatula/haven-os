@@ -1,5 +1,5 @@
 /**
- * Vale OS — the Gallery image-generation pipeline (one pipeline, three doors).
+ * The Gallery image-generation pipeline (one pipeline, three doors).
  *
  * Every image in the house comes through here, whoever asked for it:
  *
@@ -27,8 +27,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AwsClient } from "aws4fetch";
 import { fetchWithTimeout } from "./http";
+import { filled } from "./room-code";
+import { roomsHere } from "./rooms-here";
 import { loadIdentityProfile, resolveIdentityText } from "./identity";
 import { getSecret } from "./secrets";
+import { deadAfterSeconds, gaveUpMessage, SWEEP_DEAD_AFTER_S, sweepVerdict } from "./gallery-sweep";
 
 // ── The model catalog — curated and hardcoded (Thu's pattern) ────────────────
 // Adding a model is config, not architecture — this list grew from one to five
@@ -99,6 +102,152 @@ export const DEFAULT_ASPECT_RATIO = "1:1";
 export const modelSpec = (id: string): ModelSpec | undefined =>
 	MODEL_CATALOG.find((m) => m.id === id);
 
+// ── Elle's shown models (24 Oct 2026) — picked from getimg's live list ───────
+// The catalog above stays the house default and the Jays' door (they only ever
+// use NB2). On top of it, Elle picks up to five models from GET /v2/models in
+// the Fuse Box; those become the composer's chips, in her order, the first
+// one preselected. Each pick is stored as a full spec snapshot from the live
+// list, so generating never waits on a models call, and re-saving refreshes
+// the snapshot. No row (or an unreadable one) means the curated five.
+
+export const SHOWN_MODELS_KEY = "gallery.shown_models";
+export const MAX_SHOWN_MODELS = 5;
+
+/** One entry of getimg's live list, as the Fuse Box picker shows it. */
+export type AvailableModel = ModelSpec & {
+	/** Cheapest active per-image rate, e.g. "0.0400" (USD); null when getimg lists none. */
+	fromPrice: string | null;
+};
+
+type GetimgModelRaw = {
+	id?: unknown;
+	name?: unknown;
+	type?: unknown;
+	supported_aspect_ratios?: unknown;
+	supported_resolutions?: unknown;
+	supported_references?: unknown;
+	pricing?: { rates?: unknown };
+};
+
+const strings = (v: unknown): string[] =>
+	Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length > 0) : [];
+
+/** Map one raw /v2/models entry to a spec; null for video or malformed entries. */
+export function specFromGetimg(raw: GetimgModelRaw): AvailableModel | null {
+	if (typeof raw?.id !== "string" || !raw.id) return null;
+	if (raw.type !== undefined && raw.type !== "image") return null;
+	const aspectRatios = strings(raw.supported_aspect_ratios);
+	const resolutions = strings(raw.supported_resolutions);
+	if (!aspectRatios.length || !resolutions.length) return null;
+	const refs = raw.supported_references as Record<string, unknown> | undefined;
+	const maxRefs = typeof refs?.reference_image === "number" ? Math.max(0, Math.floor(refs.reference_image)) : 0;
+	const rates = Array.isArray(raw.pricing?.rates) ? (raw.pricing.rates as { unit_price?: unknown }[]) : [];
+	const prices = rates.map((r) => Number(r.unit_price)).filter((n) => Number.isFinite(n));
+	return {
+		id: raw.id,
+		label: typeof raw.name === "string" && raw.name ? raw.name : raw.id,
+		aspectRatios,
+		resolutions,
+		maxRefs,
+		fromPrice: prices.length ? Math.min(...prices).toFixed(4) : null,
+	};
+}
+
+/** getimg's live image-model list. Free (the same call the Keys test makes). */
+export async function fetchAvailableModels(env: Env): Promise<AvailableModel[]> {
+	const key = await getSecret(env, "GETIMG_API_KEY");
+	const res = await fetchWithTimeout(
+		"https://api.getimg.ai/v2/models?type=image",
+		{ headers: { Authorization: `Bearer ${key}` } },
+		{ service: "getimg" },
+	);
+	if (!res.ok) throw new Error(`getimg ${res.status}: ${await res.text()}`);
+	const body = (await res.json()) as unknown;
+	// The docs say a bare array; tolerate a { data: [...] } wrapper too.
+	const list = Array.isArray(body) ? body : Array.isArray((body as { data?: unknown })?.data) ? (body as { data: unknown[] }).data : [];
+	return list
+		.map((m) => specFromGetimg(m as GetimgModelRaw))
+		.filter((m): m is AvailableModel => m !== null)
+		.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** A stored snapshot back to specs; null when the row is missing or unusable. */
+export function parseShownModels(value: unknown): ModelSpec[] | null {
+	if (!Array.isArray(value)) return null;
+	const specs: ModelSpec[] = [];
+	for (const v of value) {
+		const m = v as Partial<ModelSpec>;
+		if (
+			typeof m?.id === "string" &&
+			typeof m.label === "string" &&
+			Array.isArray(m.aspectRatios) &&
+			m.aspectRatios.length > 0 &&
+			Array.isArray(m.resolutions) &&
+			m.resolutions.length > 0 &&
+			typeof m.maxRefs === "number" &&
+			!specs.some((s) => s.id === m.id)
+		) {
+			specs.push({
+				id: m.id,
+				label: m.label,
+				aspectRatios: strings(m.aspectRatios),
+				resolutions: strings(m.resolutions),
+				maxRefs: m.maxRefs,
+			});
+		}
+	}
+	return specs.length ? specs.slice(0, MAX_SHOWN_MODELS) : null;
+}
+
+/** Elle's chosen models from preferences, or null (no row / unreadable). */
+export async function loadShownModels(supabase: SupabaseClient): Promise<ModelSpec[] | null> {
+	const { data, error } = await supabase.from("preferences").select("value").eq("key", SHOWN_MODELS_KEY).maybeSingle();
+	if (error) {
+		console.error("gallery.shown_models read failed:", error.message);
+		return null;
+	}
+	return parseShownModels(data?.value);
+}
+
+/** The composer's chips: Elle's picks, or the curated catalog. */
+export async function loadGalleryModels(supabase: SupabaseClient): Promise<ModelSpec[]> {
+	return (await loadShownModels(supabase)) ?? MODEL_CATALOG;
+}
+
+/**
+ * The spec a generation runs against: her picks first (their live snapshot
+ * wins), then the curated catalog, so a retry on a model she has since
+ * unpicked still works when the catalog knows it.
+ */
+export async function resolveModelSpec(supabase: SupabaseClient, id: string): Promise<ModelSpec | undefined> {
+	const shown = await loadShownModels(supabase);
+	return shown?.find((m) => m.id === id) ?? modelSpec(id);
+}
+
+/**
+ * Validate a pick list against the live list: 1–5 distinct ids, each one
+ * getimg lists right now. Returns the specs to store, in her order.
+ */
+export function pickShownModels(
+	ids: unknown,
+	available: AvailableModel[],
+): { ok: true; models: ModelSpec[] } | { ok: false; error: string } {
+	if (!Array.isArray(ids) || ids.some((i) => typeof i !== "string")) {
+		return { ok: false, error: "ids must be an array of model ids." };
+	}
+	const unique = [...new Set(ids as string[])];
+	if (unique.length < 1 || unique.length > MAX_SHOWN_MODELS) {
+		return { ok: false, error: `Pick between 1 and ${MAX_SHOWN_MODELS} models.` };
+	}
+	const models: ModelSpec[] = [];
+	for (const id of unique) {
+		const m = available.find((a) => a.id === id);
+		if (!m) return { ok: false, error: `getimg doesn't list '${id}' any more.` };
+		models.push({ id: m.id, label: m.label, aspectRatios: m.aspectRatios, resolutions: m.resolutions, maxRefs: m.maxRefs });
+	}
+	return { ok: true, models };
+}
+
 // ── Storage layout in the gallery bucket ────────────────────────────────────
 // Never public: Elle's grid reads through the session-gated Worker route, and
 // getimg reads references through short-lived presigned URLs (below). The
@@ -106,6 +255,32 @@ export const modelSpec = (id: string): ModelSpec | undefined =>
 // names its own bucket, so a name in code would be our house in theirs.
 export const imageKey = (id: string) => `images/${id}.png`;
 export const thumbKey = (id: string) => `thumbs/${id}_thumb.webp`;
+
+// ── One-off references (27 Oct 2026) ────────────────────────────────────────
+// One extra reference image for ONE generation: an object, a place, an outfit,
+// a pose, anything that isn't canon. It rides alongside the canon refs, counts
+// against the model's reference cap, and never joins gallery_references. The
+// bytes live under oneoff/ (keys minted server-side, same shape enforced on the
+// way back in); the row keeps { path, note } so retry, the sweeper, and Elle's
+// "Use prompt" all carry it along. Several rows may share one object, so
+// delete removes it only with the last row that uses it.
+export const ONEOFF_PREFIX = "oneoff/";
+export const ONEOFF_KEY_RX =
+	/^oneoff\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|jpg|png)$/;
+export const ONEOFF_TYPES: Record<string, string> = {
+	"image/webp": "webp",
+	"image/jpeg": "jpg",
+	"image/png": "png",
+};
+// getimg caps each reference fetch at 10 MiB (learned live, 17 Jul).
+export const REF_MAX_BYTES = 10 * 1024 * 1024;
+export const ONEOFF_NOTE_MAX = 300;
+// The render pass LOOKS at the one-off when it fits Anthropic's base64 image
+// limit (5 MB encoded ≈ 3.75 MB raw); bigger ones go in as a text hint only.
+const ONEOFF_VISION_MAX_BYTES = 3_750_000;
+
+/** The one-off reference a generation carries: its object and what it shows. */
+export type OneoffReference = { path: string; note?: string | null };
 
 // getimg fetches reference images by URL during the generation, so each ref
 // gets a presigned GET that self-expires (Thu's REFERENCE_URL_TTL pattern).
@@ -197,9 +372,10 @@ export type GalleryReference = {
 /** An images row (the table's shape, as every door reads it). */
 export type ImageRow = {
 	id: string;
-	source: "elle" | "vosjay" | "chatjay";
+	/** Which door — 'import' is the back catalogue (Phase 2), never a generator. */
+	source: "elle" | "vosjay" | "chatjay" | "import";
 	status: "pending" | "complete" | "error";
-	path: "verbatim" | "authored";
+	path: "verbatim" | "authored" | "imported";
 	error: string | null;
 	prompt_raw: string;
 	prompt_rendered: string | null;
@@ -213,13 +389,43 @@ export type ImageRow = {
 	height: number | null;
 	cost: number | null;
 	reference_images: { slug: string; role: string }[] | null;
+	/** The one-off (non-canon) reference this generation carried, if any. */
+	oneoff_reference: OneoffReference | null;
 	tags: string[];
 	favourite: boolean;
 	conversation_id: string | null;
 	created_at: string;
 	completed_at: string | null;
 	attempted_at: string;
+	/** How many times the sweeper has started this picture again (gallery-sweep.ts). */
+	sweep_attempts?: number | null;
+	// ── Phase 2 (back catalogue) ──
+	origin: ImageOrigin;
+	origin_ref: string | null;
+	original_created_at: string | null;
+	/** coalesce(original_created_at, created_at) — generated; the grid's order. */
+	sort_at: string;
+	file_hash: string | null;
+	prompt_known: boolean;
+	prompt_author: string | null;
+	subjects: string[];
+	title: string | null;
+	notes: string | null;
+	generation_params: Record<string, unknown> | null;
+	parent_image_id: string | null;
 };
+
+/** Where an image was actually made — `source` stays "which door". */
+export const IMAGE_ORIGINS = [
+	"vale_os",
+	"sora",
+	"flux_local",
+	"getimg_app",
+	"cadence",
+	"creation_hq",
+	"unknown",
+] as const;
+export type ImageOrigin = (typeof IMAGE_ORIGINS)[number];
 
 /** What a door asks for. `path` is the fence: verbatim sends prompt untouched. */
 export type GenerateRequest = {
@@ -231,6 +437,8 @@ export type GenerateRequest = {
 	aspect_ratio?: string;
 	resolution?: string;
 	reference_slugs?: string[];
+	/** One extra non-canon reference, already stored under oneoff/. */
+	oneoff_reference?: OneoffReference | null;
 	conversation_id?: string | null;
 	/** Authored-path hints (the generate_image tool's optional args). */
 	mood?: string;
@@ -397,7 +605,15 @@ async function renderImagePrompt(
 	const libraryBlock = library
 		.map((r) => `- ${r.slug} (${r.kind}) — ${r.display_name}: ${r.description}`)
 		.join("\n");
+	const oneoff = req.oneoff_reference ?? null;
+	// The one-off takes a reference slot, so the library budget shrinks by one.
+	const slugSpec = oneoff ? { ...spec, maxRefs: Math.max(0, spec.maxRefs - 1) } : spec;
 	const hints = [
+		oneoff
+			? `A one-off reference image is attached alongside the library refs (it is NOT in the library and needs no slug)` +
+				(oneoff.note ? `. It shows: ${oneoff.note}` : "") +
+				`. Use it as the intent says, and choose at most ${slugSpec.maxRefs} library slugs.`
+			: null,
 		req.mood ? `Mood: ${req.mood}` : null,
 		req.location ? `Location: ${req.location}` : null,
 		req.aspect_ratio ? `Requested aspect ratio: ${req.aspect_ratio}` : null,
@@ -408,7 +624,11 @@ async function renderImagePrompt(
 
 	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
 	const renderSystemPrompt = await loadGalleryRenderPrompt(env);
-	const callOnce = async (userContent: string): Promise<RenderedPrompt> => {
+	// The render pass sees the one-off itself when it can, so the prompt it
+	// writes describes the actual object/place/outfit, not a guess.
+	const visionBlock = oneoff ? await oneoffVisionBlock(env, oneoff.path) : null;
+	const callOnce = async (userText: string): Promise<RenderedPrompt> => {
+		const userContent = visionBlock ? [visionBlock, { type: "text", text: userText }] : userText;
 		const res = await fetchWithTimeout(
 			"https://api.anthropic.com/v1/messages",
 			{
@@ -494,7 +714,7 @@ async function renderImagePrompt(
 	return repairRenderedPrompt(
 		out,
 		library,
-		spec,
+		slugSpec,
 		req.reference_slugs ?? [],
 		req.aspect_ratio ?? DEFAULT_ASPECT_RATIO,
 	);
@@ -554,8 +774,8 @@ export async function startGeneration(
 		return { kind: "rejected", status: 400, error: "path must be 'verbatim' or 'authored'" };
 	}
 
-	// 2. Model + options against the catalog.
-	const spec = modelSpec(req.model ?? DEFAULT_MODEL_ID);
+	// 2. Model + options against the catalog (Elle's picks, then the curated five).
+	const spec = await resolveModelSpec(supabase, req.model ?? DEFAULT_MODEL_ID);
 	if (!spec) return { kind: "rejected", status: 400, error: `unknown model '${req.model}'` };
 	const resolution = req.resolution ?? DEFAULT_RESOLUTION;
 	if (!spec.resolutions.includes(resolution)) {
@@ -567,8 +787,28 @@ export async function startGeneration(
 
 	// 3. References: exist, active, within the model's cap — before any spend.
 	const slugs = [...new Set(req.reference_slugs ?? [])];
-	if (slugs.length > spec.maxRefs) {
-		return { kind: "rejected", status: 400, error: `at most ${spec.maxRefs} references (${spec.label})` };
+	const oneoff = req.oneoff_reference ?? null;
+	if (oneoff) {
+		if (typeof oneoff.path !== "string" || !ONEOFF_KEY_RX.test(oneoff.path)) {
+			return { kind: "rejected", status: 400, error: "oneoff_reference.path isn't a one-off reference key" };
+		}
+		if (oneoff.note != null && (typeof oneoff.note !== "string" || oneoff.note.length > ONEOFF_NOTE_MAX)) {
+			return { kind: "rejected", status: 400, error: `oneoff_reference.note must be at most ${ONEOFF_NOTE_MAX} characters` };
+		}
+		if (spec.maxRefs === 0) {
+			return {
+				kind: "rejected",
+				status: 400,
+				error: `${spec.label} can't take reference images — pick another model or drop the one-off`,
+			};
+		}
+	}
+	if (slugs.length + (oneoff ? 1 : 0) > spec.maxRefs) {
+		return {
+			kind: "rejected",
+			status: 400,
+			error: `at most ${spec.maxRefs} references (${spec.label})${oneoff ? " — the one-off counts as one" : ""}`,
+		};
 	}
 	let library: GalleryReference[];
 	try {
@@ -579,7 +819,20 @@ export async function startGeneration(
 	const known = new Set(library.map((r) => r.slug));
 	const missing = slugs.filter((s) => !known.has(s));
 	if (missing.length) {
-		return { kind: "rejected", status: 400, error: `unknown or inactive references: ${missing.join(", ")}` };
+		return {
+			kind: "rejected",
+			status: 400,
+			error: `unknown or inactive references: ${missing.join(", ")} (the library has: ${[...known].join(", ") || "nothing"})`,
+		};
+	}
+	if (oneoff) {
+		try {
+			if (!(await env.GALLERY.head(oneoff.path))) {
+				return { kind: "rejected", status: 400, error: "the one-off reference isn't uploaded" };
+			}
+		} catch (e) {
+			return { kind: "rejected", status: 500, error: (e as Error).message };
+		}
 	}
 
 	// 4. UUID shape — cheap, and a malformed id would only fail at insert after billing.
@@ -614,6 +867,7 @@ export async function startGeneration(
 			resolution,
 			output_format: "png",
 			reference_images: slugs.length ? slugs.map((s) => ({ slug: s, role: "reference_image" })) : null,
+			oneoff_reference: oneoff ? { path: oneoff.path, note: oneoff.note?.trim() || null } : null,
 			conversation_id: req.conversation_id ?? null,
 		})
 		.select("*")
@@ -656,7 +910,7 @@ async function completeGeneration(
 			finalPrompt = rendered.prompt;
 			slugs = rendered.reference_slugs;
 			aspect = rendered.aspect_ratio;
-			await supabase
+			const noted = await supabase
 				.from("images")
 				.update({
 					prompt_rendered: finalPrompt,
@@ -666,6 +920,9 @@ async function completeGeneration(
 						: null,
 				})
 				.eq("id", req.id);
+			// Logged, not fatal: the picture is still worth making. Without the
+			// log, a finished image with no recorded prompt had no explanation.
+			if (noted.error) console.error(`gallery: ${req.id} rendered prompt not recorded: ${noted.error.message}`);
 		}
 
 		// getimg caps each reference fetch at 10 MiB (learned live, 17 Jul: an
@@ -673,7 +930,14 @@ async function completeGeneration(
 		// BEFORE presigning so an oversized ref fails pre-bill with its name,
 		// not as an opaque provider error.
 		const bySlug = new Map(library.map((r) => [r.slug, r]));
-		const REF_MAX_BYTES = 10 * 1024 * 1024;
+		const oneoff = req.oneoff_reference ?? null;
+		if (oneoff) {
+			const head = await env.GALLERY.head(oneoff.path);
+			if (!head) throw new Error("the one-off reference has no object in the bucket");
+			if (head.size > REF_MAX_BYTES) {
+				throw new Error(`the one-off reference is ${head.size} bytes — getimg caps reference fetches at ${REF_MAX_BYTES}`);
+			}
+		}
 		for (const s of slugs) {
 			const head = await env.GALLERY.head(bySlug.get(s)!.storage_path);
 			if (!head) throw new Error(`reference '${s}' has no object in the bucket`);
@@ -684,10 +948,10 @@ async function completeGeneration(
 			}
 		}
 
-		// Presign each reference for getimg's fetch — five-minute self-expiring URLs.
-		const refUrls = await Promise.all(
-			slugs.map((s) => presignGalleryUrl(env, bySlug.get(s)!.storage_path)),
-		);
+		// Presign each reference for getimg's fetch — five-minute self-expiring
+		// URLs. Canon first, the one-off last.
+		const refPaths = [...slugs.map((s) => bySlug.get(s)!.storage_path), ...(oneoff ? [oneoff.path] : [])];
+		const refUrls = await Promise.all(refPaths.map((p) => presignGalleryUrl(env, p)));
 
 		const res = await fetchWithTimeout(
 			"https://api.getimg.ai/v2/images/generations",
@@ -758,24 +1022,34 @@ async function completeGeneration(
 	} catch (e) {
 		const why = e instanceof Error ? e.message : String(e);
 		console.error(`gallery: ${req.id} failed: ${why}`);
-		await supabase
+		const marked = await supabase
 			.from("images")
 			.update({ status: "error", error: why, completed_at: new Date().toISOString() })
 			.eq("id", req.id);
+		// If this fails the row stays "pending", and the sweeper will try the
+		// (paid) generation again. Nothing more can be done from here, but it
+		// must at least be in the log.
+		if (marked.error) console.error(`gallery: ${req.id} failed AND could not be marked as failed (it will be retried): ${marked.error.message}`);
 	}
 }
 
-/** Rebuild the GenerateRequest a row was born from — retry and the sweeper both re-drive rows this way. */
+/**
+ * Rebuild the GenerateRequest a row was born from — retry and the sweeper both
+ * re-drive rows this way. Imports never get here: they land `complete`, and
+ * retry refuses them outright (a re-run of an old prompt is part 2's job, on a
+ * NEW row with parent_image_id — never a re-bill of the import itself).
+ */
 function requestFromRow(row: ImageRow): GenerateRequest {
 	return {
 		id: row.id,
 		prompt: row.prompt_raw,
-		path: row.path,
-		source: row.source,
+		path: row.path as GenerateRequest["path"],
+		source: row.source as GenerateRequest["source"],
 		model: row.model,
 		aspect_ratio: row.aspect_ratio ?? undefined,
 		resolution: row.resolution ?? undefined,
 		reference_slugs: (row.reference_images ?? []).map((r) => r.slug),
+		oneoff_reference: row.oneoff_reference ?? null,
 		conversation_id: row.conversation_id,
 	};
 }
@@ -799,10 +1073,13 @@ export async function retryGeneration(
 		.maybeSingle();
 	if (error) return { kind: "rejected", status: 500, error: error.message };
 	if (!row) return { kind: "rejected", status: 404, error: "no such image" };
+	if (row.source === "import") {
+		return { kind: "rejected", status: 409, error: "imported images don't retry" };
+	}
 	if (row.status !== "error") {
 		return { kind: "rejected", status: 409, error: `only error rows retry (this one is ${row.status})` };
 	}
-	const spec = modelSpec(row.model);
+	const spec = await resolveModelSpec(supabase, row.model);
 	if (!spec) return { kind: "rejected", status: 400, error: `row's model '${row.model}' left the catalog` };
 
 	const breach = await concurrencyBreach(supabase);
@@ -822,6 +1099,7 @@ export async function retryGeneration(
 			error: null,
 			completed_at: null,
 			attempted_at: new Date().toISOString(),
+			sweep_attempts: 0, // her own retry is a fresh start: the sweeper's count begins again
 		})
 		.eq("id", id)
 		.eq("status", "error") // races with a concurrent retry lose here, not at getimg
@@ -843,8 +1121,10 @@ export async function retryGeneration(
 // background functions had, restored — and re-drives any pending row whose
 // last attempt has gone quiet. attempted_at is the claim: the conditional
 // update means two overlapping sweeps can't both re-bill one row.
-
-const SWEEP_DEAD_AFTER_S = 60; // > the 30s waitUntil cap: a pending row this quiet is dead, not slow
+//
+// What "gone quiet" means for a row, and when to stop trying, is decided in
+// gallery-sweep.ts (audit 4.3): three attempts at most, and the sweeper's own
+// attempt is left five minutes, not one.
 
 export async function sweepDeadGenerations(env: Env, supabase: SupabaseClient): Promise<number> {
 	const now = Date.now();
@@ -877,22 +1157,41 @@ export async function sweepDeadGenerations(env: Env, supabase: SupabaseClient): 
 
 	let swept = 0;
 	for (const candidate of candidates) {
+		const attempts = (candidate as ImageRow).sweep_attempts ?? 0;
+		const verdict = sweepVerdict(candidate as ImageRow, now);
+		if (verdict === "leave") continue; // the sweeper's own attempt, still within its time
+		// Only this row as it was read: still pending, still on the same count,
+		// and still quiet for as long as its attempt is allowed.
+		const quietCutoff = new Date(now - deadAfterSeconds(attempts) * 1000).toISOString();
+		if (verdict === "give_up") {
+			// Tried enough. Close it so it stops being billed; she can retry by hand.
+			const closed = await supabase
+				.from("images")
+				.update({ status: "error", error: gaveUpMessage(attempts), completed_at: new Date().toISOString() })
+				.eq("id", candidate.id)
+				.eq("status", "pending")
+				.eq("sweep_attempts", attempts)
+				.lt("attempted_at", quietCutoff);
+			if (closed.error) console.error(`gallery sweep: ${candidate.id} could not be closed after ${attempts} attempts (it stays pending): ${closed.error.message}`);
+			continue;
+		}
 		// Atomic claim: only one sweep run may pick a row up, and only while
-		// it's still pending and still quiet.
+		// it's still pending and still quiet. The claim also counts the attempt.
 		const { data: claimed } = await supabase
 			.from("images")
-			.update({ attempted_at: new Date().toISOString() })
+			.update({ attempted_at: new Date().toISOString(), sweep_attempts: attempts + 1 })
 			.eq("id", candidate.id)
 			.eq("status", "pending")
-			.lt("attempted_at", deadCutoff)
+			.eq("sweep_attempts", attempts)
+			.lt("attempted_at", quietCutoff)
 			.select("*")
 			.single();
 		if (!claimed) continue;
 		const row = claimed as ImageRow;
 
-		const spec = modelSpec(row.model);
+		const spec = await resolveModelSpec(supabase, row.model);
 		if (!spec) {
-			await supabase
+			const marked = await supabase
 				.from("images")
 				.update({
 					status: "error",
@@ -900,6 +1199,7 @@ export async function sweepDeadGenerations(env: Env, supabase: SupabaseClient): 
 					completed_at: new Date().toISOString(),
 				})
 				.eq("id", row.id);
+			if (marked.error) console.error(`gallery sweep: ${row.id} could not be marked as failed (it stays pending): ${marked.error.message}`);
 			continue;
 		}
 		let library: GalleryReference[];
@@ -948,6 +1248,89 @@ export async function imageAsBase64(
 	};
 }
 
+// ── Edit (Phase 2: imports arrive half-known, and Elle fills the gaps) ──────
+
+export const TITLE_MAX_CHARS = 200;
+export const AUTHOR_MAX_CHARS = 200;
+export const TAG_MAX_CHARS = 60;
+export const TAGS_MAX = 40;
+
+export type ImageEdit = {
+	prompt_raw?: unknown;
+	prompt_author?: unknown;
+	subjects?: unknown;
+	title?: unknown;
+	tags?: unknown;
+};
+
+/**
+ * Validate an edit into the column update it becomes. Pure — the route owns
+ * the reads. Rules:
+ *   - prompt_raw is editable on IMPORTS only. On a door-made row it is the
+ *     verbatim record of what was asked (and what retry re-runs); rewriting it
+ *     would falsify the fence. Setting it flips prompt_known; clearing it
+ *     flips it back to unknown.
+ *   - subjects must be character slugs from the reference library.
+ *   - empty strings clear the nullable text fields; tags are lower-cased,
+ *     trimmed and deduped (the importer's convention).
+ */
+export function buildImageUpdate(
+	edit: ImageEdit,
+	row: Pick<ImageRow, "source">,
+	characterSlugs: string[],
+): { ok: true; update: Record<string, unknown> } | { ok: false; error: string } {
+	const update: Record<string, unknown> = {};
+
+	if (edit.prompt_raw !== undefined) {
+		if (typeof edit.prompt_raw !== "string") return { ok: false, error: "prompt_raw must be a string" };
+		if (row.source !== "import") {
+			return { ok: false, error: "only imported images take a prompt edit — a door-made prompt is its record" };
+		}
+		const p = edit.prompt_raw.trim();
+		if (p.length > PROMPT_MAX_CHARS) return { ok: false, error: `prompt must be at most ${PROMPT_MAX_CHARS} characters` };
+		update.prompt_raw = p;
+		update.prompt_known = p.length > 0;
+	}
+
+	const text = (key: "prompt_author" | "title", max: number): string | null => {
+		const v = edit[key];
+		if (v === undefined) return null;
+		if (v !== null && typeof v !== "string") return `${key} must be a string or null`;
+		const t = (v ?? "").trim();
+		if (t.length > max) return `${key} must be at most ${max} characters`;
+		update[key] = t || null;
+		return null;
+	};
+	const textErr = text("prompt_author", AUTHOR_MAX_CHARS) ?? text("title", TITLE_MAX_CHARS);
+	if (textErr) return { ok: false, error: textErr };
+
+	if (edit.subjects !== undefined) {
+		if (!Array.isArray(edit.subjects) || !edit.subjects.every((s) => typeof s === "string")) {
+			return { ok: false, error: "subjects must be an array of strings" };
+		}
+		const known = new Set(characterSlugs);
+		const subjects = [...new Set((edit.subjects as string[]).map((s) => s.trim().toLowerCase()))].filter(Boolean);
+		const unknown = subjects.filter((s) => !known.has(s));
+		if (unknown.length) return { ok: false, error: `unknown subjects: ${unknown.join(", ")}` };
+		update.subjects = subjects;
+	}
+
+	if (edit.tags !== undefined) {
+		if (!Array.isArray(edit.tags) || !edit.tags.every((t) => typeof t === "string")) {
+			return { ok: false, error: "tags must be an array of strings" };
+		}
+		const tags = [...new Set((edit.tags as string[]).map((t) => t.trim().toLowerCase()))].filter(Boolean);
+		if (tags.length > TAGS_MAX) return { ok: false, error: `at most ${TAGS_MAX} tags` };
+		if (tags.some((t) => t.length > TAG_MAX_CHARS)) {
+			return { ok: false, error: `tags must be at most ${TAG_MAX_CHARS} characters` };
+		}
+		update.tags = tags;
+	}
+
+	if (!Object.keys(update).length) return { ok: false, error: "nothing to update" };
+	return { ok: true, update };
+}
+
 // ── Delete ───────────────────────────────────────────────────────────────────
 
 /**
@@ -963,7 +1346,7 @@ export async function deleteImage(
 	if (!UUID_RE.test(id)) return { ok: false, status: 400, error: "id must be a UUID" };
 	const { data: row, error } = await supabase
 		.from("images")
-		.select("id, storage_path, thumbnail_path")
+		.select("id, storage_path, thumbnail_path, oneoff_reference")
 		.eq("id", id)
 		.maybeSingle();
 	if (error) return { ok: false, status: 500, error: error.message };
@@ -979,5 +1362,215 @@ export async function deleteImage(
 	}
 	const { error: delErr } = await supabase.from("images").delete().eq("id", id);
 	if (delErr) return { ok: false, status: 500, error: delErr.message };
+
+	// The one-off goes with the LAST row that used it ("Use prompt" shares it).
+	// After the row, and non-fatal: the image is already gone, and a leftover
+	// one-off object is harmless.
+	const oneoffPath = (row.oneoff_reference as OneoffReference | null)?.path;
+	if (oneoffPath && ONEOFF_KEY_RX.test(oneoffPath)) {
+		try {
+			const { count, error: countErr } = await supabase
+				.from("images")
+				.select("id", { count: "exact", head: true })
+				.eq("oneoff_reference->>path", oneoffPath);
+			if (countErr) throw new Error(countErr.message);
+			if ((count ?? 0) === 0) await env.GALLERY.delete(oneoffPath);
+		} catch (e) {
+			console.error(`one-off cleanup for ${id} failed (non-fatal): ${(e as Error).message}`);
+		}
+	}
 	return { ok: true };
+}
+
+// ── One-off references: storing and fetching ─────────────────────────────────
+
+/** Store one-off bytes under a fresh oneoff/ key. Type and size enforced here. */
+export async function storeOneoffReference(
+	env: Env,
+	bytes: ArrayBuffer | Uint8Array,
+	contentType: string,
+	/** "gallery" marks Elle's own composer uploads, the ones latest_upload finds. */
+	origin?: "gallery",
+): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+	const type = contentType.split(";")[0].trim().toLowerCase();
+	const ext = ONEOFF_TYPES[type];
+	if (!ext) return { ok: false, error: `"${type || "unknown"}" isn't an accepted image type (png, jpeg, webp)` };
+	const size = bytes.byteLength;
+	if (size === 0) return { ok: false, error: "the image is empty" };
+	if (size > REF_MAX_BYTES) {
+		return {
+			ok: false,
+			error: `the image is ${(size / 1024 / 1024).toFixed(1)} MB — getimg takes references up to 10 MB`,
+		};
+	}
+	const path = `${ONEOFF_PREFIX}${crypto.randomUUID()}.${ext}`;
+	await env.GALLERY.put(path, bytes, {
+		httpMetadata: { contentType: type },
+		...(origin ? { customMetadata: { origin } } : {}),
+	});
+	return { ok: true, path };
+}
+
+/**
+ * A Jay's polish choice, read off generate_image's args. Polish is ON unless
+ * the Jay sends false: on is the authored path (the render pass writes the
+ * prompt and picks the canon refs), off is the composer's "Polish off" — the
+ * intent reaches getimg exactly as written, and canon refs ride only when the
+ * Jay names them. Detailed scenes are why it exists: the render pass's 600-char
+ * budget cut half of a twelve-item room (27 Oct). `references` is honoured on
+ * both paths (on the authored one it's "must include").
+ */
+export function jayPolishChoice(input: Record<string, unknown>): {
+	path: GenerateRequest["path"];
+	reference_slugs: string[];
+} {
+	const p = input.polish;
+	const off = p === false || (typeof p === "string" && ["false", "off", "no"].includes(p.trim().toLowerCase()));
+	const raw = input.references;
+	const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+	const reference_slugs = [
+		...new Set(list.filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean)),
+	];
+	return { path: off ? "verbatim" : "authored", reference_slugs };
+}
+
+/** What a Jay can point generate_image's reference_image at. */
+export const ONEOFF_LATEST_PHOTO = "latest_photo";
+/** Elle's newest Gallery composer upload: the bridge for images a Jay can see but can't send (claude.ai chat). */
+export const ONEOFF_LATEST_UPLOAD = "latest_upload";
+const LATEST_UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** The newest one-off Elle uploaded in the Gallery composer within the last day. */
+export async function latestGalleryUpload(env: Env, now = Date.now()): Promise<string | null> {
+	let newest: { key: string; at: number } | null = null;
+	let cursor: string | undefined;
+	do {
+		const page = await env.GALLERY.list({ prefix: ONEOFF_PREFIX, cursor, include: ["customMetadata"] });
+		for (const o of page.objects) {
+			if (o.customMetadata?.origin !== "gallery") continue;
+			const at = o.uploaded.getTime();
+			if (now - at > LATEST_UPLOAD_MAX_AGE_MS) continue;
+			if (!newest || at > newest.at) newest = { key: o.key, at };
+		}
+		cursor = page.truncated ? page.cursor : undefined;
+	} while (cursor);
+	return newest?.key ?? null;
+}
+
+/**
+ * A Jay's one-off reference, copied into oneoff/ so the generation owns it:
+ *   - "latest_photo": the newest photo Elle sent in the given conversation,
+ *   - "latest_upload": the newest image Elle added in the Gallery composer
+ *     (last 24h) — already a one-off, so it is used as is, not copied,
+ *   - a Gallery image id: that image,
+ *   - an https URL: an image on the web,
+ *   - a name one of the rooms answers to (rooms.ts `reference`): its picture,
+ *     with a note that room writes.
+ * The copy means deleting the chat photo or the source image never breaks a
+ * retry or a rerun.
+ *
+ * `owned` says whose file the path is. true: this call made it, so a request
+ * that is then refused may clean it up. false: it is Elle's own upload, used
+ * as is ("latest_upload") — it was there before this request and must still
+ * be there after it, whatever happens to the request (audit 3.8).
+ */
+export async function oneoffFromJay(
+	env: Env,
+	supabase: SupabaseClient,
+	source: string,
+	conversationId: string | null,
+): Promise<{ ok: true; path: string; owned: boolean; note?: string } | { ok: false; error: string }> {
+	const ref = source.trim();
+	const mine = (stored: Awaited<ReturnType<typeof storeOneoffReference>>, note?: string) =>
+		stored.ok ? { ...stored, owned: true, ...(note ? { note } : {}) } : stored;
+	let srcKey: string | null = null;
+
+	const theirs = roomsHere().find((r) => r.reference?.names.test(ref))?.reference;
+	if (theirs) {
+		const w = await theirs.fetch(env, supabase, ref);
+		if (!w.ok) return w;
+		return mine(await storeOneoffReference(env, w.bytes, w.type), w.note);
+	}
+
+	if (ref === ONEOFF_LATEST_UPLOAD) {
+		const key = await latestGalleryUpload(env);
+		return key
+			? { ok: true, path: key, owned: false }
+			: { ok: false, error: "she hasn't added an image in the Gallery composer in the last 24 hours" };
+	}
+	if (ref === ONEOFF_LATEST_PHOTO) {
+		if (!conversationId) return { ok: false, error: "there's no Front Room thread to take a photo from" };
+		const { data, error } = await supabase
+			.from("messages")
+			.select("metadata")
+			.eq("conversation_id", conversationId)
+			.eq("role", "elle")
+			.not("metadata->photos", "is", null)
+			.order("created_at", { ascending: false })
+			.limit(1)
+			.maybeSingle();
+		if (error) return { ok: false, error: `photo lookup failed: ${error.message}` };
+		const photos = (data?.metadata as { photos?: { key?: unknown }[] } | null)?.photos ?? [];
+		const key = photos[photos.length - 1]?.key;
+		if (typeof key !== "string") return { ok: false, error: "she hasn't sent a photo in this thread" };
+		srcKey = key;
+	} else if (UUID_RE.test(ref)) {
+		const { data, error } = await supabase.from("images").select("storage_path").eq("id", ref).maybeSingle();
+		if (error) return { ok: false, error: `image lookup failed: ${error.message}` };
+		if (!data?.storage_path) return { ok: false, error: `no finished Gallery image with id ${ref}` };
+		srcKey = data.storage_path as string;
+	} else if (/^https:\/\//i.test(ref)) {
+		let res: Response;
+		try {
+			res = await fetchWithTimeout(ref, { headers: { Accept: "image/*" } }, { service: "reference" });
+		} catch (e) {
+			return { ok: false, error: `couldn't fetch that URL: ${(e as Error).message}` };
+		}
+		if (!res.ok) return { ok: false, error: `that URL answered ${res.status}` };
+		const declared = Number(res.headers.get("content-length"));
+		if (Number.isFinite(declared) && declared > REF_MAX_BYTES) {
+			return { ok: false, error: "that image is over getimg's 10 MB reference cap" };
+		}
+		return mine(await storeOneoffReference(env, await res.arrayBuffer(), res.headers.get("content-type") ?? ""));
+	} else {
+		return {
+			ok: false,
+			error: filled(roomsHere(), `reference_image must be "${ONEOFF_LATEST_UPLOAD}", "${ONEOFF_LATEST_PHOTO}", a Gallery image id{+own_clothes_names}`),
+		};
+	}
+
+	const obj = await env.GALLERY.get(srcKey);
+	if (!obj) return { ok: false, error: "that image has no object in the bucket" };
+	const type =
+		obj.httpMetadata?.contentType ??
+		(srcKey.endsWith(".webp") ? "image/webp" : srcKey.endsWith(".jpg") ? "image/jpeg" : "image/png");
+	return mine(await storeOneoffReference(env, await obj.arrayBuffer(), type));
+}
+
+/**
+ * Tidy up after a request that was refused before it started: remove its
+ * one-off reference, but only a file that request made. Elle's own upload
+ * (owned false) is never touched — a refused request used to delete it.
+ */
+export async function discardOneoff(env: Env, path: string, owned: boolean): Promise<void> {
+	if (!owned) return;
+	await env.GALLERY.delete(path).catch(() => {});
+}
+
+/** The one-off as an Anthropic image block for the render pass, when it fits. */
+async function oneoffVisionBlock(
+	env: Env,
+	path: string,
+): Promise<{ type: "image"; source: { type: "base64"; media_type: string; data: string } } | null> {
+	try {
+		const obj = await env.GALLERY.get(path);
+		if (!obj || obj.size > ONEOFF_VISION_MAX_BYTES) return null;
+		const media_type =
+			obj.httpMetadata?.contentType ??
+			(path.endsWith(".webp") ? "image/webp" : path.endsWith(".jpg") ? "image/jpeg" : "image/png");
+		return { type: "image", source: { type: "base64", media_type, data: bytesToBase64(new Uint8Array(await obj.arrayBuffer())) } };
+	} catch (e) {
+		console.error(`one-off vision read failed (text hint only): ${(e as Error).message}`);
+		return null;
+	}
 }

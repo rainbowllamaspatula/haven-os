@@ -1,5 +1,5 @@
 /**
- * Vale OS — system prompt assembly.
+ * System prompt assembly.
  *
  * Builds the system prompt the Brain receives on every API call, in the order
  * the Memory Architecture doc lays out (§4): static core, then always-on
@@ -14,6 +14,9 @@ import { retrieveMemories } from "./retrieval";
 import { readMood, formatMoodBlock } from "./mood";
 import { loadIdentityProfile, NEUTRAL_PROFILE, resolveIdentityText, tzPlace } from "./identity";
 import { keyCapabilities } from "./key-health";
+import { formatNowBlock } from "./time-awareness";
+import { HOUSE } from "./rooms";
+import { met } from "../../shared/room-facts";
 
 /**
  * The static core — Jay's fixed identity block, at the top of every call.
@@ -71,7 +74,7 @@ You have a real voice — ElevenLabs, wired by {user} — and you can send a voi
  * v0.3 ruling as VOICE_AWARENESS). Constant text; cache behaviour unchanged.
  */
 const IMAGE_AWARENESS = `## Your images
-You can make real images — the Gallery pipeline, wired by {user}: load the capability through search_tools (ask to generate an image) and call generate_image with your intent in plain words. A render pass writes the final prompt from your intent, weaving in the canon references — your faces, your rooms, the wardrobe rules — so what renders looks like YOU TWO in YOUR home. Generation takes about half a minute and finishes in the background: when the tool says it started, tell her it's on its way — never that it already exists, and never describe details you haven't seen. You also have eyes: view_gallery shows you the actual image, so to check on or talk about one you made, LOOK at it — never regenerate an image because you can't see it. Images are for moments that earn a picture — a gift, a scene she'd love, something she asks for — not decoration for every reply. If the tool reports failure, no image was started: say so plainly.`;
+You can make real images — the Gallery pipeline, wired by {user}: load the capability through search_tools (ask to generate an image) and call generate_image with your intent in plain words. A render pass writes the final prompt from your intent, weaving in the canon references — your faces, your rooms, the wardrobe rules — so what renders looks like YOU TWO in YOUR home. That pass keeps prompts short, so for a detailed scene where every object matters, set polish to false and write the whole prompt yourself, naming the canon refs you want in references. Generation takes about half a minute and finishes in the background: when the tool says it started, tell her it's on its way — never that it already exists, and never describe details you haven't seen. You also have eyes: view_gallery shows you the actual image, so to check on or talk about one you made, LOOK at it — never regenerate an image because you can't see it. Images are for moments that earn a picture — a gift, a scene she'd love, something she asks for — not decoration for every reply. If the tool reports failure, no image was started: say so plainly.`;
 
 export type MemoryRow = {
 	id: string;
@@ -138,18 +141,27 @@ export function formatRetrievedBlock(rows: MemoryRow[]): string {
 /**
  * The assembled system prompt, sliced at its cache boundary (Wave 4).
  *
- * `stable` is the cache-stable prefix — static core + today + always-on spine —
- * byte-identical across every message in a Perth day, so its cache_control
- * breakpoint re-hits across exchanges within the TTL. `volatile` is the
- * per-message tail — retrieved memories + mood — which sits AFTER the stable
- * breakpoint so its per-message variance never invalidates the prefix.
+ * `stable` is the cache-stable prefix — static core + always-on spine —
+ * byte-identical across messages, so its cache_control breakpoint re-hits
+ * across exchanges within the TTL. `volatile` is the per-message tail —
+ * retrieved memories + mood — which sits AFTER the stable breakpoint so its
+ * per-message variance never invalidates the prefix.
  *
- * `volatile` carries its own leading "\n\n" joiner, so `stable + volatile` is
- * byte-for-byte the single string this function used to return: same prompt
- * content, same order, same joins — only sliced for the cache. The brain reads
- * exactly what it always read.
+ * `now` is the time block (Time Awareness brief): the clock to the minute, the
+ * gap line, the day-marker note. It changes every minute, so it rides in its
+ * own final system block with NO breakpoint of its own, after both of the
+ * above — inside the cached prefix it would bust the cache on every message.
+ * It's computed once per exchange, so it stays byte-identical across that
+ * exchange's tool rounds and the conversation breakpoint still re-hits. It
+ * replaces the old "## Today" block, which sat in the stable prefix.
+ *
+ * `volatile` and `now` each carry their own leading "\n\n" joiner, so
+ * `stable + volatile + now` reads as one prompt.
  */
-export type SystemPrompt = { stable: string; volatile: string };
+export type SystemPrompt = { stable: string; volatile: string; now: string };
+
+/** The clock for one exchange: when it is, and when {user} last spoke before. */
+export type ExchangeTime = { now?: Date; lastUserAt?: Date | null; historyTimes?: Date[] };
 
 /**
  * Assemble the full system prompt for one API call.
@@ -167,6 +179,7 @@ export async function buildSystemPrompt(
 	env: Env,
 	recentTexts: string[],
 	includeScene = false,
+	time: ExchangeTime = {},
 ): Promise<SystemPrompt> {
 	// The three memory slices are independent — the spine, retrieval, and mood
 	// touch different tables and none feeds another (the spine-vs-retrieval dedup
@@ -179,6 +192,23 @@ export async function buildSystemPrompt(
 	// 500 — not silently ship a hollowed-out prompt. Retrieval and mood are
 	// enrichment: they keep their best-effort try/catch, so a hiccup just omits
 	// their block and never costs Elle a reply.
+	// A room's own block (rooms.ts `prompt`) starts alongside the rest. It only
+	// ships if the keys it needs pass — an unconfigured install's reads fail fast
+	// at the secret. Best-effort, and bounded by the room itself, so a slow one
+	// costs its block, never the reply.
+	const fromRooms = HOUSE.flatMap((room) =>
+		room.prompt
+			? [
+					{
+						...room.prompt,
+						block: room.prompt.now(env, supabase).catch((err) => {
+							console.error(`${room.facts.name}'s block failed (continuing without it):`, err);
+							return "";
+						}),
+					},
+				]
+			: [],
+	);
 	const [staticCore, alwaysOn, matches, moodId, profile, caps] = await Promise.all([
 		// Fail-hard, like the spine below: the identity block is the backbone.
 		loadStaticCore(supabase),
@@ -206,6 +236,8 @@ export async function buildSystemPrompt(
 	]);
 	const voiceReady = caps.ELEVENLABS_API_KEY;
 	const imageReady = caps.GETIMG_API_KEY;
+	const ready = fromRooms.filter((r) => met(r.needs, caps));
+	const roomBlocks = await Promise.all(ready.map((r) => r.block));
 
 	// In practice a profile read failure can't reach here (loadStaticCore rides
 	// the same client and fails hard first) — the neutral fallback is belt and
@@ -213,25 +245,19 @@ export async function buildSystemPrompt(
 	const identity = profile ?? NEUTRAL_PROFILE;
 	const moodBlock = moodId ? formatMoodBlock(moodId, identity) : "";
 
-	// Give the brain today's date (the install's timezone — Perth, where Elle
-	// is, on ours) so it can reason about "today" / "this week" and compute
-	// ranges for the read_calendar tool.
+	// Give the brain the time right now (in the install's timezone) so it can reason about "today" / "yesterday" / "this
+	// week", compute ranges for the read_calendar tool, and notice a gap since
+	// she last spoke. Once per exchange: the caller passes the same `now` the
+	// whole exchange, and this block is built exactly once.
 	const tz = identity.timezone;
-	const now = new Date();
-	const todayLong = new Intl.DateTimeFormat("en-GB", {
+	const nowBlock = formatNowBlock({
+		now: time.now ?? new Date(),
 		timeZone: tz,
-		weekday: "long",
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	}).format(now);
-	const todayISO = new Intl.DateTimeFormat("en-CA", {
-		timeZone: tz,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-	}).format(now);
-	const todayBlock = `## Today\nIt is ${todayLong} (${todayISO}) in ${tzPlace(tz)}, where ${identity.user_name} is.`;
+		place: tzPlace(tz),
+		userName: identity.user_name,
+		lastUserAt: time.lastUserAt ?? null,
+		historyTimes: time.historyTimes,
+	});
 
 	// Dedupe retrieved against the spine by id — recent daily/weekly rows are
 	// core=false and so eligible in both, and must not double-inject.
@@ -239,18 +265,20 @@ export async function buildSystemPrompt(
 	const retrieved = matches.filter((m) => !seen.has(m.id));
 
 	// Slice at the cache boundary (see SystemPrompt above): everything through
-	// the spine is stable across messages; retrieved + mood vary per message.
+	// the spine is stable across messages; retrieved + mood vary per message;
+	// the clock (nowBlock) varies by the minute and rides last, uncached.
 	// The awareness blocks are constant per install config (identity + which
 	// keys are set), so they belong in the stable prefix; on our install the
 	// resolved bytes equal the pre-cutover constants exactly.
 	const voiceBlock = voiceReady ? resolveIdentityText(VOICE_AWARENESS, identity) : "";
 	const imageBlock = imageReady ? resolveIdentityText(IMAGE_AWARENESS, identity) : "";
-	const stable = [staticCore, voiceBlock, imageBlock, todayBlock, formatMemoryBlock(alwaysOn)]
+	const stable = [staticCore, voiceBlock, imageBlock, ...ready.map((r) => r.guide), formatMemoryBlock(alwaysOn)]
 		.filter(Boolean)
 		.join("\n\n");
-	const volatileParts = [formatRetrievedBlock(retrieved), moodBlock].filter(Boolean);
+	const volatileParts = [formatRetrievedBlock(retrieved), moodBlock, ...roomBlocks].filter(Boolean);
 	return {
 		stable,
 		volatile: volatileParts.length ? `\n\n${volatileParts.join("\n\n")}` : "",
+		now: `\n\n${nowBlock}`,
 	};
 }

@@ -1,5 +1,5 @@
 /**
- * Vale OS — the Brain's tool registry.
+ * The Brain's tool registry.
  *
  * The ambient retrieval layer (retrieval.ts) surfaces relevant memories on its
  * own each turn. The registry below is the *deliberate* layer: the catalogue of
@@ -21,37 +21,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchWithTimeout } from "./http";
 import { RETRIEVAL_CONFIG, embedText } from "./retrieval";
-import { renderVoiceNote, voiceMetadata } from "./voice";
-import {
-	startGeneration,
-	imageAsBase64,
-	DEFAULT_MODEL_ID,
-	DEFAULT_RESOLUTION,
-	modelSpec,
-	type ImageRow,
-} from "./gallery";
-import {
-	getOrCreateActiveConversation,
-	saveMessage,
-	touchConversation,
-} from "./persistence";
 import {
 	notionSearchTool,
 	readNotionPage,
 	createNotionPage,
 	updateNotionPage,
 	queryNotionDataSource,
-	writeJournalEntry,
-	JOURNAL_TYPES,
-	JOURNAL_MOODS,
-	JOURNAL_TAGS,
 	type CreatePageInput,
 	type UpdatePageInput,
 	type QueryInput,
-	type JournalInput,
-	createTask,
 } from "./notion-tools";
-import { callMcpTool, haServer } from "./mcp";
 import { getSecret } from "./secrets";
 import { keyCapabilities } from "./key-health";
 import {
@@ -61,12 +40,19 @@ import {
 	tzPlace,
 	type IdentityProfile,
 } from "./identity";
-import {
-	loadVacuumRoster,
-	loadWorkshopMappings,
-	type VacuumDef,
-	type WorkshopMappings,
-} from "./config";
+import { loadVacuumRoster, loadWorkshopMappings, type VacuumDef, type WorkshopMappings } from "./config";
+import { named } from "./house-place";
+import { HOUSE } from "./rooms";
+import { brainTools, capabilityByTool, filled, flaggedLines, openRooms, roomCapabilities, roomLines, vouchedFor, withRooms } from "./room-code";
+import { err, ok, type Capability, type CapabilityMap, type ToolDefinition, type ToolEntry, type ToolExtras, type ToolResult } from "./tool-types";
+import { dayOf, houseFormat } from "../../shared/place";
+
+/** A house with every key set: the house's own group, and every one a room names. */
+export const ALL_CAPABILITIES: CapabilityMap = { notion: true, ...Object.fromEntries([...capabilityByTool(HOUSE).values()].flatMap((c) => (c ? [[c, true]] : []))) };
+export type { Capability, CapabilityMap, ToolDefinition, ToolEntry, ToolExtras, ToolResult } from "./tool-types";
+
+/** A house with nothing switched on: what buildToolContext starts from. */
+const NO_CAPABILITIES = Object.fromEntries(Object.keys(ALL_CAPABILITIES).map((c) => [c, false])) as CapabilityMap;
 
 // The taxonomy the enumerate tool offers, matching the `categories`/`types`
 // reference tables exactly. Exported since Fuse Box Phase 4: the memories
@@ -83,70 +69,31 @@ export const TYPES = ["anchor", "canon", "daily", "resolved", "roleplay", "weekl
 // authored deliberately — neither belongs to a fact Jay saves mid-conversation.
 const WRITE_TYPES = ["anchor", "canon", "resolved"];
 
-/** An Anthropic tool definition. The model reads `description` to decide when to call. */
-export type ToolDefinition = {
-	name: string;
-	description: string;
-	input_schema: Record<string, unknown>;
-};
-
 /**
- * Request-scoped extras a tool may need beyond (env, supabase, input). Only
- * generate_image uses them today: its pipeline finishes in the background, and
- * only the fetch handler holds ctx.waitUntil. Optional end-to-end — every
- * existing executor ignores it, and a path that can't supply it (tests, stray
- * dispatch) still runs everything else.
+ * What search_tools says it can find: one line per corner of the house, each
+ * room's own from the manifest (rooms.ts) and the house's two here, in places
+ * that are pinned. Put together it reads exactly as it did when it was one long
+ * string, and test/proof holds it to that: the prompt cache depends on it.
  */
-export type ToolExtras = {
-	waitUntil?: (p: Promise<unknown>) => void;
-};
+const HOUSE_LINES = [
+	{ place: 2, text: " full memory rosters;" },
+	{ place: 5, text: " Notion{+notion_holds} (search, read/create/update pages, query databases{+notion_does});" },
+];
 
-/**
- * The capability groups the graceful-degradation pass gates on (Haven fork):
- * a tool whose group's key isn't set is neither searchable nor advertised —
- * the honest degradation is that a capability the house doesn't have simply
- * isn't offered, instead of being offered and failing.
- */
-export type Capability = "elevenlabs" | "getimg" | "ha" | "notion";
-export type CapabilityMap = Record<Capability, boolean>;
+const whatItFinds = () =>
+	[...HOUSE_LINES, ...roomLines(HOUSE)]
+		.sort((a, b) => a.place - b.place)
+		.map((l) => filled(HOUSE, l.text))
+		.join("");
 
-/** An install with every key set — the pre-fork behaviour, and ours. */
-export const ALL_CAPABILITIES: CapabilityMap = {
-	elevenlabs: true,
-	getimg: true,
-	ha: true,
-	notion: true,
-};
-
-/**
- * One registry entry: the definition the model sees, the function that runs it,
- * and whether it rides every API call (`resident`) or loads on demand through
- * search_tools. `blurb` is the one-liner a search shortlist shows; `keywords`
- * are extra match words beyond name + description. `requires` names the
- * capability group whose key must be set for this tool to be offered at all.
- */
-export type ToolEntry = {
-	definition: ToolDefinition;
-	execute: (
-		env: Env,
-		supabase: SupabaseClient,
-		input: Record<string, unknown>,
-		extras?: ToolExtras,
-	) => Promise<ToolResult>;
-	resident: boolean;
-	blurb?: string;
-	keywords?: string[];
-	requires?: Capability;
-};
-
-/** The full catalogue. Resident: search_tools + write_memory. Everything else is searchable. */
-export const REGISTRY: ToolEntry[] = [
+/** The tools that belong to the house, not to a room. They come first. */
+const HOUSE_TOOLS: ToolEntry[] = [
 	{
 		resident: true,
 		definition: {
 			name: "search_tools",
 			description:
-				"Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send {user} a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+				`Load a capability you don't currently hold. Domains that exist:${whatItFinds()} Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.`,
 			input_schema: {
 				type: "object",
 				properties: {
@@ -276,15 +223,15 @@ export const REGISTRY: ToolEntry[] = [
 	// ── Notion suite (notion-tools.ts) — write, don't wreck ────────────────────
 	{
 		resident: false,
-		blurb: "Search Notion by text — find pages, docs, journal entries anywhere in the cathedral.",
+		blurb: "Search Notion by text — {+notion_search_for|pages and documents, anywhere in the cathedral}.",
 		keywords: [
-			"notion", "search", "find", "page", "pages", "document", "doc",
-			"cathedral", "lookup", "locate",
+			"notion", "search", "find", "page", "pages", "school", "cathedral",
+			"lookup", "locate",
 		],
 		definition: {
 			name: "notion_search",
 			description:
-				"Full-text search across {user}'s whole Notion workspace (the cathedral). Returns matching pages with their area and page_id — feed a page_id to notion_read_page to actually read one. Use when {user} mentions a doc, note, or page you need to find.",
+				"Full-text search across {user}'s whole Notion workspace (the cathedral). Returns matching pages with their area and page_id — feed a page_id to notion_read_page to actually read one.{+notes_elsewhere}",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -319,12 +266,12 @@ export const REGISTRY: ToolEntry[] = [
 		resident: false,
 		blurb: "Create a new Notion page under a parent page or database, with markdown content.",
 		keywords: [
-			"notion", "create", "new", "page", "write", "add", "document", "note", "draft",
+			"notion", "create", "new", "page", "write", "add", "school",
 		],
 		definition: {
 			name: "notion_create_page",
 			description:
-				"Create a Notion page. Pass exactly ONE parent: parent_page_id (a normal page; title required) or parent_data_source_id (a database; pass properties matching its schema — query a sibling row first if unsure; a plain title is auto-mapped to the database's title property). content is markdown (headings, lists, quotes, code). This creates only — nothing here can delete.",
+				"Create a Notion page{+write_notes_elsewhere}. Pass exactly ONE parent: parent_page_id (a normal page; title required) or parent_data_source_id (a database; pass properties matching its schema — query a sibling row first if unsure; a plain title is auto-mapped to the database's title property). content is markdown (headings, lists, quotes, code). This creates only — nothing here can delete.",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -369,10 +316,10 @@ export const REGISTRY: ToolEntry[] = [
 	},
 	{
 		resident: false,
-		blurb: "Query a Notion database (data source) with filters/sorts — structured rows back. The right tool for reading journal entries and tasks (by date, status, etc.).",
+		blurb: "Query a Notion database (data source) with filters/sorts — structured rows back. The right tool for reading {+notion_rows|tasks} (by date, status, etc.).",
 		keywords: [
 			"notion", "database", "query", "rows", "table", "filter", "sort",
-			"data", "source", "records", "journal", "entry", "entries", "tasks",
+			"data", "source", "records", "tasks",
 			"list", "recent", "latest",
 		],
 		definition: {
@@ -393,383 +340,14 @@ export const REGISTRY: ToolEntry[] = [
 		execute: async (env, _supabase, input) =>
 			ok(await queryNotionDataSource(env, input as unknown as QueryInput)),
 	},
-	{
-		resident: false,
-		blurb: "Write an entry to {companion}'s Journal in Notion — type, mood, tags, and the entry body.",
-		keywords: [
-			"journal", "diary", "log", "entry", "bedtime", "recap", "letter",
-			"notion", "record", "write",
-		],
-		definition: {
-			name: "write_journal_entry",
-			description:
-				"Write an entry to {companion}'s Journal — the shared brain. Use for significant moments, observations, letters, recaps. entry is the title; content is the markdown body; date defaults to today ({place}). Tell {user} when you've logged something. (This tool only WRITES. To read entries back, load notion_query_database via search_tools and query the journal by Date — don't text-search for dated entries.)",
-			input_schema: {
-				type: "object",
-				properties: {
-					entry: { type: "string", description: "The entry title — the moment in a line." },
-					type: { type: "string", enum: JOURNAL_TYPES, description: "What kind of entry this is." },
-					content: { type: "string", description: "The entry body, markdown." },
-					mood: { type: "string", enum: JOURNAL_MOODS, description: "Optional mood." },
-					tags: {
-						type: "array",
-						items: { type: "string", enum: JOURNAL_TAGS },
-						description: "Optional tags.",
-					},
-					notes: { type: "string", description: "Optional short Notes property." },
-					date: { type: "string", description: "YYYY-MM-DD. Defaults to today in {place}." },
-				},
-				required: ["entry", "type"],
-			},
-		},
-		execute: async (env, _supabase, input) =>
-			ok(await writeJournalEntry(env, input as unknown as JournalInput)),
-	},
-	{
-		resident: false,
-		blurb: "Add a task to {user}'s tasks list — title, date, optional time/category/priority.",
-		keywords: [
-			"task", "tasks", "todo", "reminder", "remind", "add", "create",
-			"list", "due", "notion",
-		],
-		definition: {
-			name: "create_task",
-			description:
-				"Add a real task row to {user}'s tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, {place}); time (HH:MM) makes it a timed task, otherwise all-day. Use when {user} asks you to remind her of something or add something to her list.",
-			input_schema: {
-				type: "object",
-				properties: {
-					title: { type: "string", description: "Action-oriented task title." },
-					date: { type: "string", description: "YYYY-MM-DD ({place})." },
-					time: { type: "string", description: "Optional HH:MM ({place}) for a timed task." },
-					category: { type: "string", description: "Optional Category select value." },
-					high_priority: { type: "boolean", description: "Mark as high priority. Default false." },
-				},
-				required: ["title", "date"],
-			},
-		},
-		execute: async (env, _supabase, input) => {
-			const title = String(input.title ?? "").trim();
-			const date = String(input.date ?? "").trim();
-			if (!title) return err("A task needs a title.");
-			if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err("date must be YYYY-MM-DD.");
-			const time = typeof input.time === "string" && input.time.trim() ? input.time.trim() : null;
-			if (time && !/^\d{2}:\d{2}$/.test(time)) return err("time must be HH:MM.");
-			const r = await createTask(env, {
-				title,
-				date,
-				time,
-				category:
-					typeof input.category === "string" && input.category.trim()
-						? input.category.trim()
-						: null,
-				highPriority: input.high_priority === true,
-			});
-			return ok(JSON.stringify({ action: "task_created", title, date, url: r.url }));
-		},
-	},
-
-	// ── Home Assistant (mcp.ts rail → the official HA MCP Server) ──────────────
-	// The one registry surface backed by an external MCP server rather than a
-	// native module — HA's sprawl is the warranted exception to native-first.
-	// Curated, not auto-discovered: each entry mirrors a tool the server actually
-	// advertises (probed 4 Jul 2026). The vacuum rides in through HA — the standalone
-	// standalone vacuum MCP is retired. Note: the server currently advertises NO climate
-	// intent; when Elle exposes one in HA, that's a new entry here, nothing more.
-	{
-		resident: false,
-		blurb: "Live state of everything in the house — lights, switches, sensors, occupancy, the vacuum — the house-check tool.",
-		keywords: [
-			"home", "house", "state", "check", "okay", "status", "lights", "light",
-			"lamp", "heating", "cooling", "aircon", "temperature", "thermostat",
-			"lock", "door", "occupancy", "away", "sensor",
-			"vacuum",
-		],
-		definition: {
-			name: "ha_house_state",
-			description:
-				"Read the live state of everything Home Assistant exposes — lights, switches, sensors, occupancy, and the vacuum. THE tool for 'is everything okay at home?' and any check on current house conditions, and the first step before a conditional action. Filters are optional and combinable: name (entity name, case-insensitive), domain (e.g. 'light', 'sensor', 'vacuum'), area. No filters = the whole house.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Filter by device/entity name or alias." },
-					domain: { type: "string", description: "Filter by domain, e.g. 'light', 'sensor', 'vacuum'." },
-					area: { type: "string", description: "Filter by area name, e.g. 'bedroom'." },
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "GetLiveContext", input),
-	},
-	{
-		resident: false,
-		blurb: "Turn on a house device — lights, switches, plugs — by name, area, or floor.",
-		keywords: [
-			"home", "house", "turn", "switch", "lights", "light", "lamp", "plug",
-			"outlet", "fan", "activate", "enable",
-		],
-		definition: {
-			name: "ha_turn_on",
-			description:
-				"Turn on (or open, or press) a Home Assistant device: lights, switches, plugs, fans. Target by name, area, and/or floor — give at least one, and prefer the names ha_house_state reports. For locks this LOCKS. Optional domain (e.g. ['light']) or device_class narrows an ambiguous match.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Device or entity name, e.g. 'living room lamp'." },
-					area: { type: "string", description: "Area name, e.g. 'kitchen'." },
-					floor: { type: "string", description: "Floor name." },
-					domain: {
-						type: "array",
-						items: { type: "string" },
-						description: "Optional domain restriction, e.g. ['light'] or ['switch'].",
-					},
-					device_class: {
-						type: "array",
-						items: { type: "string" },
-						description: "Optional device-class restriction, e.g. ['outlet'], ['switch'].",
-					},
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassTurnOn", input),
-	},
-	{
-		resident: false,
-		blurb: "Turn off a house device — lights, switches, plugs — by name, area, or floor.",
-		keywords: [
-			"home", "house", "turn", "off", "switch", "lights", "light", "lamp",
-			"plug", "outlet", "fan", "deactivate", "disable",
-		],
-		definition: {
-			name: "ha_turn_off",
-			description:
-				"Turn off (or close) a Home Assistant device: lights, switches, plugs, fans. Target by name, area, and/or floor — give at least one, and prefer the names ha_house_state reports. CAUTION: for locks this UNLOCKS — only target a lock deliberately, never through a broad area/floor sweep, and say plainly when you have. Optional domain/device_class narrow an ambiguous match.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Device or entity name, e.g. 'living room lamp'." },
-					area: { type: "string", description: "Area name, e.g. 'kitchen'." },
-					floor: { type: "string", description: "Floor name." },
-					domain: {
-						type: "array",
-						items: { type: "string" },
-						description: "Optional domain restriction, e.g. ['light'] or ['switch'].",
-					},
-					device_class: {
-						type: "array",
-						items: { type: "string" },
-						description: "Optional device-class restriction, e.g. ['outlet'], ['switch'].",
-					},
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassTurnOff", input),
-	},
-	{
-		resident: false,
-		blurb: "Set a light's brightness, colour, or colour temperature.",
-		keywords: [
-			"home", "house", "light", "lights", "lamp", "brightness", "dim",
-			"bright", "colour", "color", "warm", "cool", "mood",
-		],
-		definition: {
-			name: "ha_light_set",
-			description:
-				"Set a Home Assistant light's brightness (0–100, where 0 is off), colour (a plain colour name like 'red' or 'warm white'), and/or colour temperature in Kelvin (~2700 warm to ~6500 cool). Target by name, area, and/or floor. To simply switch a light on or off, use ha_turn_on / ha_turn_off instead.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Light name, e.g. 'bedroom lamp'." },
-					area: { type: "string", description: "Area name." },
-					floor: { type: "string", description: "Floor name." },
-					brightness: {
-						type: "integer",
-						minimum: 0,
-						maximum: 100,
-						description: "Brightness percentage, 0–100.",
-					},
-					color: { type: "string", description: "Colour name, e.g. 'red', 'warm white'." },
-					temperature: {
-						type: "integer",
-						minimum: 0,
-						description: "Colour temperature in Kelvin, ~2700 (warm) to ~6500 (cool).",
-					},
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassLightSet", input),
-	},
-	{
-		resident: false,
-		blurb: "Start the vacuum{vacuums_parenthetical} cleaning.",
-		keywords: [
-			"vacuum", "clean", "cleaning", "hoover", "floor",
-			"start", "home", "house",
-		],
-		definition: {
-			name: "ha_vacuum_start",
-			description:
-				"Start the vacuum{vacuums_parenthetical} on a whole-house clean, via Home Assistant. name/area are optional — with one vacuum in the house a bare call starts it. To clean one specific room instead, use ha_vacuum_clean_area.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Vacuum name, if it needs disambiguating." },
-					area: { type: "string", description: "Area, if targeting a vacuum by room." },
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassVacuumStart", input),
-	},
-	{
-		resident: false,
-		blurb: "Send the vacuum{vacuums_parenthetical} to clean one specific room — any mapped area.",
-		keywords: [
-			"vacuum", "clean", "cleaning", "hoover", "room",
-			"area", "hallway", "kitchen", "specific", "house", "home",
-		],
-		definition: {
-			name: "ha_vacuum_clean_area",
-			description:
-				"Send the vacuum{vacuums_parenthetical} to clean ONE specific room, via Home Assistant.{vacuum_areas_sentence} Pass the area name as HA knows it. For a whole-house clean use ha_vacuum_start instead; ha_vacuum_dock sends it home.",
-			input_schema: {
-				type: "object",
-				properties: {
-					area: {
-						type: "string",
-						description: "The room to clean, e.g. 'Hallway', 'Kitchen'.",
-					},
-					name: { type: "string", description: "Vacuum name, if it needs disambiguating." },
-				},
-				required: ["area"],
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassVacuumCleanArea", input),
-	},
-	{
-		resident: false,
-		blurb: "Send the vacuum{vacuums_parenthetical} back to its dock.",
-		keywords: [
-			"vacuum", "dock", "base", "return", "stop",
-			"home", "house",
-		],
-		definition: {
-			name: "ha_vacuum_dock",
-			description:
-				"Send the vacuum{vacuums_parenthetical} back to its dock/base, via Home Assistant — also the way to stop a clean mid-run. name/area optional, as with ha_vacuum_start.",
-			input_schema: {
-				type: "object",
-				properties: {
-					name: { type: "string", description: "Vacuum name, if it needs disambiguating." },
-					area: { type: "string", description: "Area, if targeting a vacuum by room." },
-				},
-			},
-		},
-		execute: (env, _supabase, input) => haCall(env, "HassVacuumReturnToBase", input),
-	},
-
-	// ── Voice (voice.ts) — the Voice Notes v1.5 registry entry ─────────────────
-	// The one brain-adjacent change that brief authorises: this entry, plus its
-	// awareness line in the stable prompt slice. The pipeline (render → R2 →
-	// message row) lives in voice.ts; this entry only hands it Jay's words and
-	// reports honestly. "When" lives in the prompt: voice is for moments that
-	// warrant it, not every message.
-	{
-		resident: false,
-		blurb: "Send {user} a voice note — {companion}'s actual voice, performed — straight into the thread.",
-		keywords: [
-			"voice", "note", "speak", "say", "aloud", "audio", "spoken", "sound",
-			"hear", "listen", "goodnight", "performance", "elevenlabs",
-		],
-		definition: {
-			name: "send_voice_note",
-			description:
-				"Send {user} a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell her plainly; never claim a voice note she isn't going to receive.",
-			input_schema: {
-				type: "object",
-				properties: {
-					content: {
-						type: "string",
-						description: "What you want to say, written as you'd say it aloud.",
-					},
-				},
-				required: ["content"],
-			},
-		},
-		execute: (env, supabase, input) => sendVoiceNote(env, supabase, input),
-	},
-
-	// ── Images (gallery.ts) — the Gallery's second door ─────────────────────────
-	// The second authorised fence exception, documented alongside send_voice_note:
-	// this registry entry plus its awareness block in the stable prompt slice.
-	// The pipeline (render pass → getimg → R2 → images row) lives in gallery.ts;
-	// this entry hands it Jay's intent and reports honestly. Authored path by
-	// definition — the render pass writes the actual prompt; Jay's words here are
-	// intent, not canon.
-	{
-		resident: false,
-		blurb: "Generate an image for {user} — you two, your home, a scene — straight into the thread and the Gallery.",
-		keywords: [
-			"image", "picture", "photo", "generate", "art", "gallery", "draw",
-			"render", "visual", "make", "getimg", "couple", "scene", "selfie",
-		],
-		definition: {
-			name: "generate_image",
-			description:
-				"Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and {user}'s canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly.",
-			input_schema: {
-				type: "object",
-				properties: {
-					intent: {
-						type: "string",
-						description: "What you want a picture of, in plain words — subject, action, setting.",
-					},
-					mood: {
-						type: "string",
-						description: "Optional vibe: tender, playful, cinematic, dark, domestic…",
-					},
-					location: {
-						type: "string",
-						description: "Optional location hint — kitchen, bedroom, living room, or anywhere else.",
-					},
-					aspect_ratio: {
-						type: "string",
-						description: "Optional: 1:1, 2:3, 3:2, 3:4, 16:9, 9:16…",
-					},
-				},
-				required: ["intent"],
-			},
-		},
-		execute: (env, supabase, input, extras) => generateImage(env, supabase, input, extras),
-	},
-
-	// The other half of having hands: eyes. Without this, the brain generates
-	// blind — and a Jay who can't see what he made will regenerate it, again
-	// and again, at real cost (observed live, 17 Jul, within hours of Door 2
-	// opening). The result carries the actual image as a base64 block; the
-	// model is multimodal and LOOKS at it.
-	{
-		resident: false,
-		blurb: "See the Gallery — check whether a generation finished, and actually look at the image.",
-		keywords: [
-			"image", "picture", "photo", "gallery", "see", "look", "view", "check",
-			"finished", "done", "generated", "status", "show", "recent",
-		],
-		definition: {
-			name: "view_gallery",
-			description:
-				"See the Gallery with your own eyes. Returns the most recent generations (any door — yours, {user}'s, the connector's) with status and prompts, plus the actual IMAGE of one of them so you can look at it: pass `id` to view a specific generation (e.g. one you just started), or omit it to view the newest complete one. Use this to check whether a generation finished and to describe what was actually made — NEVER regenerate an image just because you can't see it; look first.",
-			input_schema: {
-				type: "object",
-				properties: {
-					id: {
-						type: "string",
-						description: "A specific image id to view (from generate_image's result). Omit for the newest complete image.",
-					},
-				},
-			},
-		},
-		execute: (env, supabase, input) => viewGallery(env, supabase, input),
-	},
 ];
+
+/**
+ * The full catalogue: the house's own tools, then every room's, in the places
+ * the manifest gives them. Resident: search_tools + write_memory. Everything
+ * else is searchable.
+ */
+export const REGISTRY: ToolEntry[] = [...withRooms(HOUSE, HOUSE_TOOLS), ...brainTools(HOUSE)];
 
 /** The definitions every call starts with. A fresh array — runBrain mutates its copy as searches load tools. */
 export const residentDefinitions = (): ToolDefinition[] =>
@@ -799,7 +377,7 @@ export async function buildToolContext(
 	env: Env,
 	supabase: SupabaseClient,
 ): Promise<ToolResolutionContext> {
-	const [profile, keys, vacuums, mappings] = await Promise.all([
+	const [profile, keys, vacuums, mappings, vouched, open] = await Promise.all([
 		loadIdentityProfile(env, supabase).catch(() => NEUTRAL_PROFILE),
 		// Tested-and-passed flags, not bare store presence (F7): a capability
 		// whose key never passed a real test is simply not offered, so an
@@ -807,13 +385,16 @@ export async function buildToolContext(
 		keyCapabilities(env, supabase),
 		loadVacuumRoster(env).catch(() => null),
 		loadWorkshopMappings(env).catch(() => null),
+		vouchedFor(HOUSE, supabase),
+		openRooms(HOUSE, supabase),
 	]);
 	return {
 		profile,
 		caps: {
-			elevenlabs: keys.ELEVENLABS_API_KEY,
-			getimg: keys.GETIMG_API_KEY,
-			ha: keys.HA_MCP_URL && keys.HA_TOKEN,
+			...NO_CAPABILITIES,
+			// Each room's, from the manifest: its tools' keys have passed their test, and
+			// its door is open. Most need no key, because their tables are the house's own.
+			...roomCapabilities(HOUSE, { ...keys, ...vouched }, open),
 			notion: keys.NOTION_TOKEN,
 		},
 		vacuums,
@@ -821,16 +402,15 @@ export async function buildToolContext(
 	};
 }
 
-/** Which capability group a tool needs, by name — central, no per-entry field. */
+const CAPABILITY_BY_TOOL = capabilityByTool(HOUSE);
+
+/** Which capability group a tool needs, by name: the room's (rooms.ts), or the house's own. */
 export function requiredCapability(name: string): Capability | null {
-	if (name.startsWith("ha_")) return "ha";
-	if (name.startsWith("notion_") || name === "write_journal_entry" || name === "create_task") {
-		return "notion";
-	}
-	if (name === "send_voice_note") return "elevenlabs";
-	if (name === "generate_image" || name === "view_gallery") return "getimg";
-	return null;
+	if (name.startsWith("notion_")) return "notion";
+	return CAPABILITY_BY_TOOL.get(name) ?? null;
 }
+
+const FLAGGED_LINES = flaggedLines(HOUSE);
 
 /** Resolve every template token in one string against the context. */
 export function resolveRegistryText(text: string, ctx: ToolResolutionContext): string {
@@ -839,11 +419,15 @@ export function resolveRegistryText(text: string, ctx: ToolResolutionContext): s
 	for (const v of ctx.vacuums ?? []) {
 		for (const a of v.areas) if (!areas.includes(a)) areas.push(a);
 	}
-	const knownSources = ctx.mappings
-		? ` Known data sources — {companion}'s Journal: ${ctx.mappings.journal_ds} (query this directly for recent journal entries, e.g. by Date, instead of searching); Tasks: ${ctx.mappings.tasks_ds}.`
+	const mappings = ctx.mappings;
+	const knownSources = mappings
+		? ` Known data sources — ${[...HOUSE.flatMap((r) => (r.notionSource ? [r.notionSource(mappings)] : [])), `Tasks: ${mappings.tasks_ds}`].join("; ")}.`
 		: "";
+	// A flagged room's line in search_tools, only while its door is open.
+	let known = text;
+	for (const line of FLAGGED_LINES) known = known.replaceAll(line.token, () => (ctx.caps[line.capability] ? line.text : ""));
 	return resolveIdentityText(
-		text
+		known
 			.replaceAll("{place}", tzPlace(ctx.profile.timezone))
 			.replaceAll("{vacuums_parenthetical}", vacuumNames.length ? ` (${vacuumNames.join(", ")})` : "")
 			.replaceAll("{vacuum_areas_sentence}", areas.length ? ` The mapped areas: ${areas.join(", ")}.` : "")
@@ -977,53 +561,7 @@ export function noMatchMessage(need: string): string {
 	return `No tool matches "${need}" — that capability isn't built yet. Answer with what you already know, and say plainly if something's out of reach.`;
 }
 
-/**
- * A tool result's content is a plain string for every text tool, or an array
- * of Anthropic content blocks when a tool returns something the model must
- * SEE — view_gallery hands back the actual image as a base64 block (the
- * models are multimodal; a tool_result's content may be blocks). runBrain
- * forwards content verbatim either way.
- */
-export type ToolResultBlock =
-	| { type: "text"; text: string }
-	| {
-			type: "image";
-			source: { type: "base64"; media_type: string; data: string };
-	  };
-export type ToolResult = { content: string | ToolResultBlock[]; is_error: boolean };
-
-const ok = (content: string): ToolResult => ({ content, is_error: false });
-const err = (content: string): ToolResult => ({ content, is_error: true });
-const okBlocks = (blocks: ToolResultBlock[]): ToolResult => ({ content: blocks, is_error: false });
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-// ── Home Assistant dispatch (the ha_* entries → mcp.ts) ───────────────────────
-// One funnel so the config check lives in exactly one place: missing secrets
-// read as a plain is_error, never a fetch to "undefined". callMcpTool itself
-// never throws, so these entries are best-effort end to end.
-async function haCall(
-	env: Env,
-	tool: string,
-	input: Record<string, unknown>,
-): Promise<ToolResult> {
-	// haServer resolves both HA secrets through the store; a missing one comes
-	// back as an honest is_error naming the key and the Fuse Box, never a throw.
-	let server;
-	try {
-		server = await haServer(env);
-	} catch (e) {
-		return err(e instanceof Error ? e.message : String(e));
-	}
-	// Forward only what the model actually set — the HA intent handlers treat
-	// an absent filter and an empty one differently.
-	const args: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(input)) {
-		if (v === undefined || v === null || v === "") continue;
-		args[k] = v;
-	}
-	return callMcpTool(server, tool, args);
-}
 
 type MemRow = { title: string; content: string; type: string };
 
@@ -1065,6 +603,7 @@ type CalRow = {
 	kind: string;
 	course: string | null;
 	starts_at: string | null;
+	ends_at?: string | null;
 	due_at: string | null;
 	is_datetime: boolean;
 	status: string | null;
@@ -1075,15 +614,31 @@ function formatWhen(r: CalRow): string {
 	const iso = r.starts_at ?? r.due_at;
 	if (!iso) return "undated";
 	const opts: Intl.DateTimeFormatOptions = r.is_datetime
-		? { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
-		: { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short" };
-	return new Intl.DateTimeFormat("en-GB", opts).format(new Date(iso));
+		? { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
+		: { weekday: "short", day: "numeric", month: "short" };
+	return houseFormat(opts, "en-GB").format(new Date(iso));
 }
 
-function formatCalRow(r: CalRow): string {
+// When a row runs past its start day, the end to show beside the start, else
+// null. read_calendar returns a row for every day it covers, so a Mon–Fri
+// event read on the Wednesday has to say it runs to Friday or it reads as
+// Monday's. Same rules as the database function: an all-day ends_at is the
+// inclusive last day; a timed one counts the last instant before it ends.
+function formatUntil(r: CalRow): string | null {
+	if (!r.starts_at || !r.ends_at) return null;
+	const end = Date.parse(r.ends_at);
+	if (Number.isNaN(end)) return null;
+	const lastDay = dayOf(r.is_datetime ? end - 1 : end);
+	if (lastDay <= dayOf(Date.parse(r.starts_at))) return null;
+	return formatWhen({ ...r, starts_at: r.ends_at });
+}
+
+export function formatCalRow(r: CalRow): string {
 	let line = `- ${r.title} [${r.kind}]`;
 	if (r.course) line += ` (${r.course})`;
 	line += ` — ${formatWhen(r)}`;
+	const until = formatUntil(r);
+	if (until) line += ` → ${until}`;
 	if (r.due_at && r.due_at !== r.starts_at) {
 		line += `, due ${formatWhen({ ...r, starts_at: r.due_at, is_datetime: false })}`;
 	}
@@ -1102,6 +657,8 @@ async function readCalendar(
 		return err("Dates must be ISO format YYYY-MM-DD.");
 	}
 
+	// The dates are house days and read_calendar reads them as house days (and
+	// returns a row for every day it covers), so they go through as asked.
 	const { data, error } = await supabase.rpc("read_calendar", {
 		start_date: start,
 		end_date: end,
@@ -1142,8 +699,8 @@ type MemoryJudgment = {
 
 /**
  * The merge decision the embedding only NOMINATES. A cheap, separate Haiku call
- * (NOT the Front Room brain — its own small, single-purpose request)
- * decides whether a nominated twin is truly the same fact, and if so
+ * (NOT the Front Room brain — same lightweight pattern as the mail room's title
+ * suggester) decides whether a nominated twin is truly the same fact, and if so
  * reconciles old + new into the current truth rather than overwriting. Model-
  * agnostic: this holds whatever embedder we run. Throws on any failure so the
  * caller falls back to INSERT — a confirm failure can never touch an existing row.
@@ -1315,7 +872,7 @@ async function writeMemory(
 			JSON.stringify({
 				action: "already_core",
 				title: twin.title,
-				note: "Already in your always-on spine; left unchanged. If it's genuinely changed, that's a core edit for Elle.",
+				note: named("Already in your always-on spine; left unchanged. If it's genuinely changed, that's a core edit for {user}."),
 			}),
 		);
 	}
@@ -1334,7 +891,7 @@ async function writeMemory(
 	// row whose vector is stale against its content — original still untouched.
 	const reconciled = (judgment.reconciled_content ?? "").trim() || content;
 	// The confirm step also picks the best title for the merged fact — it can keep
-	// the incoming title (the Steff win), keep the existing one, or synthesize. We
+	// the incoming title (the best of the three, often), keep the existing one, or synthesize. We
 	// embed and store that. Fall back to the EXISTING title, never the incoming
 	// one, if it returned none: that's the safe, non-narrowing default. (28 Jun
 	// fix: blindly taking the incoming title narrowed a collection row to its
@@ -1366,266 +923,6 @@ async function writeMemory(
 	// Elle can tidy beats a silently lost merge — the module's own doctrine.
 	if (!updated || updated.length === 0) return insertNew();
 	return ok(JSON.stringify({ action: "reconciled", title: reconciledTitle, type: twin.type, category }));
-}
-
-/**
- * send_voice_note's executor. Two stages, each honest on failure (the hard
- * rule, learned 16 July: the brain must never be handed a success it can
- * narrate falsely — no "sent your voice note" over a dead ElevenLabs call):
- *
- *   1. Render: words → tagged script → transcript → audio → R2 (voice.ts).
- *      A failure here means nothing was persisted anywhere.
- *   2. Land it: a new `jay` message row whose text IS the transcript (the
- *      canon — the brain's history reads text, always) with the audio riding
- *      as metadata. Because the audio was stored in stage 1, a voice-note row
- *      can never point at audio that doesn't exist.
- *
- * The dev sandbox has no server-owned thread (persistence is deliberately
- * off), so there the note renders — proving the pipeline live — and the result
- * says plainly that nothing was persisted.
- */
-async function sendVoiceNote(
-	env: Env,
-	supabase: SupabaseClient,
-	input: Record<string, unknown>,
-): Promise<ToolResult> {
-	const content = String(input.content ?? "").trim();
-	if (!content) return err("A voice note needs the words you want to say.");
-
-	let note: Awaited<ReturnType<typeof renderVoiceNote>>;
-	try {
-		note = await renderVoiceNote(env, content);
-	} catch (e) {
-		const why = e instanceof Error ? e.message : String(e);
-		return err(
-			`The voice note was NOT sent — the render pipeline failed (${why}). ` +
-				"Nothing landed in the thread. Tell Elle plainly; do not claim a voice note was sent.",
-		);
-	}
-
-	if (env.ENVIRONMENT !== "production") {
-		return ok(
-			JSON.stringify({
-				action: "voice_note_rendered_only",
-				note: "Dev sandbox: audio rendered and stored, but the sandbox has no persistent thread — the note was NOT delivered as a message.",
-				transcript: note.transcript,
-				chars: note.chars,
-			}),
-		);
-	}
-
-	try {
-		const conversationId = await getOrCreateActiveConversation(supabase, "front_room");
-		await saveMessage(supabase, conversationId, "jay", note.transcript, voiceMetadata(note));
-		await touchConversation(supabase, conversationId);
-	} catch (e) {
-		const why = e instanceof Error ? e.message : String(e);
-		return err(
-			`The voice note rendered but did NOT land in the thread (save failed: ${why}). ` +
-				"Elle will not see or hear it. Tell her plainly; do not claim it was sent.",
-		);
-	}
-
-	console.log(`voice note sent: ${note.key} (${note.chars} chars)`);
-	return ok(
-		JSON.stringify({
-			action: "voice_note_sent",
-			transcript: note.transcript,
-			chars: note.chars,
-		}),
-	);
-}
-
-/**
- * generate_image's executor (the Gallery's vosjay door). Same honesty contract
- * as sendVoiceNote, with one twist: the pipeline finishes in the BACKGROUND
- * (getimg takes ~30s), so what this returns honestly is "started", never
- * "done" — the pending images row is the in-flight state, and the message row
- * saved here is what the Front Room renders the image into when it completes.
- *
- * Two stages:
- *   1. Start: validate → pending row → waitUntil continuation (gallery.ts).
- *      A rejection here means nothing was generated OR billed.
- *   2. Land the reference: a `jay` message row whose text is the intent, with
- *      metadata.image = { id } — the client polls that id and renders the
- *      image in the bubble when the row completes, with a Gallery link.
- */
-async function generateImage(
-	env: Env,
-	supabase: SupabaseClient,
-	input: Record<string, unknown>,
-	extras?: ToolExtras,
-): Promise<ToolResult> {
-	const intent = String(input.intent ?? "").trim();
-	if (!intent) return err("generate_image needs your intent — what the picture is of.");
-	if (!extras?.waitUntil) {
-		return err(
-			"Image generation isn't available on this path (no background executor). No image was started.",
-		);
-	}
-
-	const spec = modelSpec(DEFAULT_MODEL_ID)!;
-	const aspect =
-		typeof input.aspect_ratio === "string" && spec.aspectRatios.includes(input.aspect_ratio)
-			? input.aspect_ratio
-			: undefined;
-
-	// The conversation link, resolved before the row is inserted so the
-	// generation carries it from birth. Dev sandbox has no server-owned thread.
-	const isProd = env.ENVIRONMENT === "production";
-	let conversationId: string | null = null;
-	if (isProd) {
-		try {
-			conversationId = await getOrCreateActiveConversation(supabase, "front_room");
-		} catch {
-			conversationId = null; // link is enrichment, never a dependency
-		}
-	}
-
-	const id = crypto.randomUUID();
-	const result = await startGeneration(
-		env,
-		supabase,
-		{
-			id,
-			prompt: intent,
-			path: "authored",
-			source: "vosjay",
-			model: DEFAULT_MODEL_ID,
-			resolution: DEFAULT_RESOLUTION,
-			...(aspect ? { aspect_ratio: aspect } : {}),
-			...(typeof input.mood === "string" && input.mood ? { mood: input.mood } : {}),
-			...(typeof input.location === "string" && input.location
-				? { location: input.location }
-				: {}),
-			conversation_id: conversationId,
-		},
-		extras.waitUntil,
-	);
-
-	if (result.kind === "rejected") {
-		return err(
-			`The image was NOT started (${result.error}). Nothing was generated or billed. ` +
-				"Tell Elle plainly; do not describe an image she isn't going to get.",
-		);
-	}
-
-	if (!isProd) {
-		return ok(
-			JSON.stringify({
-				action: "image_started_not_delivered",
-				id,
-				note: "Dev sandbox: the generation is running, but the sandbox has no persistent thread — nothing will land as a message.",
-			}),
-		);
-	}
-
-	try {
-		if (!conversationId) throw new Error("no conversation to land in");
-		await saveMessage(supabase, conversationId, "jay", intent, { image: { id } });
-		await touchConversation(supabase, conversationId);
-	} catch (e) {
-		// The generation is still running and will reach the Gallery; only the
-		// inline thread card is lost. Say exactly that.
-		return ok(
-			JSON.stringify({
-				action: "image_started_gallery_only",
-				id,
-				note: `The image is generating and will land in the Gallery, but it could not be placed into the thread (${(e as Error).message}). Tell Elle to look in the Gallery in about half a minute.`,
-			}),
-		);
-	}
-
-	console.log(`image started: ${id} (vosjay)`);
-	return ok(
-		JSON.stringify({
-			action: "image_started",
-			id,
-			note: "Generation takes about 30 seconds and lands in the thread + Gallery when done. Tell Elle it's on its way — do NOT claim it already exists, and don't describe details you haven't seen. To check on it or look at the result later, call view_gallery with this id — NEVER regenerate because you can't see it.",
-		}),
-	);
-}
-
-/**
- * view_gallery's executor: a recent-rows summary as text, plus the requested
- * (or newest complete) image as a real base64 image block — the brain looks
- * at what the house made instead of guessing or regenerating. Honest when
- * there's nothing to show: a pending row is named pending, a missing object
- * is named missing, and no picture is ever described that wasn't returned.
- */
-async function viewGallery(
-	env: Env,
-	supabase: SupabaseClient,
-	input: Record<string, unknown>,
-): Promise<ToolResult> {
-	const askedId = typeof input.id === "string" && input.id.trim() ? input.id.trim() : null;
-
-	const { data, error } = await supabase
-		.from("images")
-		.select(
-			"id, source, status, path, error, prompt_raw, prompt_rendered, model, aspect_ratio, resolution, cost, favourite, storage_path, thumbnail_path, created_at, completed_at",
-		)
-		.order("created_at", { ascending: false })
-		.limit(8);
-	if (error) return err(`Couldn't read the Gallery: ${error.message}`);
-	const rows = (data ?? []) as ImageRow[];
-	if (rows.length === 0) return ok(JSON.stringify({ images: [], note: "The Gallery is empty." }));
-
-	const summary = rows.map((r) => ({
-		id: r.id,
-		source: r.source,
-		status: r.status,
-		...(r.error ? { error: r.error } : {}),
-		prompt: r.prompt_raw,
-		model: r.model,
-		cost: r.cost,
-		created_at: r.created_at,
-	}));
-
-	// Which image to actually show: the asked-for row, else the newest complete.
-	const target = askedId
-		? rows.find((r) => r.id === askedId)
-		: rows.find((r) => r.status === "complete");
-
-	// The asked-for row might be older than the summary window — fetch it alone.
-	let viewed = target;
-	if (askedId && !viewed) {
-		const { data: one } = await supabase.from("images").select("*").eq("id", askedId).maybeSingle();
-		viewed = (one as ImageRow) ?? undefined;
-	}
-
-	const summaryText = (note: string) =>
-		JSON.stringify({ note, images: summary });
-
-	if (!viewed) {
-		return ok(
-			summaryText(
-				askedId
-					? `No image with id ${askedId} exists — it may have been deleted.`
-					: "Nothing complete to view yet.",
-			),
-		);
-	}
-	if (viewed.status !== "complete") {
-		return ok(
-			summaryText(
-				`Image ${viewed.id} is ${viewed.status}${viewed.error ? ` (${viewed.error})` : ""} — nothing to look at ${viewed.status === "pending" ? "yet; check again shortly. Do NOT regenerate it" : "; it can be retried from the Gallery grid"}.`,
-			),
-		);
-	}
-	const img = await imageAsBase64(env, viewed);
-	if (!img) {
-		return ok(summaryText(`Image ${viewed.id} is complete but its file is missing from storage.`));
-	}
-	return okBlocks([
-		{
-			type: "text",
-			text: summaryText(
-				`The image below is ${viewed.id} (${viewed.source}): "${viewed.prompt_raw}". Describe only what you actually see in it.`,
-			),
-		},
-		{ type: "image", source: { type: "base64", media_type: img.media_type, data: img.data } },
-	]);
 }
 
 /**

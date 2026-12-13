@@ -1,5 +1,5 @@
 /**
- * Vale OS — conversation persistence.
+ * Conversation persistence.
  *
  * Saving and restoring turns in Supabase. The caller decides *whether* to touch
  * the database (live only, gated on ENVIRONMENT); this module just does the work

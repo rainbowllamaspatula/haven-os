@@ -1,5 +1,5 @@
 /**
- * Vale OS — backend Worker
+ * The backend Worker.
  *
  * The single origin behind the house. It runs first for every request
  * (run_worker_first = true in wrangler.jsonc), so it can check the password gate
@@ -19,9 +19,13 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { fetchWithTimeout } from "./http";
+import { fetchStreaming, isSpaFallbackForAsset } from "./http";
+import { BRAIN_MAX_OUTPUT_TOKENS } from "./brain-limits";
 import { buildSystemPrompt, type SystemPrompt } from "./prompt";
+import { dayDivider, dayKey, parseTimestamp } from "./time-awareness";
 import { RETRIEVAL_CONFIG } from "./retrieval";
+import { uncaughtResponse } from "./uncaught";
+import { RID_PARAM, once, requestIdOf, supabaseRequestIds } from "./request-ids";
 import {
 	runTool,
 	searchTools,
@@ -33,15 +37,6 @@ import {
 	type ToolDefinition,
 	type ToolExtras,
 } from "./tools";
-import {
-	startGeneration,
-	retryGeneration,
-	deleteImage,
-	loadActiveReferences,
-	sweepDeadGenerations,
-	DEFAULT_MODEL_ID,
-	MODEL_CATALOG,
-} from "./gallery";
 import { handleMcp, handleOAuth } from "./mcp-server";
 import {
 	getOrCreateActiveConversation,
@@ -49,72 +44,29 @@ import {
 	loadRecentMessages,
 	saveMessage,
 	touchConversation,
-	getMessageForVoice,
-	setMessageMetadata,
 	type PhotoAttachment,
 } from "./persistence";
-import { renderVoiceNote, voiceMetadata, audioKey, loadVoiceIdentity } from "./voice";
 import { sessionStatus, sessionCookie, loginPage } from "./auth";
 import { checkHousePassword, setupRequired, handleSetupRequest } from "./setup";
 import { fuseboxStatus, fuseboxCookie, FUSEBOX_TTL_MS } from "./fusebox";
-import {
-	COLOR_SLOTS,
-	FONT_SLOTS,
-	FONT_KEYS,
-	FONT_STACKS,
-	validateDecorTokens,
-	sanitizeDecorTokens,
-	resolveDecor,
-	decorCss,
-	loadActiveDecor,
-	injectDecor,
-	parseDecorImport,
-} from "./decor";
-import { KEY_REGISTRY, listKeys, saveKey, testKey } from "./fusebox-keys";
-import { keyCapabilities, recordKeyHealth } from "./key-health";
-import {
-	listMemories,
-	spineStats,
-	createMemory,
-	updateMemory,
-	deleteMemory,
-	importMemories,
-} from "./fusebox-memories";
-import {
-	listReferences,
-	upsertReference,
-	updateReference,
-	deleteReference,
-} from "./fusebox-references";
-import {
-	validateHearthRegistry,
-	validateWorkshopMappings,
-	validateWorkshopBlocks,
-	validateVacuumRoster,
-	validateAudioRoster,
-	loadHearthRegistry,
-	loadVacuumRoster,
-	loadAudioRoster,
-	loadWorkshopBlocks,
-} from "./config";
-import { getSecret } from "./secrets";
-import { loadIdentityProfile, validateIdentityProfile, resolveIdentityText } from "./identity";
-import { readMood, writeMood, isValidMood } from "./mood";
-import { getProjects } from "./projects";
-import { getBlockTiles, getDataSourceSchema } from "./workshop-blocks";
-import { getRecent, searchNotion } from "./notion";
-import { getWeather } from "./weather";
-import {
-	getHomeCached,
-	setLight,
-	lightOnOff,
-	setScene,
-	allLightsOff,
-	goodnight,
-	vacuumAction,
-	mediaAction,
-	validateArea,
-} from "./home";
+import { resolveDecor, decorCss, loadActiveDecor, injectDecor } from "./decor";
+import { getSecret, withSecretScope } from "./secrets";
+import { knowThePlace } from "./house-place";
+import { loadIdentityProfile } from "./identity";
+import { DEFAULT_BRAIN_MODEL, brainModel } from "./brain-model";
+import { sandboxRefusal } from "./sandbox";
+import { handleFuseBox } from "./routes/fusebox";
+import { HOUSE } from "./rooms";
+import { doorsOf, jobsOf } from "./room-code";
+import type { Door } from "./routes/door";
+import { handleHouse } from "./routes/house";
+import { handleAmbient } from "./routes/ambient";
+import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
+
+/** Every door past the gate: the house's own two, then each room's (rooms.ts). No two answer the same address. */
+const DOORS: Door[] = [handleHouse, handleAmbient, ...doorsOf(HOUSE)];
+
+const JOBS = jobsOf(HOUSE);
 
 const CORS = {
 	"Access-Control-Allow-Origin": "*",
@@ -125,7 +77,14 @@ const CORS = {
 // A message in the shape the front-end stores it. `photos` (Inbound Images
 // brief) is Elle-side only: R2 keys under chat/ plus advisory dims; the text
 // stays the caption, verbatim.
-type ClientMessage = { from: "elle" | "jay"; text: string; photos?: PhotoAttachment[] };
+// `created_at` (ISO) is what the brain's day dividers read; a message without
+// one simply never starts a day.
+type ClientMessage = {
+	from: "elle" | "jay";
+	text: string;
+	photos?: PhotoAttachment[];
+	created_at?: string;
+};
 
 // DEV ONLY. Production owns the thread in Supabase (see /api/message). The local
 // sandbox keeps persistence off, so this module-scope array stands in as the
@@ -133,24 +92,6 @@ type ClientMessage = { from: "elle" | "jay"; text: string; photos?: PhotoAttachm
 // gives local chat short-term context. Never read or written in production.
 const devThread: ClientMessage[] = [];
 
-// ── Inbound photos — the canon constants (Inbound Images brief) ─────────────
-// Message-scoped photos live in the GALLERY bucket under chat/ (R2 doctrine:
-// binary → R2, referenced from messages.metadata — but NOT Gallery objects;
-// Spec §7 keeps the Gallery the only room where images are first-class).
-const CHAT_PHOTO_PREFIX = "chat/";
-// Keys are minted server-side (crypto.randomUUID + a whitelisted extension);
-// the same shape is enforced on the way back in — never trust a client key.
-const CHAT_PHOTO_KEY_RX =
-	/^chat\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|jpg|png)$/;
-// The downscale step guarantees these; the server still enforces them.
-const CHAT_PHOTO_TYPES: Record<string, string> = {
-	"image/webp": "webp",
-	"image/jpeg": "jpg",
-	"image/png": "png",
-};
-const CHAT_PHOTO_MAX_PER_MESSAGE = 4;
-// Post-encode ceiling per photo — reject louder, never silently.
-const CHAT_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 // The vision window: only this many photos across the WHOLE history ride as
 // real image blocks (newest first); older ones collapse to a placeholder so
 // the thread's per-turn token cost is bounded forever. NOT exported: workerd
@@ -165,9 +106,6 @@ export function photoVisionWindow(): number {
 // text itself is never token-resolved — the caption stays verbatim; this
 // string is assembled OUTSIDE her words and only ever appended after them.
 export const photoPlaceholder = (userName: string) => `[photo ${userName} sent]`;
-
-const photoMediaType = (key: string): string =>
-	key.endsWith(".webp") ? "image/webp" : key.endsWith(".png") ? "image/png" : "image/jpeg";
 
 // A not-yet-hydrated image block: toAnthropicMessages is pure/sync (testable),
 // so it marks WHERE the bytes go and hydratePhotoBlocks fetches them from R2
@@ -185,12 +123,41 @@ type PendingImageBlock = { type: "image_pending"; key: string };
 // block. Walking newest → oldest, only the first CHAT_PHOTO_VISION_WINDOW
 // photos in the windowed history stay image blocks; every older photo
 // collapses to photoPlaceholder(userName) appended to that message's text.
+//
+// Day dividers (Time Awareness brief): given a `timeZone`, the first message of
+// each calendar day in that zone — the same midnight boundaries the Front Room
+// feed draws — opens with "— Tuesday 29 September 2026 —". The window's first
+// message gets one too, exactly as the feed's first bubble does, so no stretch
+// of history is ever undated. The marker lives INSIDE that message's content
+// (never a message of its own, so user/assistant alternation is untouched) and
+// only in what's sent to the model: stored messages are never modified.
 export function toAnthropicMessages(
 	history: ClientMessage[],
 	limit: number,
 	userName = "the user",
+	timeZone?: string,
 ) {
+	// Window, then open on a user turn: the API requires the first message to be
+	// `user`. Dropping before mapping is equivalent (assistant turns carry no
+	// photos) and lets the day dividers run over exactly what's sent.
 	const windowedHistory = history.slice(-limit);
+	while (windowedHistory.length && windowedHistory[0].from !== "elle") windowedHistory.shift();
+
+	// Which messages open a new day: compare each timestamped message's day to
+	// the previous timestamped one's. A timestamp-less message leaves the run
+	// untouched (the feed's rule).
+	const dividers: Array<string | null> = [];
+	let prevDay: string | null = null;
+	for (const m of windowedHistory) {
+		const when = timeZone ? parseTimestamp(m.created_at) : null;
+		if (!when || !timeZone) {
+			dividers.push(null);
+			continue;
+		}
+		const day = dayKey(when, timeZone);
+		dividers.push(day !== prevDay ? dayDivider(when, timeZone) : null);
+		prevDay = day;
+	}
 
 	// Which photo keys ride as image blocks: count newest → oldest across the
 	// window, message photos in their stored order within each message.
@@ -207,10 +174,11 @@ export function toAnthropicMessages(
 		}
 	}
 
-	const mapped = windowedHistory.map((m) => {
+	return windowedHistory.map((m, i) => {
 		const role = m.from === "elle" ? ("user" as const) : ("assistant" as const);
+		const divider = dividers[i];
 		const photos = m.photos ?? [];
-		if (!photos.length) return { role, content: m.text };
+		if (!photos.length) return { role, content: divider ? `${divider}\n${m.text}` : m.text };
 
 		const kept = photos.filter((p) => keptKeys.has(p.key));
 		const collapsed = photos.length - kept.length;
@@ -219,8 +187,10 @@ export function toAnthropicMessages(
 		const placeholders = Array.from({ length: collapsed }, () => photoPlaceholder(userName));
 		const text = [m.text, ...placeholders].filter(Boolean).join("\n");
 
-		if (!kept.length) return { role, content: text };
+		if (!kept.length) return { role, content: divider ? `${divider}\n${text}` : text };
 		const content: Block[] = [
+			// The day marker leads, ahead of the photos it belongs to.
+			...(divider ? [{ type: "text", text: divider }] : []),
 			...kept.map((p): PendingImageBlock => ({ type: "image_pending", key: p.key })),
 			// An empty text block is an API error, so a caption-less photo
 			// message ships image blocks alone.
@@ -228,9 +198,27 @@ export function toAnthropicMessages(
 		];
 		return { role, content };
 	});
+}
 
-	while (mapped.length && mapped[0].role === "assistant") mapped.shift();
-	return mapped;
+// When the user last spoke BEFORE the message being answered: the
+// second-newest of their timestamped messages in the history (the newest is the
+// one just sent). Null when there's no earlier one in the window — the gap line
+// is then simply omitted.
+export function previousUserMessageAt(history: ClientMessage[]): Date | null {
+	let seen = 0;
+	for (let i = history.length - 1; i >= 0; i--) {
+		if (history[i].from !== "elle") continue;
+		if (++seen === 2) return parseTimestamp(history[i].created_at);
+	}
+	return null;
+}
+
+// The timestamps of exactly the messages the brain is handed (the same window
+// and leading-assistant drop as toAnthropicMessages), for the day map.
+export function windowTimes(history: ClientMessage[], limit: number): Date[] {
+	const windowed = history.slice(-limit);
+	while (windowed.length && windowed[0].from !== "elle") windowed.shift();
+	return windowed.map((m) => parseTimestamp(m.created_at)).filter((d): d is Date => d !== null);
 }
 
 // Replace every image_pending marker with a real base64 image block, fetching
@@ -284,7 +272,7 @@ function bytesToBase64(buf: ArrayBuffer): string {
 }
 
 // A content block in an Anthropic message (text, tool_use, or tool_result).
-type Block = { type: string; [k: string]: unknown };
+export type Block = { type: string; [k: string]: unknown };
 // A message in the running conversation — content is a plain string (the
 // front-end turns) or an array of blocks (tool_use / tool_result turns).
 type BrainMessage = { role: "user" | "assistant"; content: string | Block[] };
@@ -315,6 +303,23 @@ type CostSummary = {
 // "(looking that up…)"). Transport only — none of this changes what Jay says.
 type BrainEvent = { type: "delta"; text: string } | { type: "status"; label: string };
 
+// The most one brain call may write is BRAIN_MAX_OUTPUT_TOKENS, in
+// brain-limits.ts (it can't be exported from this file: see the note there).
+
+// What to say when the ceiling is hit anyway. A cut-off reply must never pass
+// for a finished one: a tool call cut short never runs (its content is
+// incomplete, so running it would save half a page), and the words he said
+// before it ("writing tonight's entry now") would otherwise stand as if it
+// had. Returns the line to add to the reply, or null when nothing was cut.
+export function cutOffNote(stopReason: string, content: Block[]): string | null {
+	if (stopReason !== "max_tokens") return null;
+	const cutTool = content.find((b) => b.type === "tool_use") as { name?: string } | undefined;
+	if (cutTool) {
+		return `(That didn't go through. I ran out of room part-way through ${cutTool.name ? `the ${cutTool.name.replaceAll("_", " ")} step` : "a step"}, so it never ran and nothing was saved. Ask me again and I'll do it in shorter pieces.)`;
+	}
+	return "(I ran out of room there, so that's cut short. Ask me to carry on.)";
+}
+
 // One call to the Anthropic Messages API, with the caller's currently-active
 // tools attached — runBrain seeds these with the resident set and grows them as
 // search_tools loads more. Throws on a non-OK response so the caller can
@@ -326,14 +331,17 @@ type BrainEvent = { type: "delta"; text: string } | { type: "status"; label: str
 // as it did when this was a blocking `await res.json()`. Return shape is unchanged.
 //
 // Prompt caching (breakpoints deepest-last, max 4): one on the LAST tool
-// definition, one on the stable system block (static core + today + spine —
+// definition, one on the stable system block (static core + spine —
 // byte-identical across messages, so follow-up exchanges within the 5-minute TTL
 // re-read it), one on the volatile system block (retrieved + mood — changes per
 // message, so it lives AFTER the stable breakpoint and its variance can't
 // invalidate the prefix), and one on the final block of the final message so each
 // tool-loop round re-reads the whole conversation prefix the previous round paid
-// for. Caching and streaming change transport and price, never one word of the
-// reply. Proof is already wired — the cost tally surfaces cache_read_input_tokens.
+// for. The "Now" block (the clock — Time Awareness brief) is the last system
+// block and carries NO breakpoint: it changes by the minute, so it must never sit
+// inside the stable prefix. It's built once per exchange, so it's identical across
+// that exchange's tool rounds and the conversation breakpoint still re-hits.
+// Caching and streaming change transport and price, never one word of the reply. Proof is already wired — the cost tally surfaces cache_read_input_tokens.
 //
 // Known wrinkle, accepted (and measured worse than the brief assumed): tools
 // render at position 0, so when search_tools grows activeTools mid-exchange the
@@ -345,6 +353,7 @@ async function callAnthropic(
 	system: SystemPrompt,
 	messages: BrainMessage[],
 	activeTools: ToolDefinition[],
+	model: string,
 	onText?: (delta: string) => void,
 ): Promise<{ content: Block[]; stop_reason: string; usage?: Usage; model?: string }> {
 	// Observability for the dynamic-tools loop (visible via `wrangler tail`):
@@ -359,6 +368,8 @@ async function callAnthropic(
 		...(system.volatile
 			? [{ type: "text", text: system.volatile, cache_control: cacheControl }]
 			: []),
+		// The clock — last, uncached (no breakpoint of its own).
+		...(system.now ? [{ type: "text", text: system.now }] : []),
 	];
 	const tools: Array<ToolDefinition & { cache_control?: typeof cacheControl }> = activeTools.map(
 		(t, i) => (i === activeTools.length - 1 ? { ...t, cache_control: cacheControl } : t),
@@ -381,22 +392,33 @@ async function callAnthropic(
 		};
 	});
 	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
-	const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
-		method: "POST",
-		headers: {
-			"x-api-key": anthropicKey,
-			"anthropic-version": "2023-06-01",
-			"content-type": "application/json",
-		},
-		body: JSON.stringify({
-			model: "claude-sonnet-4-6",
-			max_tokens: 2048,
-			system: systemBlocks,
-			messages: wireMessages,
-			tools,
-			stream: true,
-		}),
-	}, { service: "anthropic" });
+	// fetchStreaming, not fetchWithTimeout: the 60s is the longest silence
+	// allowed, not the length of the reply — a long write takes longer than
+	// a minute and must be allowed to finish (see http.ts).
+	const send = (m: string) =>
+		fetchStreaming("https://api.anthropic.com/v1/messages", {
+			method: "POST",
+			headers: {
+				"x-api-key": anthropicKey,
+				"anthropic-version": "2023-06-01",
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({
+				model: m,
+				max_tokens: BRAIN_MAX_OUTPUT_TOKENS,
+				system: systemBlocks,
+				messages: wireMessages,
+				tools,
+				stream: true,
+			}),
+		}, { service: "anthropic" });
+	let res = await send(model);
+	// The Fuse Box pick (brain-model.ts) can be retired under us. A 404 on a
+	// chosen model falls back to the default once, so Jay still answers.
+	if (res.status === 404 && model !== DEFAULT_BRAIN_MODEL) {
+		console.error(`brain model ${model} not found; falling back to ${DEFAULT_BRAIN_MODEL}: ${await res.text()}`);
+		res = await send(DEFAULT_BRAIN_MODEL);
+	}
 	if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
 	return readAnthropicStream(res, onText);
 }
@@ -406,7 +428,7 @@ async function callAnthropic(
 // tool_use blocks accumulate their partial_json and parse on content_block_stop.
 // usage is stitched from message_start (input + cache tokens) and message_delta
 // (output tokens) so the cost tally is identical to the non-streamed reply.
-async function readAnthropicStream(
+export async function readAnthropicStream(
 	res: Response,
 	onText?: (delta: string) => void,
 ): Promise<{ content: Block[]; stop_reason: string; usage?: Usage; model?: string }> {
@@ -448,6 +470,16 @@ async function readAnthropicStream(
 					if (delta.text) onText?.(delta.text);
 				} else if (delta.type === "input_json_delta") {
 					jsonParts[idx] += delta.partial_json ?? "";
+				} else if (delta.type === "thinking_delta" || delta.type === "signature_delta") {
+					// Newer models think on their own (24 Oct 2026, the model picker):
+					// a thinking block arrives empty and fills by delta. It has to go
+					// back on the next tool round whole — thinking text and signature —
+					// or the API refuses the turn ("each thinking block must contain
+					// thinking"). Never shown to Elle; only text deltas reach onText.
+					const b = blocks[idx] as { thinking?: string; signature?: string } | undefined;
+					const d = ev.delta as { thinking?: string; signature?: string };
+					if (b && d.thinking) b.thinking = (b.thinking ?? "") + d.thinking;
+					if (b && d.signature) b.signature = (b.signature ?? "") + d.signature;
 				}
 				break;
 			}
@@ -498,99 +530,6 @@ function extractText(content: Block[]): string {
 		.filter((b) => b.type === "text")
 		.map((b) => (b as { text?: string }).text ?? "")
 		.join("");
-}
-
-// Perth is UTC+8 and never observes DST, so a fixed offset is exact. The "next
-// event" query is anchored to Perth days: all-day rows live at Perth-midnight,
-// so today's lower bound must be Perth-midnight (not UTC midnight) or today's
-// all-day events leak out of the window.
-const PERTH_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-// The UTC instant of Perth-midnight today. `Date.UTC(y,m,d)` is that date at
-// 00:00 UTC; Perth-midnight is 8h earlier, so subtract the offset.
-export function perthMidnightToday(now: Date): string {
-	const perth = new Date(now.getTime() + PERTH_OFFSET_MS);
-	const y = perth.getUTCFullYear();
-	const m = perth.getUTCMonth();
-	const d = perth.getUTCDate();
-	return new Date(Date.UTC(y, m, d) - PERTH_OFFSET_MS).toISOString();
-}
-
-// The Workshop agenda's horizon: today through ~30 Perth days out.
-const AGENDA_HORIZON_DAYS = 30;
-
-// The Perth calendar date (YYYY-MM-DD) `offsetDays` from today. read_calendar
-// filters on UTC `::date`, so the agenda route pads its window a day each side
-// with this and lets the Perth-aware client do the authoritative bucketing.
-export function perthDate(now: Date, offsetDays: number): string {
-	const perth = new Date(now.getTime() + PERTH_OFFSET_MS);
-	return new Date(
-		Date.UTC(perth.getUTCFullYear(), perth.getUTCMonth(), perth.getUTCDate() + offsetDays),
-	)
-		.toISOString()
-		.slice(0, 10);
-}
-
-// One read_calendar row, narrowed to the fields the agenda renders.
-type AgendaRow = {
-	id: number;
-	title: string;
-	starts_at: string | null;
-	ends_at: string | null;
-	is_datetime: boolean;
-	kind: string;
-	source: string;
-	course: string | null;
-	url: string | null;
-	recurs_annual: boolean | null;
-};
-
-// The two "next" candidates and the timed-first rule between them. An all-day
-// row sits at Perth-midnight, which would always sort before any clock time on
-// the same day — so a same-day appointment would be shadowed all day. Instead we
-// sort an all-day event at the END of its Perth day (+24h; Perth has no DST, so
-// this is exact). A still-upcoming timed event then surfaces ahead of a same-day
-// all-day one; the all-day banner only wins once that timed event has passed, or
-// across days where it's genuinely the sooner thing.
-export type NextRow = { title: string; starts_at: string; is_datetime: boolean };
-export function pickNext(timed: NextRow | null, allDay: NextRow | null): NextRow | null {
-	if (!timed) return allDay;
-	if (!allDay) return timed;
-	const DAY_MS = 24 * 60 * 60 * 1000;
-	const allDayKey = new Date(allDay.starts_at).getTime() + DAY_MS; // end of its Perth day
-	return new Date(timed.starts_at).getTime() <= allDayKey ? timed : allDay;
-}
-
-// The single next event for the ambient tile, shared by GET /api/calendar and the
-// composed GET /api/ambient. Two candidates — the earliest still-future timed
-// event and the earliest all-day event whose Perth day hasn't ended — fetched
-// apart so a same-day all-day row can't shadow a timed one, then pickNext()
-// applies the timed-first rule. Lessons are excluded (the tile is for events, not
-// the class register). Throws on a query error so the caller owns the status.
-async function nextEvent(supabase: SupabaseClient, now: Date): Promise<NextRow | null> {
-	const nowISO = now.toISOString();
-	const perthMidnight = perthMidnightToday(now);
-	const [timedRes, allDayRes] = await Promise.all([
-		supabase
-			.from("calendar_mirror")
-			.select("title, starts_at, is_datetime")
-			.neq("kind", "lesson")
-			.eq("is_datetime", true)
-			.gte("starts_at", nowISO)
-			.order("starts_at", { ascending: true })
-			.limit(1),
-		supabase
-			.from("calendar_mirror")
-			.select("title, starts_at, is_datetime")
-			.neq("kind", "lesson")
-			.eq("is_datetime", false)
-			.gte("starts_at", perthMidnight)
-			.order("starts_at", { ascending: true })
-			.limit(1),
-	]);
-	const error = timedRes.error ?? allDayRes.error;
-	if (error) throw new Error(error.message);
-	return pickNext(timedRes.data?.[0] ?? null, allDayRes.data?.[0] ?? null);
 }
 
 /**
@@ -644,8 +583,12 @@ async function runBrain(
 	// keys this install actually holds. One build per exchange.
 	const toolCtx = await buildToolContext(env, supabase);
 
+	// Which Claude he thinks with — the Fuse Box pick, read once per exchange
+	// so every tool round of one reply uses the same model.
+	const model = await brainModel(supabase);
+
 	const activeTools = residentDefinitions();
-	let response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), onText);
+	let response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), model, onText);
 	tally(response.usage, response.model);
 	let iterations = 0;
 
@@ -726,12 +669,23 @@ async function runBrain(
 		// The next segment starts a fresh paragraph on the live stream, matching
 		// how the segments are joined for the persisted reply below.
 		if (spoken.length) onText?.("\n\n");
-		response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), onText);
+		response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), model, onText);
 		tally(response.usage, response.model);
 	}
 
 	const finalText = extractText(response.content).trim();
 	if (finalText) spoken.push(finalText);
+
+	// The loop above only runs a tool round on stop_reason "tool_use", so a
+	// call the ceiling cut short has (rightly) not run. Say so, on the live
+	// stream and in the saved reply — never let it pass for done.
+	const cutOff = cutOffNote(response.stop_reason, response.content);
+	if (cutOff) {
+		console.error(`brain reply cut off at max_tokens (${BRAIN_MAX_OUTPUT_TOKENS}): ${cutOff}`);
+		onText?.(spoken.length ? `\n\n${cutOff}` : cutOff);
+		spoken.push(cutOff);
+	}
+
 	const reply = spoken.join("\n\n") || "(I got tangled looking that up — say that again?)";
 	return { reply, cost };
 }
@@ -766,8 +720,8 @@ async function dressedLoginPage(env: Env, supabase: SupabaseClient): Promise<Res
 		const profile = await loadIdentityProfile(env, supabase);
 		const safe = escapeHtml(profile.house_name);
 		const html = (await page.text())
-			.replaceAll("<title>Vale OS</title>", `<title>${safe}</title>`)
-			.replaceAll("<h1>Vale OS</h1>", `<h1>${safe}</h1>`);
+			.replace(/<title>[^<]*<\/title>/, () => `<title>${safe}</title>`)
+			.replace(/<h1>[^<]*<\/h1>/, () => `<h1>${safe}</h1>`);
 		return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 	} catch (err) {
 		console.error("login page identity dressing failed (serving plain):", err);
@@ -775,18 +729,29 @@ async function dressedLoginPage(env: Env, supabase: SupabaseClient): Promise<Res
 	}
 }
 
-export default {
+// The router itself. It is wrapped by the catch-all at the foot of this file,
+// which is what the Worker actually exports.
+const handlers = {
 	async fetch(request, env, ctx): Promise<Response> {
 		const url = new URL(request.url);
 		const isApi = url.pathname.startsWith("/api/");
+
+		// The gate is live in production only; the sandbox runs with no password.
+		const enforceAuth = env.ENVIRONMENT === "production";
+
+		// …so the sandbox has its own front door: it only answers the app (the
+		// Vite address) and non-browser tools, never another website open in
+		// the same browser. Before the preflight, so a foreign page's preflight
+		// is refused too. The refusal carries no CORS headers. See sandbox.ts.
+		if (!enforceAuth) {
+			const refused = sandboxRefusal(request, (env as { DEV_ALLOWED_ORIGINS?: string }).DEV_ALLOWED_ORIGINS);
+			if (refused) return Response.json({ ok: false, error: refused }, { status: 403 });
+		}
 
 		// Preflight.
 		if (request.method === "OPTIONS") {
 			return new Response(null, { status: 204, headers: CORS });
 		}
-
-		// The gate is live in production only; the sandbox runs open.
-		const enforceAuth = env.ENVIRONMENT === "production";
 
 		// Fail loud, not silent, if the session secret was never set — otherwise
 		// sessions would be signed with an empty, guessable key, with no clue why.
@@ -889,6 +854,16 @@ export default {
 			return handleMcp(request, env, ctx);
 		}
 
+		// ── A room's own outside doors (rooms.ts `outside`). Before the session
+		// gate for the same reason as /mcp: whoever knocks has no cookie. Each
+		// carries its own lock. ─────────────────────────────────────────────
+		for (const room of HOUSE) {
+			for (const door of room.outside ?? []) {
+				const answer = await door(request, url, env, gateDb);
+				if (answer) return answer;
+			}
+		}
+
 		// The /mcp door's OAuth face (claude.ai's connector UI speaks only
 		// OAuth): discovery metadata is public by spec; the authorize page
 		// carries its own house-password check; codes and tokens verify
@@ -911,6 +886,22 @@ export default {
 					: dressedLoginPage(env, gateDb);
 			}
 			if (session.renew) renewCookie = await sessionCookie(env.SESSION_SECRET);
+		}
+
+		// ── Request ids (request-ids.ts, Wave 3). A write that carries ?_rid= is
+		// done at most once per id: asked again (a retry on flaky signal, a
+		// second tap after "may not have saved"), it gets the first answer back
+		// and nothing is made twice. Past the gate on purpose, so only someone
+		// already in the house can have a remembered answer repeated. Never the
+		// Fuse Box (its own lock comes next) and never the Front Room's message
+		// (the brain's own path). The work itself is the rest of this router,
+		// run on the same request with the id taken off.
+		const rid = isApi ? requestIdOf(request.method, url) : null;
+		if (rid && !url.pathname.startsWith("/api/fusebox/") && url.pathname !== "/api/message") {
+			const plain = new URL(request.url);
+			plain.searchParams.delete(RID_PARAM);
+			const again = new Request(plain.toString(), request) as typeof request;
+			return once(supabaseRequestIds(gateDb), rid, () => handlers.fetch(again, env, ctx), CORS);
 		}
 
 		// ── The Fuse Box side gate (v0.3 brief, Phase 1). Panel routes live past
@@ -981,864 +972,8 @@ export default {
 				auth: { persistSession: false, autoRefreshToken: false },
 			});
 
-			// ── The keys circuit (Phase 2) — a fixed registry over the write-only
-			// Secrets Store. Values go in, metadata comes back, values never do. ──
-			if (request.method === "GET" && url.pathname === "/api/fusebox/keys") {
-				const listed = await listKeys(env, fuseboxDb);
-				return listed.ok
-					? Response.json({ ok: true, keys: listed.keys }, { headers: CORS })
-					: Response.json({ ok: false, error: listed.error }, { status: 500, headers: CORS });
-			}
-
-			const keyMatch = url.pathname.match(/^\/api\/fusebox\/keys\/([A-Z0-9_]+)$/);
-			if (request.method === "PUT" && keyMatch) {
-				let body: { value?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json(
-						{ ok: false, error: "Body must be JSON." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				const saved = await saveKey(env, fuseboxDb, keyMatch[1], body.value);
-				if (!saved.ok) {
-					return Response.json({ ok: false, error: saved.error }, { status: 400, headers: CORS });
-				}
-				// Every save is followed by the real test, and the verdict recorded
-				// (F7/F8): the flag — not the store's "a secret exists" — is what
-				// readiness and the brain's capability gates believe.
-				const tested = await testKey(env, keyMatch[1]);
-				let test = tested;
-				try {
-					await recordKeyHealth(fuseboxDb, keyMatch[1], tested.ok, tested.detail);
-				} catch (err) {
-					test = {
-						...tested,
-						detail: `${tested.detail} (but the verdict couldn't be recorded: ${
-							err instanceof Error ? err.message : String(err)
-						})`,
-					};
-				}
-				return Response.json({ ok: true, created: saved.created, test }, { headers: CORS });
-			}
-
-			const testMatch = url.pathname.match(/^\/api\/fusebox\/keys\/([A-Z0-9_]+)\/test$/);
-			if (request.method === "POST" && testMatch) {
-				// `ok` here is the test VERDICT, not transport success — the client
-				// renders it as the pass/fail note either way. The verdict is also
-				// recorded as the key's health flag (F7/F8), pass or fail — but
-				// only for registry names; a refused unknown name records nothing.
-				const tested = await testKey(env, testMatch[1]);
-				if (KEY_REGISTRY.some((k) => k.name === testMatch[1])) {
-					try {
-						await recordKeyHealth(fuseboxDb, testMatch[1], tested.ok, tested.detail);
-					} catch (err) {
-						console.error(`key health record failed for ${testMatch[1]}:`, err);
-					}
-				}
-				return Response.json(tested, { headers: CORS });
-			}
-
-			// ── The Identity circuit (Phase 3) — the versioned static prompt and
-			// the voice identity. Append-only versions; restore is a pointer flip
-			// (the Snuffles test); voice is a preferences row. ────────────────────
-			if (request.method === "GET" && url.pathname === "/api/fusebox/prompt") {
-				const { data, error } = await fuseboxDb
-					.from("prompt_versions")
-					.select("id, content, note, created_at, is_active")
-					.order("created_at", { ascending: false });
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				const active = (data ?? []).find((v) => v.is_active) ?? null;
-				return Response.json(
-					{
-						ok: true,
-						active: active
-							? { id: active.id, content: active.content, note: active.note, created_at: active.created_at }
-							: null,
-						versions: (data ?? []).map((v) => ({
-							id: v.id,
-							note: v.note,
-							created_at: v.created_at,
-							chars: v.content.length,
-							is_active: v.is_active,
-						})),
-					},
-					{ headers: CORS },
-				);
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/prompt") {
-				let body: { content?: unknown; note?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const content = typeof body.content === "string" ? body.content : "";
-				if (!content.trim()) {
-					return Response.json({ ok: false, error: "The prompt must not be empty." }, { status: 400, headers: CORS });
-				}
-				const { data, error } = await fuseboxDb.rpc("save_prompt_version", {
-					p_content: content,
-					p_note: typeof body.note === "string" && body.note.trim() ? body.note.trim() : null,
-				});
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true, id: data }, { headers: CORS });
-			}
-
-			const promptPreview = url.pathname.match(/^\/api\/fusebox\/prompt\/([0-9a-f-]{36})$/);
-			if (request.method === "GET" && promptPreview) {
-				const { data, error } = await fuseboxDb
-					.from("prompt_versions")
-					.select("id, content, note, created_at, is_active")
-					.eq("id", promptPreview[1])
-					.maybeSingle();
-				if (error || !data) {
-					return Response.json({ ok: false, error: error?.message ?? "No such version." }, { status: 404, headers: CORS });
-				}
-				return Response.json({ ok: true, version: data }, { headers: CORS });
-			}
-
-			const promptRestore = url.pathname.match(/^\/api\/fusebox\/prompt\/([0-9a-f-]{36})\/restore$/);
-			if (request.method === "POST" && promptRestore) {
-				const { error } = await fuseboxDb.rpc("activate_prompt_version", { p_id: promptRestore[1] });
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true }, { headers: CORS });
-			}
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/voice") {
-				const { data, error } = await fuseboxDb
-					.from("preferences")
-					.select("value")
-					.eq("key", "identity.voice")
-					.maybeSingle();
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				const v = (data?.value ?? {}) as { voice_id?: string; model_id?: string };
-				return Response.json(
-					{ ok: true, voice_id: v.voice_id ?? "", model_id: v.model_id ?? "" },
-					{ headers: CORS },
-				);
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/voice") {
-				let body: { voice_id?: unknown; model_id?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const voiceId = typeof body.voice_id === "string" ? body.voice_id.trim() : "";
-				const modelId = typeof body.model_id === "string" ? body.model_id.trim() : "";
-				if (!voiceId || !modelId) {
-					return Response.json(
-						{ ok: false, error: "Both voice_id and model_id are required." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				const { error } = await fuseboxDb.from("preferences").upsert(
-					{
-						key: "identity.voice",
-						value: { voice_id: voiceId, model_id: modelId },
-						updated_at: new Date().toISOString(),
-					},
-					{ onConflict: "key" },
-				);
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true }, { headers: CORS });
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/voice/validate") {
-				// Confirms the SAVED voice_id exists on the ElevenLabs account —
-				// a voices-list lookup, free, never a render.
-				try {
-					const [elevenKey, identity] = await Promise.all([
-						getSecret(env, "ELEVENLABS_API_KEY"),
-						loadVoiceIdentity(env),
-					]);
-					const res = await fetchWithTimeout(
-						"https://api.elevenlabs.io/v1/voices",
-						{ headers: { "xi-api-key": elevenKey } },
-						{ service: "elevenlabs" },
-					);
-					if (!res.ok) {
-						return Response.json(
-							{ ok: true, valid: false, detail: `ElevenLabs answered ${res.status} — the key looks wrong or revoked.` },
-							{ headers: CORS },
-						);
-					}
-					const listed = (await res.json()) as { voices?: Array<{ voice_id: string; name?: string }> };
-					const match = (listed.voices ?? []).find((v) => v.voice_id === identity.voiceId);
-					return Response.json(
-						{
-							ok: true,
-							valid: !!match,
-							detail: match
-								? `Voice found: ${match.name ?? identity.voiceId} (model ${identity.modelId}).`
-								: `No voice with id ${identity.voiceId} on this ElevenLabs account.`,
-						},
-						{ headers: CORS },
-					);
-				} catch (e) {
-					return Response.json(
-						{ ok: true, valid: false, detail: e instanceof Error ? e.message : String(e) },
-						{ headers: CORS },
-					);
-				}
-			}
-
-			// ── The Identity circuit's profile half (Haven fork): the names every
-			// surface resolves through. Same preferences-row pattern as voice. ───
-			if (request.method === "GET" && url.pathname === "/api/fusebox/identity") {
-				try {
-					const profile = await loadIdentityProfile(env, fuseboxDb);
-					return Response.json({ ok: true, identity: profile }, { headers: CORS });
-				} catch (err) {
-					return Response.json(
-						{ ok: false, error: (err as Error).message },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/identity") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateIdentityProfile(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				const { error } = await fuseboxDb.from("preferences").upsert(
-					{
-						key: "identity.profile",
-						value: valid.profile,
-						updated_at: new Date().toISOString(),
-					},
-					{ onConflict: "key" },
-				);
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true, identity: valid.profile }, { headers: CORS });
-			}
-
-			// ── The Memories circuit (Phase 4) — the curation surface, with the
-			// embedding integrity rule enforced in fusebox-memories.ts. ──────────
-			if (request.method === "GET" && url.pathname === "/api/fusebox/memories") {
-				const p = url.searchParams;
-				const [listed, spine] = await Promise.all([
-					listMemories(fuseboxDb, {
-						type: p.get("type") ?? undefined,
-						category: p.get("category") ?? undefined,
-						core: (p.get("core") as "core" | "non" | null) ?? undefined,
-						active: (p.get("active") as "active" | "archived" | "all" | null) ?? undefined,
-						q: p.get("q") ?? undefined,
-					}),
-					spineStats(fuseboxDb),
-				]);
-				return listed.ok
-					? Response.json({ ok: true, memories: listed.memories, spine }, { headers: CORS })
-					: Response.json({ ok: false, error: listed.error }, { status: 500, headers: CORS });
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/memories") {
-				let body: Record<string, unknown>;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const created = await createMemory(env, fuseboxDb, body);
-				return created.ok
-					? Response.json({ ok: true, id: created.id }, { headers: CORS })
-					: Response.json({ ok: false, error: created.error }, { status: 400, headers: CORS });
-			}
-
-			const memMatch = url.pathname.match(/^\/api\/fusebox\/memories\/([0-9a-f-]{36})$/);
-			if (request.method === "PUT" && memMatch) {
-				let body: Record<string, unknown>;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const updated = await updateMemory(env, fuseboxDb, memMatch[1], body);
-				return updated.ok
-					? Response.json({ ok: true, reembedded: updated.reembedded }, { headers: CORS })
-					: Response.json({ ok: false, error: updated.error }, { status: 400, headers: CORS });
-			}
-
-			if (request.method === "DELETE" && memMatch) {
-				const deleted = await deleteMemory(fuseboxDb, memMatch[1]);
-				return deleted.ok
-					? Response.json({ ok: true }, { headers: CORS })
-					: Response.json({ ok: false, error: deleted.error }, { status: 500, headers: CORS });
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/memories/import") {
-				let body: { rows?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const imported = await importMemories(env, fuseboxDb, body.rows);
-				return imported.ok
-					? Response.json({ ok: true, ...imported.report }, { headers: CORS })
-					: Response.json({ ok: false, error: imported.error }, { status: 400, headers: CORS });
-			}
-
-			// ── The References circuit (Phase 5) — the Gallery's reference bank,
-			// with the 10 MiB getimg cap enforced at the upload door. ────────────
-			if (request.method === "GET" && url.pathname === "/api/fusebox/references") {
-				const listed = await listReferences(fuseboxDb);
-				return listed.ok
-					? Response.json({ ok: true, references: listed.references }, { headers: CORS })
-					: Response.json({ ok: false, error: listed.error }, { status: 500, headers: CORS });
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/references") {
-				// Multipart: text fields + optional image (required for a new slug).
-				let form: FormData;
-				try {
-					form = await request.formData();
-				} catch {
-					return Response.json(
-						{ ok: false, error: "Body must be multipart form data." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				const file = form.get("image");
-				const image =
-					file instanceof File && file.size > 0
-						? { bytes: await file.arrayBuffer(), size: file.size, type: file.type }
-						: null;
-				const saved = await upsertReference(
-					env.GALLERY,
-					fuseboxDb,
-					{
-						slug: form.get("slug"),
-						kind: form.get("kind"),
-						display_name: form.get("display_name"),
-						description: form.get("description"),
-						active: form.get("active"),
-					},
-					image,
-				);
-				return saved.ok
-					? Response.json(
-							{ ok: true, created: saved.created, storage_path: saved.storage_path },
-							{ headers: CORS },
-						)
-					: Response.json({ ok: false, error: saved.error }, { status: 400, headers: CORS });
-			}
-
-			const refMatch = url.pathname.match(/^\/api\/fusebox\/references\/([0-9a-f-]{36})$/);
-			if (request.method === "PUT" && refMatch) {
-				let body: Record<string, unknown>;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const updated = await updateReference(fuseboxDb, refMatch[1], body);
-				return updated.ok
-					? Response.json({ ok: true }, { headers: CORS })
-					: Response.json({ ok: false, error: updated.error }, { status: 400, headers: CORS });
-			}
-
-			if (request.method === "DELETE" && refMatch) {
-				const deleted = await deleteReference(env.GALLERY, fuseboxDb, refMatch[1]);
-				return deleted.ok
-					? Response.json({ ok: true }, { headers: CORS })
-					: Response.json({ ok: false, error: deleted.error }, { status: 400, headers: CORS });
-			}
-
-			// ── The Hearth registry + Workshop mappings circuits (Phase 6) — the
-			// last hardcoded corners of the house, as editable config. Both are
-			// preferences rows: validated here, loaded per-call by consumers. ────
-			const readPref = async (key: string) => {
-				const { data, error } = await fuseboxDb
-					.from("preferences")
-					.select("value")
-					.eq("key", key)
-					.maybeSingle();
-				if (error) throw new Error(error.message);
-				return data?.value ?? null;
-			};
-			const writePref = async (key: string, value: unknown) => {
-				const { error } = await fuseboxDb.from("preferences").upsert(
-					{ key, value, updated_at: new Date().toISOString() },
-					{ onConflict: "key" },
-				);
-				if (error) throw new Error(error.message);
-			};
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/hearth") {
-				try {
-					return Response.json({ ok: true, registry: await readPref("hearth.registry") }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/hearth") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateHearthRegistry(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				try {
-					await writePref("hearth.registry", valid.registry);
-					return Response.json({ ok: true }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/hearth/available") {
-				// The fetch-from-HA helper: what THIS house actually exposes, from
-				// the same live read the Hearth renders — never a second HA client.
-				// Vacuums and speaker→area ride the same read; the rail exposes
-				// no vacuum→areas structure (verified 18 Jul), so vacuum areas
-				// are typed + checked via /validate-area below.
-				try {
-					const home = await getHomeCached(env);
-					return Response.json(
-						{
-							ok: true,
-							lights: home.lights.map((l) => ({ name: l.name, area: l.area })),
-							media: home.media.map((m) => ({ name: m.name, area: m.area })),
-							vacuums: home.vacuums.map((v) => ({ name: v.name })),
-						},
-						{ headers: CORS },
-					);
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 502, headers: CORS },
-					);
-				}
-			}
-
-			// ── The Hearth Registry extension: vacuum + audio rosters (18 Jul) ──
-			if (request.method === "GET" && url.pathname === "/api/fusebox/hearth/vacuums") {
-				try {
-					return Response.json({ ok: true, vacuums: await readPref("hearth.vacuums") }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/hearth/vacuums") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateVacuumRoster(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				try {
-					await writePref("hearth.vacuums", valid.vacuums);
-					return Response.json({ ok: true }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/hearth/audio") {
-				try {
-					return Response.json({ ok: true, audio: await readPref("hearth.audio") }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/hearth/audio") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateAudioRoster(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				try {
-					await writePref("hearth.audio", valid.audio);
-					return Response.json({ ok: true }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			// The typed-area check: rides the rail's one side-effect-free area
-			// probe (GetLiveContext filter). 200 with valid:false is a REAL "no
-			// such area"; a rail failure is a 502 — "couldn't check" must never
-			// read as "invalid".
-			if (request.method === "POST" && url.pathname === "/api/fusebox/hearth/validate-area") {
-				let body: { area?: string };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const area = typeof body.area === "string" ? body.area.trim() : "";
-				if (!area) {
-					return Response.json({ ok: false, error: "Missing area." }, { status: 400, headers: CORS });
-				}
-				try {
-					const check = await validateArea(env, area);
-					return Response.json({ ok: true, ...check }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 502, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/workshop") {
-				try {
-					return Response.json({ ok: true, mappings: await readPref("workshop.mappings") }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/workshop") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateWorkshopMappings(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				try {
-					await writePref("workshop.mappings", valid.mappings);
-					return Response.json({ ok: true }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "GET" && url.pathname === "/api/fusebox/workshop/databases") {
-				// The picker: data sources the Notion token can actually see, so
-				// mappings are chosen from reality rather than typed from memory.
-				try {
-					const notionToken = await getSecret(env, "NOTION_TOKEN");
-					const res = await fetchWithTimeout(
-						"https://api.notion.com/v1/search",
-						{
-							method: "POST",
-							headers: {
-								Authorization: `Bearer ${notionToken}`,
-								"Notion-Version": env.NOTION_VERSION,
-								"Content-Type": "application/json",
-							},
-							body: JSON.stringify({
-								filter: { property: "object", value: "data_source" },
-								page_size: 50,
-							}),
-						},
-						{ service: "notion" },
-					);
-					if (!res.ok) {
-						return Response.json(
-							{ ok: false, error: `Notion search answered ${res.status}.` },
-							{ status: 502, headers: CORS },
-						);
-					}
-					const data = (await res.json()) as {
-						results?: Array<{
-							id: string;
-							title?: Array<{ plain_text?: string }>;
-						}>;
-					};
-					return Response.json(
-						{
-							ok: true,
-							databases: (data.results ?? []).map((d) => ({
-								id: d.id,
-								title: (d.title ?? []).map((t) => t.plain_text ?? "").join("").trim() || "(untitled)",
-							})),
-						},
-						{ headers: CORS },
-					);
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 502, headers: CORS },
-					);
-				}
-			}
-
-			// ── Generic parent blocks (18 Jul brief) — the composable tier ──
-			if (request.method === "GET" && url.pathname === "/api/fusebox/workshop/blocks") {
-				try {
-					return Response.json({ ok: true, blocks: await readPref("workshop.blocks") }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			if (request.method === "PUT" && url.pathname === "/api/fusebox/workshop/blocks") {
-				let body: unknown;
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const valid = validateWorkshopBlocks(body);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				try {
-					await writePref("workshop.blocks", valid.blocks);
-					return Response.json({ ok: true }, { headers: CORS });
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 500, headers: CORS },
-					);
-				}
-			}
-
-			// The builder's per-source property list: what THIS data source
-			// actually has, so properties are ticked from reality, never typed.
-			if (request.method === "GET" && url.pathname === "/api/fusebox/workshop/schema") {
-				const id = url.searchParams.get("id")?.trim() ?? "";
-				if (!id) {
-					return Response.json({ ok: false, error: "Missing id." }, { status: 400, headers: CORS });
-				}
-				try {
-					return Response.json(
-						{ ok: true, properties: await getDataSourceSchema(env, id) },
-						{ headers: CORS },
-					);
-				} catch (e) {
-					return Response.json(
-						{ ok: false, error: e instanceof Error ? e.message : String(e) },
-						{ status: 502, headers: CORS },
-					);
-				}
-			}
-
-			// ── The Décor circuit (19 Jul brief) — themes as data, versioned ──
-			// Append-only exactly like Identity: every save is a new version,
-			// restore/activate is a pointer flip, at most one active across all
-			// themes, zero active = the compiled-in neutral default.
-			if (request.method === "GET" && url.pathname === "/api/fusebox/decor") {
-				const { data, error } = await fuseboxDb
-					.from("decor_theme_versions")
-					.select("id, name, note, is_active, created_at")
-					.order("created_at", { ascending: false });
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				// Slot labels resolve {companion} from Identity — "Jay's bubble" on
-				// ours, "Asher's bubble" on Haven; the keys never change.
-				const labelProfile = await loadIdentityProfile(env, fuseboxDb).catch(() => null);
-				const withLabels = <T extends { label: string }>(slots: readonly T[]): T[] =>
-					labelProfile
-						? slots.map((s) => ({ ...s, label: resolveIdentityText(s.label, labelProfile) }))
-						: [...slots];
-				return Response.json(
-					{
-						ok: true,
-						versions: data ?? [],
-						registry: {
-							colors: withLabels(COLOR_SLOTS),
-							fonts: withLabels(FONT_SLOTS),
-							font_options: FONT_KEYS.map((key) => ({ key, stack: FONT_STACKS[key] })),
-						},
-					},
-					{ headers: CORS },
-				);
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/decor") {
-				let body: { name?: unknown; tokens?: unknown; note?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const name = typeof body.name === "string" ? body.name.trim() : "";
-				if (!name || name.length > 40) {
-					return Response.json(
-						{ ok: false, error: "Theme name must be 1-40 chars." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				const valid = validateDecorTokens(body.tokens);
-				if (!valid.ok) {
-					return Response.json({ ok: false, error: valid.error }, { status: 400, headers: CORS });
-				}
-				const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
-				const { data, error } = await fuseboxDb.rpc("save_decor_version", {
-					p_name: name,
-					p_tokens: valid.tokens,
-					p_note: note,
-				});
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true, id: data }, { headers: CORS });
-			}
-
-			// Import step 1 of 2: parse a pasted :root-style token file into an
-			// honest mapping report (mapped / unmapped / unfilled). Nothing is
-			// saved here — the client shows the report, Elle confirms, and the
-			// confirmed tokens come back through the normal save route above.
-			if (request.method === "POST" && url.pathname === "/api/fusebox/decor/import-parse") {
-				let body: { text?: unknown };
-				try {
-					body = await request.json();
-				} catch {
-					return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-				}
-				const text = typeof body.text === "string" ? body.text : "";
-				if (!text.trim()) {
-					return Response.json({ ok: false, error: "Paste a token file first." }, { status: 400, headers: CORS });
-				}
-				if (text.length > 100_000) {
-					return Response.json(
-						{ ok: false, error: "That paste is over 100 KB — not a token file." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				return Response.json({ ok: true, report: parseDecorImport(text) }, { headers: CORS });
-			}
-
-			if (request.method === "POST" && url.pathname === "/api/fusebox/decor/deactivate") {
-				const { error } = await fuseboxDb.rpc("deactivate_decor");
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true }, { headers: CORS });
-			}
-
-			const decorVersion = url.pathname.match(/^\/api\/fusebox\/decor\/([0-9a-f-]{36})$/);
-			if (request.method === "GET" && decorVersion) {
-				const { data, error } = await fuseboxDb
-					.from("decor_theme_versions")
-					.select("id, name, note, is_active, created_at, tokens")
-					.eq("id", decorVersion[1])
-					.maybeSingle();
-				if (error || !data) {
-					return Response.json(
-						{ ok: false, error: error?.message ?? "No such version." },
-						{ status: error ? 500 : 404, headers: CORS },
-					);
-				}
-				const tokens = sanitizeDecorTokens(data.tokens);
-				return Response.json(
-					{
-						ok: true,
-						version: {
-							id: data.id,
-							name: data.name,
-							note: data.note,
-							is_active: data.is_active,
-							created_at: data.created_at,
-							tokens,
-							// Ready-to-wear CSS for the panel's in-session preview.
-							css: decorCss(tokens),
-						},
-					},
-					{ headers: CORS },
-				);
-			}
-
-			const decorActivate = url.pathname.match(/^\/api\/fusebox\/decor\/([0-9a-f-]{36})\/activate$/);
-			if (request.method === "POST" && decorActivate) {
-				const { error } = await fuseboxDb.rpc("activate_decor_version", { p_id: decorActivate[1] });
-				if (error) {
-					return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-				}
-				return Response.json({ ok: true }, { headers: CORS });
-			}
-
-			// Later circuits land here, already behind the lock.
-			return Response.json({ ok: false, error: "No such fuse." }, { status: 404, headers: CORS });
-		}
-
-		// ── GET /api/decor/active — the theme the house wears right now. The
-		// runtime fetches this on load, applies it, and keeps a last-good copy in
-		// localStorage so an offline cold start paints correctly. css is null
-		// when no theme is active — the client clears its copy and the compiled
-		// neutral default shows through. Session-gated like every /api route. ───
-		if (request.method === "GET" && url.pathname === "/api/decor/active") {
-			try {
-				const active = await loadActiveDecor(env);
-				return Response.json(
-					{
-						ok: true,
-						active: active ? { id: active.id, name: active.name } : null,
-						css: active ? decorCss(active.tokens) : null,
-					},
-					{ headers: CORS },
-				);
-			} catch (e) {
-				return Response.json(
-					{ ok: false, error: e instanceof Error ? e.message : String(e) },
-					{ status: 500, headers: CORS },
-				);
-			}
+			// Every circuit behind the lock, and the 404 when none of them answers.
+			return handleFuseBox(request, url, env, fuseboxDb, CORS);
 		}
 
 		const supabase = createClient(
@@ -1943,32 +1078,49 @@ export default {
 			let system: SystemPrompt;
 			let conversationId = ""; // prod only
 
-			// The collapse-placeholder's name ("[photo Elle sent]" here, the
-			// install's own user on Haven). Loaded only when photos are actually in
-			// play; a load failure degrades to the neutral wording, never a 500.
+			// The identity profile, read once and started now so it overlaps the
+			// saves below. It carries the timezone the day dividers are drawn in
+			// and the collapse-placeholder's name ("[photo Elle
+			// sent]" here, the install's own user on Haven). A load failure
+			// degrades to neutral (UTC days, neutral wording), never a 500.
+			const profilePromise = loadIdentityProfile(env, supabase).catch(() => null);
+			const historyTimeZone = async () => (await profilePromise)?.timezone ?? "UTC";
 			const resolvePhotoUserName = async (historyHasPhotos: boolean) => {
 				if (!historyHasPhotos) return "the user";
-				try {
-					return (await loadIdentityProfile(env, supabase)).user_name;
-				} catch {
-					return "the user";
-				}
+				return (await profilePromise)?.user_name ?? "the user";
 			};
+			// The exchange's clock: read once, so the Now line is the same on every
+			// tool round of this reply.
+			const exchangeNow = new Date();
 
 			if (!isProd) {
 				// Dev sandbox: persistence is off, so the module-scope thread stands in
 				// as history — enough to give local chat short-term context.
-				devThread.push({ from: "elle", text, ...(photos.length ? { photos } : {}) });
+				devThread.push({
+					from: "elle",
+					text,
+					...(photos.length ? { photos } : {}),
+					created_at: exchangeNow.toISOString(),
+				});
 				const photoUserName = await resolvePhotoUserName(
 					devThread.some((m) => m.photos?.length),
 				);
 				messages = await hydratePhotoBlocks(
-					toAnthropicMessages(devThread, RETRIEVAL_CONFIG.historyBufferMessages, photoUserName),
+					toAnthropicMessages(
+						devThread,
+						RETRIEVAL_CONFIG.historyBufferMessages,
+						photoUserName,
+						await historyTimeZone(),
+					),
 					env.GALLERY,
 					photoUserName,
 				);
 				try {
-					system = await buildSystemPrompt(supabase, env, devThread.map((m) => m.text), includeScene);
+					system = await buildSystemPrompt(supabase, env, devThread.map((m) => m.text), includeScene, {
+						now: exchangeNow,
+						lastUserAt: previousUserMessageAt(devThread),
+						historyTimes: windowTimes(devThread, RETRIEVAL_CONFIG.historyBufferMessages),
+					});
 				} catch (e) {
 					devThread.pop(); // drop the unanswered turn so a retry doesn't double it
 					return Response.json(
@@ -2016,19 +1168,29 @@ export default {
 					from: m.from as "elle" | "jay",
 					text: m.text,
 					...(m.photos ? { photos: m.photos } : {}),
+					created_at: m.created_at,
 				}));
 				const photoUserName = await resolvePhotoUserName(
 					windowHistory.some((m) => m.photos?.length),
 				);
 				messages = await hydratePhotoBlocks(
-					toAnthropicMessages(windowHistory, RETRIEVAL_CONFIG.historyBufferMessages, photoUserName),
+					toAnthropicMessages(
+						windowHistory,
+						RETRIEVAL_CONFIG.historyBufferMessages,
+						photoUserName,
+						await historyTimeZone(),
+					),
 					env.GALLERY,
 					photoUserName,
 				);
 				// The whole of what Jay knows before this conversation: static core +
-				// always-on spine + memories retrieved for this exact moment.
+				// always-on spine + memories retrieved for this exact moment + the clock.
 				try {
-					system = await buildSystemPrompt(supabase, env, recentWindow.map((m) => m.text), includeScene);
+					system = await buildSystemPrompt(supabase, env, recentWindow.map((m) => m.text), includeScene, {
+						now: exchangeNow,
+						lastUserAt: previousUserMessageAt(windowHistory),
+						historyTimes: windowTimes(windowHistory, RETRIEVAL_CONFIG.historyBufferMessages),
+					});
 				} catch (err) {
 					return Response.json(
 						{ ok: false, error: (err as Error).message },
@@ -2071,7 +1233,7 @@ export default {
 					// the client can reconcile its optimistic bubble.
 					let created_at = new Date().toISOString();
 					if (!isProd) {
-						devThread.push({ from: "jay", text: reply });
+						devThread.push({ from: "jay", text: reply, created_at });
 					} else {
 						try {
 							const saved = await saveMessage(supabase, conversationId, "jay", reply, { cost });
@@ -2136,1009 +1298,10 @@ export default {
 			}
 		}
 
-		// ══ Inbound photos (Front Room — Inbound Images) ═══════════════════════
-		// Elle's photos into the thread. Message-scoped, never Gallery objects
-		// (Spec §7): the bytes live in the GALLERY bucket under chat/, referenced
-		// only from messages.metadata.photos. Both routes sit behind the gate —
-		// no session, no photo, exactly like voice notes.
-
-		// ── POST /api/chat/photos — upload one or more downscaled photos ───────
-		// Session-gated multipart. The client downscales on-device first; the
-		// server still enforces type and size — reject louder, never silently.
-		// dims is an optional JSON array matching the file order: advisory
-		// width/height so the bubble can reserve aspect-ratio before bytes land.
-		if (request.method === "POST" && url.pathname === "/api/chat/photos") {
-			let form: FormData;
-			try {
-				form = await request.formData();
-			} catch {
-				return Response.json(
-					{ ok: false, error: "Body must be multipart form data." },
-					{ status: 400, headers: CORS },
-				);
-			}
-			const files = form.getAll("photos").filter((f): f is File => f instanceof File);
-			if (!files.length) {
-				return Response.json(
-					{ ok: false, error: "No photos attached." },
-					{ status: 400, headers: CORS },
-				);
-			}
-			if (files.length > CHAT_PHOTO_MAX_PER_MESSAGE) {
-				return Response.json(
-					{ ok: false, error: `At most ${CHAT_PHOTO_MAX_PER_MESSAGE} photos per message.` },
-					{ status: 400, headers: CORS },
-				);
-			}
-			let dims: Array<{ width?: number; height?: number }> = [];
-			const dimsRaw = form.get("dims");
-			if (typeof dimsRaw === "string" && dimsRaw) {
-				try {
-					const parsed = JSON.parse(dimsRaw);
-					if (Array.isArray(parsed)) {
-						dims = parsed.map((d) => {
-							const width = (d as { width?: unknown } | null)?.width;
-							const height = (d as { height?: unknown } | null)?.height;
-							const ok = (v: unknown) =>
-								typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 10000;
-							return {
-								...(ok(width) ? { width: width as number } : {}),
-								...(ok(height) ? { height: height as number } : {}),
-							};
-						});
-					}
-				} catch {
-					/* advisory only — bad dims never block an upload */
-				}
-			}
-			for (const file of files) {
-				if (!CHAT_PHOTO_TYPES[file.type]) {
-					return Response.json(
-						{ ok: false, error: `"${file.type || "unknown"}" isn't an accepted photo type.` },
-						{ status: 400, headers: CORS },
-					);
-				}
-				if (file.size > CHAT_PHOTO_MAX_BYTES) {
-					return Response.json(
-						{
-							ok: false,
-							error: `Photo is ${(file.size / 1024 / 1024).toFixed(1)} MB — the cap is ${CHAT_PHOTO_MAX_BYTES / 1024 / 1024} MB.`,
-						},
-						{ status: 400, headers: CORS },
-					);
-				}
-			}
-			try {
-				const uploaded = await Promise.all(
-					files.map(async (file, i) => {
-						const key = `${CHAT_PHOTO_PREFIX}${crypto.randomUUID()}.${CHAT_PHOTO_TYPES[file.type]}`;
-						await env.GALLERY.put(key, await file.arrayBuffer(), {
-							httpMetadata: { contentType: file.type },
-						});
-						return { key, ...(dims[i] ?? {}) };
-					}),
-				);
-				return Response.json({ ok: true, photos: uploaded }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/chat/photo/{key} — serve one photo from R2 ────────────────
-		// The ONLY way an inbound photo leaves the bucket (no public access). The
-		// path carries the full metadata key (chat/<uuid>.<ext>), mirroring the
-		// gallery file route. Objects are immutable per key, so private caching
-		// is safe — a reload refetches nothing.
-		{
-			const photoMatch = /^\/api\/chat\/photo\/(chat\/[0-9a-f-]{36}\.(?:webp|jpg|png))$/.exec(
-				url.pathname,
-			);
-			if (request.method === "GET" && photoMatch) {
-				const obj = await env.GALLERY.get(photoMatch[1]);
-				if (!obj) {
-					return Response.json(
-						{ ok: false, error: "No such photo." },
-						{ status: 404, headers: CORS },
-					);
-				}
-				return new Response(obj.body, {
-					headers: {
-						...CORS,
-						"Content-Type": obj.httpMetadata?.contentType ?? photoMediaType(photoMatch[1]),
-						"Content-Length": String(obj.size),
-						"Cache-Control": "private, max-age=31536000, immutable",
-					},
-				});
-			}
-		}
-
-		// ══ Voice notes (Voice Notes v1.5) ═════════════════════════════════════
-		// The audio side of the Front Room thread. Rendering lives in voice.ts;
-		// these routes only serve stored audio and run the say-this render. Both
-		// sit behind the gate above like every /api/* route — no session, no audio.
-
-		// ── GET /api/voice/{key} — stream one voice note's audio from R2 ───────
-		// The ONLY way audio leaves the bucket (it has no public access). The key
-		// is the UUID from the message's metadata.voice.key. Single-range requests
-		// are honoured (mobile <audio> seeks with them); anything fancier is
-		// legally ignored with a full 200. Audio is immutable per key, so the
-		// browser may cache it privately — replay and screen-off playback then
-		// never refetch. (The SW never caches /api/*; this is the HTTP cache.)
-		{
-			const voiceMatch = /^\/api\/voice\/([A-Za-z0-9-]{8,64})$/.exec(url.pathname);
-			if (request.method === "GET" && voiceMatch) {
-				const key = audioKey(voiceMatch[1]);
-				const baseHeaders: Record<string, string> = {
-					...CORS,
-					"Content-Type": "audio/mpeg",
-					"Accept-Ranges": "bytes",
-					"Cache-Control": "private, max-age=31536000, immutable",
-				};
-				try {
-					const rangeMatch = /^bytes=(\d+)-(\d*)$/.exec(
-						request.headers.get("Range") ?? "",
-					);
-					if (rangeMatch) {
-						const start = Number(rangeMatch[1]);
-						const requestedEnd = rangeMatch[2] ? Number(rangeMatch[2]) : undefined;
-						const obj = await env.VOICE_NOTES.get(key, {
-							range: {
-								offset: start,
-								...(requestedEnd !== undefined
-									? { length: requestedEnd - start + 1 }
-									: {}),
-							},
-						});
-						if (!obj) {
-							return Response.json(
-								{ ok: false, error: "No such voice note." },
-								{ status: 404, headers: CORS },
-							);
-						}
-						const total = obj.size;
-						const end = Math.min(requestedEnd ?? total - 1, total - 1);
-						return new Response(obj.body, {
-							status: 206,
-							headers: {
-								...baseHeaders,
-								"Content-Range": `bytes ${start}-${end}/${total}`,
-								"Content-Length": String(end - start + 1),
-							},
-						});
-					}
-					const obj = await env.VOICE_NOTES.get(key);
-					if (!obj) {
-						return Response.json(
-							{ ok: false, error: "No such voice note." },
-							{ status: 404, headers: CORS },
-						);
-					}
-					return new Response(obj.body, {
-						headers: { ...baseHeaders, "Content-Length": String(obj.size) },
-					});
-				} catch {
-					// R2 throws on an unsatisfiable range (offset past the end).
-					return new Response(null, { status: 416, headers: CORS });
-				}
-			}
-		}
-
-		// ── POST /api/voice/say — perform an existing message ("Say this") ─────
-		// No brain involvement at all: the message's stored text goes through the
-		// render pipeline and the audio attaches to that same row — the text is
-		// never touched (it already IS the canon). Idempotent: a message that
-		// already has audio returns it as-is, so a re-tap can never re-render or
-		// spend a second ElevenLabs call.
-		if (request.method === "POST" && url.pathname === "/api/voice/say") {
-			let body: { message_id?: unknown };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			const messageId = typeof body.message_id === "string" ? body.message_id : "";
-			if (!messageId) {
-				return Response.json({ ok: false, error: "Missing message_id." }, { status: 400, headers: CORS });
-			}
-			try {
-				const row = await getMessageForVoice(supabase, messageId);
-				if (row.voice) {
-					return Response.json({ ok: true, voice: row.voice }, { headers: CORS });
-				}
-				if (row.role !== "jay") {
-					return Response.json(
-						{ ok: false, error: "Only Jay's messages get his voice." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				// Verbatim: the row's text is canon — the performance must say it,
-				// not riff on it (tags, pacing, and small sounds only).
-				const note = await renderVoiceNote(env, row.content, "verbatim");
-				// Merge, not clobber: Jay's turns already carry the cost blob here.
-				await setMessageMetadata(supabase, messageId, {
-					...row.metadata,
-					...voiceMetadata(note),
-				});
-				console.log(`voice say: message ${messageId} → ${note.key} (${note.chars} chars)`);
-				return Response.json(
-					{ ok: true, voice: { key: note.key, chars: note.chars } },
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// ══ The Gallery ═════════════════════════════════════════════════════════
-		// Elle's door onto the one image pipeline (gallery.ts). Verbatim is the
-		// default and the fence: her typed prompt reaches getimg word-for-word
-		// unless she pressed Polish. All behind the session gate like every
-		// /api/* route; the other two doors are the generate_image tool and /mcp.
-
-		// ── POST /api/gallery/generate — start a generation (202 + pending row) ──
-		if (request.method === "POST" && url.pathname === "/api/gallery/generate") {
-			let body: {
-				id?: unknown;
-				prompt?: unknown;
-				path?: unknown;
-				model?: unknown;
-				aspect_ratio?: unknown;
-				resolution?: unknown;
-				reference_slugs?: unknown;
-			};
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			// Body shape first (Thu's ordering) — a non-string prompt must be a 400,
-			// not a crash; everything deeper is startGeneration's validation chain.
-			if (typeof body.id !== "string" || typeof body.prompt !== "string") {
-				return Response.json({ ok: false, error: "id and prompt must be strings." }, { status: 400, headers: CORS });
-			}
-			if (body.reference_slugs !== undefined && !Array.isArray(body.reference_slugs)) {
-				return Response.json({ ok: false, error: "reference_slugs must be an array." }, { status: 400, headers: CORS });
-			}
-			const result = await startGeneration(
-				env,
-				supabase,
-				{
-					id: body.id,
-					prompt: body.prompt,
-					path: body.path === "authored" ? "authored" : "verbatim",
-					source: "elle",
-					model: typeof body.model === "string" ? body.model : DEFAULT_MODEL_ID,
-					...(typeof body.aspect_ratio === "string" ? { aspect_ratio: body.aspect_ratio } : {}),
-					...(typeof body.resolution === "string" ? { resolution: body.resolution } : {}),
-					reference_slugs: (body.reference_slugs ?? []).filter(
-						(s): s is string => typeof s === "string",
-					),
-				},
-				(p) => ctx.waitUntil(p),
-			);
-			if (result.kind === "rejected") {
-				return Response.json({ ok: false, error: result.error }, { status: result.status, headers: CORS });
-			}
-			return Response.json(
-				{ ok: true, image: result.row },
-				{ status: result.kind === "accepted" ? 202 : 200, headers: CORS },
-			);
-		}
-
-		// ── GET /api/gallery/images — the grid, the poll, and the toolbar ───────
-		// ?ids=a,b,c   → exactly those rows (the 2.5s pending poll)
-		// ?since=ISO   → rows created after the stamp (cheap catch-up)
-		// otherwise    → a page (?limit=, ?offset=), shaped by the toolbar:
-		//   ?q=          search over both prompts (raw + rendered)
-		//   ?source= ?model= ?aspect_ratio= ?favourite=true ?ref=slug
-		//   ?sort=created_at|cost|resolution  ?dir=asc|desc
-		// Search/sort/filter are SERVER-side by design — Thu's own known
-		// limitation was client-side filtering over loaded rows (anything past
-		// the first page invisible to it); we inherit the lesson, not the bug.
-		if (request.method === "GET" && url.pathname === "/api/gallery/images") {
-			const ids = (url.searchParams.get("ids") ?? "")
-				.split(",")
-				.map((s) => s.trim())
-				.filter(Boolean);
-			const since = url.searchParams.get("since");
-			const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 200);
-			const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
-
-			const SORTS: Record<string, string> = {
-				created_at: "created_at",
-				cost: "cost",
-				resolution: "resolution", // '1K' < '2K' < '4K' — text order IS size order
-			};
-			const sort = SORTS[url.searchParams.get("sort") ?? ""] ?? "created_at";
-			const ascending = url.searchParams.get("dir") === "asc";
-
-			let query = supabase
-				.from("images")
-				.select("*")
-				.order(sort, { ascending, nullsFirst: false })
-				// Stable tiebreak so pagination never straddles equal values.
-				.order("id", { ascending: true });
-			if (ids.length) {
-				query = query.in("id", ids.slice(0, 50));
-			} else if (since) {
-				query = query.gt("created_at", since);
-			} else {
-				const q = (url.searchParams.get("q") ?? "").trim();
-				if (q) {
-					// .or() syntax reserves commas and parens — swap them for
-					// spaces rather than dropping the search on the floor.
-					const safe = q.replace(/[,()]/g, " ").trim();
-					if (safe) {
-						query = query.or(`prompt_raw.ilike.%${safe}%,prompt_rendered.ilike.%${safe}%`);
-					}
-				}
-				const source = url.searchParams.get("source");
-				if (source && ["elle", "vosjay", "chatjay"].includes(source)) {
-					query = query.eq("source", source);
-				}
-				const model = url.searchParams.get("model");
-				if (model) query = query.eq("model", model);
-				const ratio = url.searchParams.get("aspect_ratio");
-				if (ratio) query = query.eq("aspect_ratio", ratio);
-				if (url.searchParams.get("favourite") === "true") query = query.eq("favourite", true);
-				const ref = url.searchParams.get("ref");
-				// jsonb containment: PostgREST wants the value as a JSON string
-				// (a raw array arg arrives as malformed JSON — found in preview).
-				if (ref) query = query.contains("reference_images", JSON.stringify([{ slug: ref }]));
-				query = query.range(offset, offset + limit - 1);
-			}
-			const { data, error } = await query;
-			if (error) {
-				return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-			}
-			return Response.json({ ok: true, images: data }, { headers: CORS });
-		}
-
-		// ── GET /api/gallery/references — the picker's chips ────────────────────
-		if (request.method === "GET" && url.pathname === "/api/gallery/references") {
-			try {
-				const refs = await loadActiveReferences(supabase);
-				return Response.json(
-					{
-						ok: true,
-						references: refs.map(({ slug, kind, display_name }) => ({ slug, kind, display_name })),
-						models: MODEL_CATALOG,
-					},
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json({ ok: false, error: (err as Error).message }, { status: 500, headers: CORS });
-			}
-		}
-
-		// ── GET /api/gallery/file/{images|thumbs|refs}/{name} — serve from R2 ───
-		// The ONLY way gallery bytes leave the bucket for a browser (it has no
-		// public access; getimg's reference fetches use presigned URLs instead).
-		// Objects are immutable per key, so private caching is safe — a scroll
-		// through the grid refetches nothing.
-		{
-			const fileMatch = /^\/api\/gallery\/file\/((?:images|thumbs|refs)\/[A-Za-z0-9._-]{1,80})$/.exec(
-				url.pathname,
-			);
-			if (request.method === "GET" && fileMatch) {
-				const obj = await env.GALLERY.get(fileMatch[1]);
-				if (!obj) {
-					return Response.json({ ok: false, error: "No such object." }, { status: 404, headers: CORS });
-				}
-				return new Response(obj.body, {
-					headers: {
-						...CORS,
-						"Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream",
-						"Content-Length": String(obj.size),
-						"Cache-Control": "private, max-age=31536000, immutable",
-					},
-				});
-			}
-		}
-
-		// ── POST /api/gallery/favourite — toggle the heart ──────────────────────
-		if (request.method === "POST" && url.pathname === "/api/gallery/favourite") {
-			let body: { id?: unknown; favourite?: unknown };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			if (typeof body.id !== "string" || typeof body.favourite !== "boolean") {
-				return Response.json({ ok: false, error: "id (string) and favourite (boolean) required." }, { status: 400, headers: CORS });
-			}
-			const { error } = await supabase
-				.from("images")
-				.update({ favourite: body.favourite })
-				.eq("id", body.id);
-			if (error) {
-				return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-			}
-			return Response.json({ ok: true }, { headers: CORS });
-		}
-
-		// ── POST /api/gallery/retry — re-run an errored row, same id, same ask ──
-		if (request.method === "POST" && url.pathname === "/api/gallery/retry") {
-			let body: { id?: unknown };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			if (typeof body.id !== "string") {
-				return Response.json({ ok: false, error: "id must be a string." }, { status: 400, headers: CORS });
-			}
-			const result = await retryGeneration(env, supabase, body.id, (p) => ctx.waitUntil(p));
-			if (result.kind === "rejected") {
-				return Response.json({ ok: false, error: result.error }, { status: result.status, headers: CORS });
-			}
-			return Response.json({ ok: true, image: result.row }, { status: 202, headers: CORS });
-		}
-
-		// ── POST /api/gallery/delete — row + both R2 objects, confirmed client-side ──
-		if (request.method === "POST" && url.pathname === "/api/gallery/delete") {
-			let body: { id?: unknown };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			if (typeof body.id !== "string") {
-				return Response.json({ ok: false, error: "id must be a string." }, { status: 400, headers: CORS });
-			}
-			const result = await deleteImage(env, supabase, body.id);
-			if (!result.ok) {
-				return Response.json({ ok: false, error: result.error }, { status: result.status, headers: CORS });
-			}
-			return Response.json({ ok: true }, { headers: CORS });
-		}
-
-		// ── GET /api/sync-health — cron-worker health for the drawer-footer line ──
-		if (request.method === "GET" && url.pathname === "/api/sync-health") {
-			const { data, error } = await supabase
-				.from("sync_health")
-				.select("worker, ran_at, ok, error, items, last_ok_at")
-				.order("worker");
-			if (error) {
-				return Response.json({ ok: false, error: error.message }, { status: 500, headers: CORS });
-			}
-			return Response.json({ ok: true, health: data }, { headers: CORS });
-		}
-
-		// ── GET /api/identity — the names every surface resolves through (Haven
-		// fork): house, companion, user, timezone. Session-gated like the rooms;
-		// the panel's editable half lives behind the side gate. ────────────────
-		if (request.method === "GET" && url.pathname === "/api/identity") {
-			try {
-				const profile = await loadIdentityProfile(env, supabase);
-				return Response.json({ ok: true, identity: profile }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/readiness — which capabilities this install holds, for the
-		// rooms' honest empty states. Tested-and-passed flags AND store presence
-		// (F7: existence alone lit every room on a store full of "UNSET"; only a
-		// recorded real-API pass reflects reality). Never a billable call — the
-		// flags were earned by the wizard's and the circuit's own tests. ───────
-		if (request.method === "GET" && url.pathname === "/api/readiness") {
-			try {
-				const [caps, prefs] = await Promise.all([
-					keyCapabilities(env, supabase),
-					supabase
-						.from("preferences")
-						.select("key")
-						.in("key", ["hearth.registry", "hearth.vacuums", "hearth.audio", "workshop.mappings"]),
-				]);
-				const have = new Set((prefs.data ?? []).map((r) => r.key));
-				return Response.json(
-					{
-						ok: true,
-						readiness: {
-							anthropic: caps.ANTHROPIC_API_KEY,
-							elevenlabs: caps.ELEVENLABS_API_KEY,
-							getimg: caps.GETIMG_API_KEY,
-							ha: caps.HA_MCP_URL && caps.HA_TOKEN,
-							notion: caps.NOTION_TOKEN,
-							openrouter: caps.OPENROUTER_API_KEY,
-							hearth_rosters: have.has("hearth.registry"),
-							workshop_mappings: have.has("workshop.mappings"),
-						},
-					},
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/rooms — the room catalogue, in display order ──────────────
-		if (request.method === "GET" && url.pathname === "/api/rooms") {
-			const { data, error } = await supabase
-				.from("rooms")
-				.select("*")
-				.order("sort_order");
-
-			if (error) {
-				return Response.json(
-					{ ok: false, error: error.message },
-					{ status: 500, headers: CORS },
-				);
-			}
-
-			return Response.json({ ok: true, rooms: data }, { headers: CORS });
-		}
-
-		// GET /api/mood — the mood Elle has currently set. Returns the canonical
-		// snake_case id; the front-end maps it to the tile. Falls back to the
-		// default rather than erroring on a fresh install.
-		if (request.method === "GET" && url.pathname === "/api/mood") {
-			try {
-				const mood = await readMood(supabase);
-				return Response.json({ ok: true, mood }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/mood — Elle sets her mood. Body { mood: <id> }, validated
-		// against the taxonomy before it's written so nothing junk reaches the
-		// prompt. The cycling tile is a "dropdown" selection; the HORNY button
-		// (future) would pass its own set_via. Persists to preferences and
-		// breadcrumbs awareness_signals.
-		if (request.method === "POST" && url.pathname === "/api/mood") {
-			let moodBody: { mood?: unknown };
-			try {
-				moodBody = await request.json();
-			} catch {
-				return Response.json(
-					{ ok: false, error: "Body must be JSON." },
-					{ status: 400, headers: CORS },
-				);
-			}
-			if (!isValidMood(moodBody.mood)) {
-				return Response.json(
-					{ ok: false, error: "Unknown mood." },
-					{ status: 400, headers: CORS },
-				);
-			}
-			try {
-				await writeMood(supabase, moodBody.mood);
-				return Response.json({ ok: true, mood: moodBody.mood }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/calendar — the single next event for the ambient tile ─────
-		// Read-only. Lessons (Elle's period-by-period timetable) are excluded —
-		// the "next" tile is for events/appointments, not a class register.
-		// Two candidates are fetched separately — the earliest still-future timed
-		// event, and the earliest all-day event whose Perth day hasn't ended —
-		// then pickNext() applies the timed-first rule between them. Fetching them
-		// apart (rather than one ordered query) is what lets a same-day all-day
-		// row avoid shadowing a timed one. Rendering (Perth tz) is the client's
-		// job; this stays a thin data route.
-		if (request.method === "GET" && url.pathname === "/api/calendar") {
-			try {
-				const event = await nextEvent(supabase, new Date());
-				return Response.json({ ok: true, event }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 500, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/ambient?lat=&lon= — the whole ambient bar in one wake ─────
-		// Composes the ambient sources (next event, weather, mood) so the client
-		// polls ONCE per tick instead of waking the phone radio
-		// three times. Each source already has its own server-side cache + last-good;
-		// this is thin Promise.allSettled composition, per-field null on failure so
-		// one dead upstream never blanks the others. Additive — the individual routes
-		// stay, since the rooms and the SW notification path still use them.
-		if (request.method === "GET" && url.pathname === "/api/ambient") {
-			const now = new Date();
-			// Weather placement mirrors /api/weather: device coords win; otherwise
-			// Cloudflare's IP geo. cf fields are strings and can be absent — tolerate.
-			const qLat = parseFloat(url.searchParams.get("lat") ?? "");
-			const qLon = parseFloat(url.searchParams.get("lon") ?? "");
-			const hasDeviceCoords = Number.isFinite(qLat) && Number.isFinite(qLon);
-			const cf = request.cf;
-			const lat = hasDeviceCoords ? qLat : parseFloat(String(cf?.latitude ?? ""));
-			const lon = hasDeviceCoords ? qLon : parseFloat(String(cf?.longitude ?? ""));
-
-			const [nextR, weatherR, moodR] = await Promise.allSettled([
-				nextEvent(supabase, now),
-				(async () => {
-					// No usable fix — null, so the client keeps its last-good tile.
-					if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-					const weather = await getWeather(lat, lon);
-					// Same label rule as /api/weather: device path leaves it null (client
-					// reverse-geocodes precisely); IP path uses coarse cf.city → region.
-					const place = hasDeviceCoords
-						? null
-						: (typeof cf?.city === "string" && cf.city) ||
-							(typeof cf?.region === "string" && cf.region) ||
-							null;
-					return { ...weather, place };
-				})(),
-				readMood(supabase),
-			]);
-
-			// `next` is wrapped ({ event }) because a bare null would be ambiguous:
-			// null = the calendar read FAILED this tick (client keeps last-good), while
-			// { event: null } = it succeeded and genuinely nothing is coming up (client
-			// clears the tile) — the same distinction GET /api/calendar makes with its
-			// status code. Weather/mood have no legitimate null value, so a
-			// bare null on those simply means "failed, keep last-good".
-			return Response.json(
-				{
-					ok: true,
-					next: nextR.status === "fulfilled" ? { event: nextR.value } : null,
-					weather: weatherR.status === "fulfilled" ? weatherR.value : null,
-					mood: moodR.status === "fulfilled" ? moodR.value : null,
-				},
-				{ headers: renewCookie ? { ...CORS, "Set-Cookie": renewCookie } : CORS },
-			);
-		}
-
-		// ── GET /api/calendar/agenda — the Workshop calendar tool's data ───────
-		// Read-only agenda for today through ~30 Perth days out. Reuses the
-		// existing read_calendar() SQL function (SETOF calendar_mirror), padding
-		// the window a day each side because that function filters on UTC `::date`
-		// while the client buckets by Perth day. Additive and entirely separate
-		// from GET /api/calendar (the ambient tile's single-next-event route),
-		// which is left untouched. Lessons ARE included here — the Workshop
-		// calendar is a real view of Elle's days, not a glance like the tile.
-		if (request.method === "GET" && url.pathname === "/api/calendar/agenda") {
-			const now = new Date();
-			const { data, error } = await supabase.rpc("read_calendar", {
-				start_date: perthDate(now, -1),
-				end_date: perthDate(now, AGENDA_HORIZON_DAYS + 1),
-			});
-
-			if (error) {
-				return Response.json(
-					{ ok: false, error: error.message },
-					{ status: 500, headers: CORS },
-				);
-			}
-
-			// Dated events only — drops the undated "planned" lessons; carry just
-			// the fields the agenda renders.
-			const events = ((data ?? []) as AgendaRow[])
-				.filter((r) => r.starts_at != null)
-				.map((r) => ({
-					id: r.id,
-					title: r.title,
-					starts_at: r.starts_at,
-					ends_at: r.ends_at,
-					is_datetime: r.is_datetime,
-					kind: r.kind,
-					source: r.source,
-					course: r.course,
-					url: r.url,
-					recurs_annual: r.recurs_annual,
-				}));
-
-			return Response.json({ ok: true, events }, { headers: CORS });
-		}
-
-		// ── GET /api/projects — the Workshop Projects tool's data ──────────────
-		// Read-only, live from the EV25 - Projects Notion database. No mirror, no
-		// cron — the locked decision in the build brief: Projects feeds one
-		// occasional panel, so it reads live behind a short in-Worker cache (~60s)
-		// rather than earning a sync Worker. A failed Notion read serves last-good
-		// rather than blanking (handled inside getProjects). Sorting and the
-		// status→pill mapping are the client's job; this stays a thin data route.
-		if (request.method === "GET" && url.pathname === "/api/projects") {
-			try {
-				const projects = await getProjects(env);
-				return Response.json({ ok: true, projects }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/workshop/blocks — the generic parent blocks' definitions ──
-		// What the room needs to draw the tool bar: name, icon, and each source's
-		// accent (so tiles know their colour). Loaded fresh per call — add a block
-		// in the Fuse Box, get a card here on the next Workshop open, no deploy.
-		if (request.method === "GET" && url.pathname === "/api/workshop/blocks") {
-			try {
-				const blocks = await loadWorkshopBlocks(env);
-				return Response.json(
-					{
-						ok: true,
-						blocks: blocks.map((b) => ({
-							name: b.name,
-							icon: b.icon,
-							accents: Object.fromEntries(b.sources.map((s) => [s.data_source_id, s.accent])),
-						})),
-					},
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/workshop/block?name= — one generic block's merged tiles ───
-		// Every source queried, tiles tagged by source, one list sorted by the
-		// block's chosen property (server-side). ~60s cache + last-good inside
-		// getBlockTiles — a block never blanks. Read-only, like the whole tier.
-		if (request.method === "GET" && url.pathname === "/api/workshop/block") {
-			const name = url.searchParams.get("name")?.trim() ?? "";
-			if (!name) {
-				return Response.json({ ok: false, error: "Missing name." }, { status: 400, headers: CORS });
-			}
-			try {
-				const blocks = await loadWorkshopBlocks(env);
-				const block = blocks.find((b) => b.name.toLowerCase() === name.toLowerCase());
-				if (!block) {
-					return Response.json(
-						{ ok: false, error: `No block called "${name}".` },
-						{ status: 404, headers: CORS },
-					);
-				}
-				const tiles = await getBlockTiles(env, block);
-				return Response.json({ ok: true, tiles }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// ── GET /api/notion — the Workshop Notion tool's data ──────────────────
-		// Read-only finder over the whole cathedral. No `q` (or empty) → the
-		// recently-edited list (cached ~60s, last-good on failure); `?q=` →
-		// search, per-query and uncached. Each result carries its resolved area
-		// for the client's spine colour; Projects tracker rows are excluded (the
-		// Projects tool owns them). Live read, no mirror — same call as Projects.
-		if (request.method === "GET" && url.pathname === "/api/notion") {
-			const q = (url.searchParams.get("q") ?? "").trim();
-			try {
-				const results = q ? await searchNotion(env, q) : await getRecent(env);
-				return Response.json({ ok: true, results }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// GET /api/weather — the ambient bar's weather tile. Read-only current
-		// conditions from Open-Meteo (keyless, CC-BY 4.0). Two location paths: the
-		// client passes ?lat=&lon= from the device GPS fix (precise), or — when it
-		// has no fix — calls with no coords and the Worker falls back to
-		// Cloudflare's IP geo (request.cf). The place LABEL is the client's job on
-		// the device path (it reverse-geocodes the precise coords itself,
-		// client-side and keyless); on the IP fallback the Worker hands back
-		// request.cf.city, degrading to region and then null. In-Worker cache +
-		// last-good live in getWeather(); this stays a thin route. NOT a
-		// cron/mirror — a dynamic location can't be pre-fetched server-side.
-		if (request.method === "GET" && url.pathname === "/api/weather") {
-			const qLat = parseFloat(url.searchParams.get("lat") ?? "");
-			const qLon = parseFloat(url.searchParams.get("lon") ?? "");
-			const hasDeviceCoords = Number.isFinite(qLat) && Number.isFinite(qLon);
-
-			// Device coords win; otherwise fall back to Cloudflare's IP geo. The cf
-			// fields are strings and can be absent for some IPs — tolerate that.
-			const cf = request.cf;
-			const lat = hasDeviceCoords ? qLat : parseFloat(String(cf?.latitude ?? ""));
-			const lon = hasDeviceCoords ? qLon : parseFloat(String(cf?.longitude ?? ""));
-
-			// No device fix and no usable IP geo — can't place the weather. Let the
-			// client keep its last-good rather than blank the tile.
-			if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-				return Response.json(
-					{ ok: false, error: "No location available." },
-					{ status: 503, headers: CORS },
-				);
-			}
-
-			try {
-				const weather = await getWeather(lat, lon);
-				// The label: on the device path the client owns it (precise
-				// client-side reverse-geocode), so null here; on the IP path, the
-				// coarse cf.city, degrading to region, then nothing.
-				const place = hasDeviceCoords
-					? null
-					: (typeof cf?.city === "string" && cf.city) ||
-						(typeof cf?.region === "string" && cf.region) ||
-						null;
-				return Response.json(
-					{
-						ok: true,
-						weather: { ...weather, place },
-						source: hasDeviceCoords ? "device" : "ip",
-					},
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// ══ The Hearth — house state + controls, all on the MCP rail (home.ts) ══
-		// Read: GET /api/home, normalised for the tiles, ~30s cache + last-good.
-		// Writes: each an explicit Elle-initiated action from the panel; a failure
-		// returns { ok:false } cleanly — the panel shows truth on its next read,
-		// never a fake success. Network-only like every /api/* (SW rules).
-
-		if (request.method === "GET" && url.pathname === "/api/home") {
-			try {
-				// The scene chips and device rosters ride the same read the panel
-				// already polls — loaded fresh here (outside getHomeCached's 30s
-				// window) so a registry edit reshapes the room on the very next
-				// poll: remove an area in the Fuse Box, the chip is gone.
-				const [home, registry, vacuums, audio] = await Promise.all([
-					getHomeCached(env),
-					loadHearthRegistry(env),
-					loadVacuumRoster(env),
-					loadAudioRoster(env),
-				]);
-				const scenes = registry.scenes.map((s) => ({ name: s.name, icon: s.icon }));
-				return Response.json(
-					{ ok: true, home, scenes, rosters: { vacuums, audio } },
-					{ headers: CORS },
-				);
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/light — { name, on } to toggle, { name, brightness } to dim.
-		if (request.method === "POST" && url.pathname === "/api/home/light") {
-			let body: { name?: string; on?: boolean; brightness?: number };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			if (!body.name) {
-				return Response.json({ ok: false, error: "Missing name." }, { status: 400, headers: CORS });
-			}
-			try {
-				if (typeof body.brightness === "number") await setLight(env, body.name, body.brightness);
-				else if (typeof body.on === "boolean") await lightOnOff(env, body.name, body.on);
-				else {
-					return Response.json(
-						{ ok: false, error: "Need on (boolean) or brightness (0–100)." },
-						{ status: 400, headers: CORS },
-					);
-				}
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/scene — { scene: off|movie|ambient|all_on } (Living Room).
-		if (request.method === "POST" && url.pathname === "/api/home/scene") {
-			let body: { scene?: string };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			try {
-				await setScene(env, body.scene ?? "");
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/vacuum — { action: clean|dock|clean_area, area?, name? }.
-		// name targets one vacuum when the roster holds several; optional so the
-		// one-vacuum house keeps its exact old behavior.
-		if (request.method === "POST" && url.pathname === "/api/home/vacuum") {
-			let body: { action?: string; area?: string; name?: string };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			try {
-				await vacuumAction(env, body.action ?? "", body.area, body.name);
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/media — { name, action: pause|play|volume, level? }.
-		if (request.method === "POST" && url.pathname === "/api/home/media") {
-			let body: { name?: string; action?: string; level?: number };
-			try {
-				body = await request.json();
-			} catch {
-				return Response.json({ ok: false, error: "Body must be JSON." }, { status: 400, headers: CORS });
-			}
-			if (!body.name) {
-				return Response.json({ ok: false, error: "Missing name." }, { status: 400, headers: CORS });
-			}
-			try {
-				await mediaAction(env, body.name, body.action ?? "", body.level);
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/all-off — Everything off (the panel's two-tap confirms).
-		if (request.method === "POST" && url.pathname === "/api/home/all-off") {
-			try {
-				await allLightsOff(env);
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
-		}
-
-		// POST /api/home/goodnight — all off except Bedroom at 20%, media paused.
-		if (request.method === "POST" && url.pathname === "/api/home/goodnight") {
-			try {
-				await goodnight(env);
-				return Response.json({ ok: true }, { headers: CORS });
-			} catch (err) {
-				return Response.json(
-					{ ok: false, error: (err as Error).message },
-					{ status: 502, headers: CORS },
-				);
-			}
+		// ── Every other room. Each answers its own addresses, or passes (routes/door.ts). ──
+		for (const door of DOORS) {
+			const answer = await door(request, url, env, supabase, CORS, { ctx, renewCookie });
+			if (answer) return answer;
 		}
 
 		// Everything else: serve the built PWA from static assets.
@@ -3160,6 +1323,9 @@ export default {
 				assetRequest = new Request(request.url, { method: "GET", headers: stripped });
 			}
 			const res = await env.ASSETS.fetch(assetRequest);
+			if (isSpaFallbackForAsset(url.pathname, res.headers.get("Content-Type"))) {
+				return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+			}
 			// The service worker (and the manifest) must never get stuck behind
 			// a cache TTL on itself, or a deploy can't replace it. no-cache means
 			// the browser revalidates every time it checks for an update. The
@@ -3258,21 +1424,37 @@ export default {
 		);
 	},
 
-	// ── The Gallery sweeper (cron, every minute) ──────────────────────────────
-	// waitUntil work dies 30s after a response, so a slow generation's
-	// background half can be killed mid-flight, freezing its row as 'pending'.
-	// The scheduled handler has the wall clock the request path doesn't:
-	// re-drive quiet pending rows to an honest complete/error. Best-effort —
-	// a sweep failure logs and the next minute tries again.
-	async scheduled(_controller, env, _ctx): Promise<void> {
+	// ── The scheduled jobs (cron, every minute) ───────────────────────────────
+	// Each room's are in the manifest (rooms.ts), with the minutes they're due.
+	// The ones with a timetable start first, each in its own secret scope (a
+	// key is read once per run); the every-minute ones run while they work; then
+	// this waits for all of them. Each looks after its own failures.
+	async scheduled(controller, env, _ctx): Promise<void> {
+		await knowThePlace(env);
 		const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
 			auth: { persistSession: false, autoRefreshToken: false },
 		});
+		const timed = JOBS.filter((job) => job.due?.(controller.scheduledTime)).map((job) => withSecretScope(() => job.run(env, supabase)));
+		for (const job of JOBS) if (!job.due) await job.run(env, supabase);
+		for (const running of timed) await running;
+	},
+} satisfies ExportedHandler<Env>;
+
+// ── The catch-all (audit 4.12, Wave 3) ───────────────────────────────────────
+// Anything a route throws and doesn't catch used to escape the Worker, and
+// Cloudflare answered with its own HTML error page. It lands here instead and
+// is answered as JSON the app can read (uncaught.ts). Routes that catch their
+// own failures are unaffected.
+export default {
+	...handlers,
+	async fetch(request, env, ctx): Promise<Response> {
 		try {
-			const swept = await sweepDeadGenerations(env, supabase);
-			if (swept > 0) console.log(`gallery sweep: re-drove ${swept} dead generation(s)`);
+			// Everything behind the app's addresses works in the house's own days,
+			// and the page Claude connects through says whose house it is.
+			if (request.method !== "OPTIONS" && /^\/(api|mcp|oauth)(\/|$)/.test(new URL(request.url).pathname)) await knowThePlace(env, ctx);
+			return await handlers.fetch(request, env, ctx);
 		} catch (err) {
-			console.error("gallery sweep failed:", err);
+			return uncaughtResponse(err, request, CORS);
 		}
 	},
 } satisfies ExportedHandler<Env>;

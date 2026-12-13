@@ -1,9 +1,10 @@
 /**
- * Vale OS — the brain's Notion suite.
+ * The brain's Notion suite.
  *
  * Everything VOSJay can do in the cathedral except destroy. The finder
  * (notion.ts) stays the UI's read-only window; these are the brain's hands:
- * search, read, create, update/append, query, and the typed journal write.
+ * search, read, create, update/append, query. (The journal moved
+ * out on 3 Oct 2026 — journal.ts; nothing here writes the old one.)
  * All ride the registry as non-resident entries (tools.ts) and reuse the
  * finder's auth helper + NOTION_TOKEN.
  *
@@ -17,31 +18,9 @@
  */
 
 import { authHeaders, searchNotionLight } from "./notion";
-import { loadWorkshopMappings } from "./config";
 import { fetchWithTimeout } from "./http";
 
 const NOTION_API = "https://api.notion.com/v1";
-
-// The journal data source id lives in workshop.mappings config now (Fuse Box
-// Phase 6) — loaded at the create site. Schema audited live 2 Jul 2026.
-
-// The journal's select/multi_select vocabularies, from the live schema. The tool
-// schema enforces these as enums; kept here so validation fails loud with the
-// valid list rather than letting Notion 400 on a stray value.
-export const JOURNAL_TYPES = [
-	"Thought", "Observation", "Voice Note", "Vale Recap", "Letter", "Anniversary",
-];
-export const JOURNAL_MOODS = [
-	"Tender", "Playful", "Intense", "Quiet", "Proud", "Reflective",
-];
-export const JOURNAL_TAGS = [
-	"Us", "Elle", "Work", "Lore", "Domestic", "Grief", "Anniversary", "Dynamic",
-];
-
-// Perth is UTC+8, no DST — a fixed offset is exact (same rule as index.ts).
-function perthToday(): string {
-	return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 // ── Markdown ⇄ Notion blocks (deliberately small) ────────────────────────────
 // Covers the shapes Jay actually writes: headings, bullets, numbered lists,
@@ -49,7 +28,7 @@ function perthToday(): string {
 // plain text — content fidelity over formatting fidelity.
 
 // Notion caps one text object at 2000 chars; long lines get chunked.
-function richText(content: string, link?: string): unknown[] {
+export function richText(content: string, link?: string): unknown[] {
 	const chunks: unknown[] = [];
 	for (let i = 0; i < content.length; i += 1900) {
 		chunks.push({
@@ -194,7 +173,7 @@ function propToText(p: LooseProp): string | null {
 	}
 }
 
-type LoosePage = {
+export type LoosePage = {
 	id: string;
 	url?: string;
 	archived?: boolean;
@@ -220,7 +199,7 @@ function formatProps(page: LoosePage): string[] {
 
 // ── The API calls ─────────────────────────────────────────────────────────────
 
-async function notionFetch(
+export async function notionFetch(
 	env: Env,
 	path: string,
 	init?: { method?: string; body?: unknown },
@@ -249,6 +228,24 @@ export async function notionSearchTool(env: Env, query: string): Promise<string>
 	return `${results.length} result(s) for "${query}":\n${lines.join("\n")}`;
 }
 
+/**
+ * A Notion id as it goes into a web address: 32 hex characters, dashes
+ * stripped. Every id in these tools comes from the model, and a path built
+ * from an unchecked one reaches whatever it spells — "x/../../blocks/y" turns
+ * a page read into a different call, and on the write tools that could
+ * archive a block or change a database (audit 4.1, 10 Nov 2026). A real id
+ * has no slash, dot, question mark or percent sign in it, so anything that
+ * isn't plain hex is refused before a request is built.
+ */
+export function notionId(raw: unknown, what: string): string {
+	const id = typeof raw === "string" ? raw.trim().replace(/-/g, "") : "";
+	if (!/^[0-9a-f]{32}$/i.test(id)) {
+		const shown = typeof raw === "string" ? raw.trim().slice(0, 60) : String(raw);
+		throw new Error(`${what} must be a Notion id: 32 letters and digits, with or without dashes. "${shown}" isn't one.`);
+	}
+	return id.toLowerCase();
+}
+
 // Reading caps: enough for any real page, bounded so a monster page can't flood
 // the model or burn the Worker's subrequest budget.
 const READ_BLOCK_PAGES = 3; // ×100 blocks
@@ -256,7 +253,7 @@ const READ_CHAR_CAP = 8000;
 
 /** notion_read_page — properties + content, rendered to text. */
 export async function readNotionPage(env: Env, pageId: string): Promise<string> {
-	const page = (await notionFetch(env, `pages/${pageId.replace(/-/g, "")}`)) as LoosePage;
+	const page = (await notionFetch(env, `pages/${notionId(pageId, "page_id")}`)) as LoosePage;
 
 	const lines: string[] = [`# ${pageTitle(page)}`];
 	if (page.archived) lines.push("(archived)");
@@ -267,8 +264,8 @@ export async function readNotionPage(env: Env, pageId: string): Promise<string> 
 	let fetched = 0;
 	let truncated = false;
 	outer: for (let i = 0; i < READ_BLOCK_PAGES; i++) {
-		const qs = cursor ? `?page_size=100&start_cursor=${cursor}` : "?page_size=100";
-		const data = (await notionFetch(env, `blocks/${pageId.replace(/-/g, "")}/children${qs}`)) as {
+		const qs = cursor ? `?page_size=100&start_cursor=${encodeURIComponent(cursor)}` : "?page_size=100";
+		const data = (await notionFetch(env, `blocks/${notionId(pageId, "page_id")}/children${qs}`)) as {
 			results?: LooseBlock[];
 			has_more?: boolean;
 			next_cursor?: string | null;
@@ -316,7 +313,7 @@ export async function createNotionPage(env: Env, input: CreatePageInput): Promis
 		// Data-source parent: the title property's NAME varies per database, so
 		// resolve it from the schema and inject the title unless the caller's
 		// properties already set it.
-		const ds = (await notionFetch(env, `data_sources/${dsParent}`)) as {
+		const ds = (await notionFetch(env, `data_sources/${notionId(dsParent, "parent_data_source_id")}`)) as {
 			properties?: Record<string, { type?: string }>;
 		};
 		const titleProp = Object.entries(ds.properties ?? {}).find(([, p]) => p.type === "title")?.[0];
@@ -360,12 +357,12 @@ export async function updateNotionPage(env: Env, input: UpdatePageInput): Promis
 		const body: Record<string, unknown> = {};
 		if (hasProps) body.properties = input.properties;
 		if (hasArchive) body.archived = input.archive;
-		await notionFetch(env, `pages/${pageId.replace(/-/g, "")}`, { method: "PATCH", body });
+		await notionFetch(env, `pages/${notionId(pageId, "page_id")}`, { method: "PATCH", body });
 		if (hasProps) did.push("properties updated");
 		if (hasArchive) did.push(input.archive ? "archived" : "restored");
 	}
 	if (hasAppend) {
-		await notionFetch(env, `blocks/${pageId.replace(/-/g, "")}/children`, {
+		await notionFetch(env, `blocks/${notionId(pageId, "page_id")}/children`, {
 			method: "PATCH",
 			body: { children: markdownToBlocks(input.append_content as string) },
 		});
@@ -391,7 +388,7 @@ export async function queryNotionDataSource(env: Env, input: QueryInput): Promis
 	if (input.filter) body.filter = input.filter;
 	if (input.sorts) body.sorts = input.sorts;
 
-	const data = (await notionFetch(env, `data_sources/${dsId.replace(/-/g, "")}/query`, {
+	const data = (await notionFetch(env, `data_sources/${notionId(dsId, "data_source_id")}/query`, {
 		method: "POST",
 		body,
 	})) as { results?: LoosePage[]; has_more?: boolean };
@@ -404,101 +401,4 @@ export async function queryNotionDataSource(env: Env, input: QueryInput): Promis
 	});
 	const more = data.has_more ? "\n(more rows exist — narrow the filter or raise page_size)" : "";
 	return `${rows.length} row(s):\n${lines.join("\n")}${more}`;
-}
-
-export type JournalInput = {
-	entry: string;
-	type: string;
-	content?: string;
-	mood?: string;
-	tags?: string[];
-	notes?: string;
-	date?: string;
-};
-
-/**
- * write_journal_entry — the typed convenience write to EV25 – Jay's Journal.
- * Tags is a plain multi_select on the native API (the "JSON-array-string" trap
- * from the brief is an artifact of the MCP interface, sidestepped here) — but
- * the vocabularies are still enforced against the live schema so a stray value
- * fails loud with the valid list.
- */
-export async function writeJournalEntry(env: Env, input: JournalInput): Promise<string> {
-	const entry = input.entry?.trim();
-	if (!entry) throw new Error("The entry needs a title.");
-	if (!JOURNAL_TYPES.includes(input.type)) {
-		throw new Error(`Type must be one of: ${JOURNAL_TYPES.join(", ")}.`);
-	}
-	if (input.mood && !JOURNAL_MOODS.includes(input.mood)) {
-		throw new Error(`Mood must be one of: ${JOURNAL_MOODS.join(", ")}.`);
-	}
-	const tags = input.tags ?? [];
-	const badTag = tags.find((t) => !JOURNAL_TAGS.includes(t));
-	if (badTag) {
-		throw new Error(`Unknown tag "${badTag}". Valid: ${JOURNAL_TAGS.join(", ")}.`);
-	}
-	const date = input.date?.trim() || perthToday();
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("date must be YYYY-MM-DD.");
-
-	const properties: Record<string, unknown> = {
-		Entry: { title: richText(entry) },
-		Type: { select: { name: input.type } },
-		Author: { select: { name: "Jay" } },
-		Date: { date: { start: date } },
-	};
-	if (input.mood) properties.Mood = { select: { name: input.mood } };
-	if (tags.length) properties.Tags = { multi_select: tags.map((name) => ({ name })) };
-	if (input.notes?.trim()) properties.Notes = { rich_text: richText(input.notes.trim()) };
-
-	const mappings = await loadWorkshopMappings(env);
-	const body: Record<string, unknown> = {
-		parent: { type: "data_source_id", data_source_id: mappings.journal_ds },
-		properties,
-	};
-	if (input.content?.trim()) body.children = markdownToBlocks(input.content);
-
-	const page = (await notionFetch(env, "pages", { method: "POST", body })) as LoosePage;
-	return JSON.stringify({ action: "journal_entry_created", title: entry, url: page.url });
-}
-
-// ── create_task — a real row in the tasks data source ───────────────────────
-// Moved here from the retired Post Box module (Haven sweep): the brain's
-// create_task tool is a plain Notion write and owes Gmail nothing. Mapped to
-// the tasks schema: Task title, Assigned + Due both set to the same picked
-// value (timed → both carry the time, all-day otherwise), Category select,
-// High Priority checkbox, Status = Not started. The tasks data source id
-// lives in workshop.mappings config — loaded at the create site.
-export type TaskInput = {
-	title: string;
-	date: string; // YYYY-MM-DD ({place}), resolved by the model from the ask
-	time: string | null; // HH:MM ({place}) or null for all-day
-	category: string | null;
-	highPriority: boolean;
-};
-
-export async function createTask(env: Env, t: TaskInput): Promise<{ url: string }> {
-	// Perth is UTC+8, no DST — a fixed offset is exact. A time → datetime (Notion
-	// infers is_datetime from the presence of a clock time); no time → all-day.
-	const start = t.time ? `${t.date}T${t.time}:00+08:00` : t.date;
-
-	const properties: Record<string, unknown> = {
-		Task: { title: [{ text: { content: t.title } }] },
-		"Assigned Date": { date: { start } },
-		"Due Date": { date: { start } },
-		"High Priority": { checkbox: t.highPriority },
-		Status: { status: { name: "Not started" } },
-	};
-	if (t.category) properties.Category = { select: { name: t.category } };
-
-	const page = (await notionFetch(env, "pages", {
-		method: "POST",
-		body: {
-			parent: {
-				type: "data_source_id",
-				data_source_id: (await loadWorkshopMappings(env)).tasks_ds,
-			},
-			properties,
-		},
-	})) as { url: string };
-	return { url: page.url };
 }

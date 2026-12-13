@@ -1,0 +1,164 @@
+/**
+ * The room manifest, the Worker's half: what code belongs to each
+ * room. The facts about them (names, keys, what they read) are in
+ * ../../shared/rooms.ts, and the app's half is frontend/src/rooms.tsx.
+ *
+ * For each room: the doors that answer its addresses, its Fuse Box circuits,
+ * the tools it gives each Jay, and its scheduled jobs. index.ts, tools.ts,
+ * mcp-server.ts and routes/fusebox go through this list instead of naming
+ * rooms themselves, so adding a room is one entry here.
+ *
+ * THE TOOLS' ORDER IS PINNED. `brain`, `chatjay` and `line.place` say where a
+ * set sits in each list. Which tool wins a tie in search_tools depends on it,
+ * and so does the prompt cache. test/proof has the photographs.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ROOM_IDS, ROOMS, ROOMS_OFF, factsOf, isOn, roomOfRow, type RoomId } from "../../shared/rooms";
+import { roomOpen, type Room, type RoomCode } from "./room-code";
+import { settleRooms } from "./rooms-here";
+
+import { handlePhotos } from "./routes/photos";
+import { handleVoice } from "./routes/voice";
+import { handleCalendar } from "./routes/calendar";
+import { handleWorkshopBlocks } from "./routes/workshop";
+import { handleProjects } from "./routes/projects";
+import { handleNotionFinder } from "./routes/notion-finder";
+import { handleGallery } from "./routes/gallery";
+import { handleHearth } from "./routes/hearth";
+import { handleLightScenes, handleLightScenesCircuit } from "./routes/light-scenes";
+import { handleGalleryModelsCircuit } from "./routes/fusebox/gallery-models";
+import { handleHearthCircuits } from "./routes/fusebox/hearth";
+
+import { VOICE_TOOLS } from "./voice-tools";
+import { GALLERY_TOOLS } from "./gallery-tools";
+import { HEARTH_TOOLS } from "./hearth-tools";
+import { NOTION_JOURNAL_TOOLS } from "./notion-journal";
+import { sweepDeadGenerations } from "./gallery";
+import { GALLERY_KEYS } from "./gallery-keys";
+import { HEARTH_KEYS } from "./hearth-keys";
+
+// ── The rooms ───────────────────────────────────────────────────────────────
+
+const CODE: Record<RoomId, RoomCode> = {
+	front_room: {
+		doors: [handlePhotos, handleVoice],
+		tools: [
+			{
+				capability: "elevenlabs",
+				needs: [["ELEVENLABS_API_KEY"]],
+				brain: 19,
+				line: { place: 17, text: " your voice (send {user} a voice note — your words, performed and playable in the thread);" },
+				entries: VOICE_TOOLS,
+			},
+		],
+	},
+
+	workshop: { doors: [handleWorkshopBlocks] },
+
+	calendar: {
+		doors: [handleCalendar],
+		// Reading it is one of the house's own tools (tools.ts).
+		line: { place: 1, text: " the calendar;" },
+	},
+
+	notion_finder: { doors: [handleNotionFinder] },
+
+	projects: { doors: [handleProjects] },
+
+	notion_journal: {
+		tools: [
+			{
+				capability: "notion",
+				needs: ROOMS.notion_journal.needs,
+				brain: 1,
+				entries: NOTION_JOURNAL_TOOLS,
+			},
+		],
+		// What the house's own Notion tools are for, here.
+		fills: {
+			notion_does: ", journal entries, tasks",
+			notion_search_for: "find pages, docs, journal entries anywhere in the cathedral",
+			notion_rows: "journal entries and tasks",
+			notes_elsewhere: " Use when {user} mentions a doc, note, or page you need to find.",
+		},
+		notionSource: (m) => `{companion}'s Journal: ${m.journal_ds} (query this directly for recent journal entries, e.g. by Date, instead of searching)`,
+		words: {
+			notion_search: ["document", "doc"],
+			notion_create_page: ["document", "note", "draft"],
+			notion_query_database: ["journal", "entry", "entries"],
+		},
+	},
+
+	gallery: {
+		doors: [handleGallery],
+		keys: GALLERY_KEYS,
+		circuits: [handleGalleryModelsCircuit],
+		tools: [
+			{
+				// ChatJay's own pair is in mcp-server.ts: the same pipeline, through his door.
+				capability: "getimg",
+				needs: ROOMS.gallery.needs,
+				brain: 20,
+				line: {
+					place: 18,
+					text: " images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished).",
+				},
+				entries: GALLERY_TOOLS,
+			},
+		],
+		jobs: [
+			{
+				// The sweeper. waitUntil work dies 30s after a response, so a slow generation's
+				// background half can be killed mid-flight, freezing its row as 'pending'. The scheduled
+				// handler has the wall clock the request path doesn't: re-drive quiet pending rows to an
+				// honest complete/error. A failure logs, and the next minute tries again.
+				run: async (env, supabase) => {
+					try {
+						const swept = await sweepDeadGenerations(env, supabase);
+						if (swept > 0) console.log(`gallery sweep: re-drove ${swept} dead generation(s)`);
+					} catch (err) {
+						console.error("gallery sweep failed:", err);
+					}
+				},
+			},
+		],
+	},
+
+	hearth: {
+		doors: [handleHearth],
+		keys: HEARTH_KEYS,
+		circuits: [handleHearthCircuits],
+		tools: [
+			{
+				capability: "ha",
+				needs: ROOMS.hearth.needs,
+				brain: 16,
+				line: { place: 16, text: " the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum);" },
+				entries: HEARTH_TOOLS,
+			},
+		],
+	},
+
+	light_scenes: { doors: [handleLightScenes], circuits: [handleLightScenesCircuit] },
+};
+
+/** The rooms this house has, leaving out any that are off. */
+export const roomsWith = (off: readonly RoomId[]): Room[] => ROOM_IDS.filter((id) => isOn(id, off)).map((id) => ({ id, facts: factsOf(id), ...CODE[id] }));
+
+export const HOUSE: Room[] = roomsWith(ROOMS_OFF);
+settleRooms(HOUSE);
+
+/** The `rooms` rows to leave out of the drawer: rooms that are off, and flagged rooms that are shut. */
+export async function hiddenRows(supabase: SupabaseClient): Promise<Set<string>> {
+	const on = new Set(HOUSE.map((r) => r.id));
+	const shut = await Promise.all(HOUSE.filter((r) => r.open).map(async (r) => ((await roomOpen(r, supabase)) ? [] : r.facts.rows)));
+	return new Set([...ROOM_IDS.filter((id) => !on.has(id)).flatMap((id) => factsOf(id).rows), ...shut.flat()]);
+}
+
+/** The same question about one row. It only asks the database about a room with a flag. */
+export async function rowHidden(supabase: SupabaseClient, row: string): Promise<boolean> {
+	const id = roomOfRow(row);
+	if (!id) return false;
+	const room = HOUSE.find((r) => r.id === id);
+	return !room || !(await roomOpen(room, supabase));
+}
