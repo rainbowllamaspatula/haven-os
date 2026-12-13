@@ -1,0 +1,33 @@
+/* ============================================================
+   The Fuse Box's Hearth house circuit (HA overhaul phase 1, 7 Nov 2026):
+   every HA entity by room, show/hide + nickname, and the room order. In the
+   Fuse Box's colder weight (its inputs and buttons, mono labels).
+   Prefix .hw: .hh is the Hearth room's.
+   ============================================================ */
+
+.hw { display: flex; flex-direction: column; gap: 14px; }
+.hw__section { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--bd); background: var(--surface); }
+.hw__h { margin: 0; font: 600 15px var(--body); }
+.hw__note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--tx3); }
+.hw__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hw__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hw__room { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+.hw__room + .hw__room { border-top: 1px solid var(--bd); }
+.hw__roomname { flex: 1; min-width: 0; }
+.hw__arrow { min-width: 36px; padding: 0 8px; }
+
+.hw__group { border: 1px solid var(--bd); background: var(--surface); }
+.hw__grouphead {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 12px 14px; background: none; border: 0; color: var(--tx); cursor: pointer;
+  font: 600 14px var(--body); text-align: left;
+}
+.hw__groupmeta { font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; }
+.hw__ent { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 14px; border-top: 1px solid var(--bd); }
+.hw__ent--hidden { opacity: 0.6; }
+.hw__check { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--teal); }
+.hw__entname { font: 500 14px var(--body); overflow-wrap: anywhere; }
+.hw__entmeta { grid-column: 2; font: 400 11px var(--mono); color: var(--tx3); overflow-wrap: anywhere; }
+.hw__nick { grid-column: 2; max-width: 280px; }
+.hw__changed { color: var(--amber, var(--teal-300)); }
+.hw__save { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

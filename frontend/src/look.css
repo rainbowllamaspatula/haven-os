@@ -1,0 +1,96 @@
+/* ============================================================
+   How this house looks before anyone has put a theme on it: Lantern. The
+   ground is night, the light is the interface. Amber is only ever something
+   you can press; anything that merely informs wears dusk.
+
+   Slot names are stable identifiers, not descriptions: the slot named --teal
+   wears lantern amber. backend/src/look.ts says the same values for the theme
+   engine, and test/look.test.ts holds the two together.
+   ============================================================ */
+:root {
+  /* Surfaces — the night is the ground */
+  --bg: #12100E;          /* app background — warm near-black, never pure */
+  --surface: #1E1A16;     /* header / input chrome / ambient bar */
+  --surface-2: #2A241E;   /* raised cards / ambient tiles — the night ramp's
+                             third step (derived; Lantern defines two) */
+  --jay: #1E1A16;         /* the companion's message bubble — his own surface */
+  --jay-border: #322A22;
+  --bd: #322A22;          /* hairlines */
+
+  /* Informational surfaces — dusk, the air outside the window. Anything
+     that merely informs wears dusk; amber is only ever something you can
+     press (Lantern's one rule). */
+  --dusk: #232E3D;
+  --dusk-raised: #2C3949;
+  --dusk-text: #C3D2E2;
+
+  /* Accents */
+  --teal: #EDA94E;        /* primary action — lantern amber. pressable only */
+  --teal-300: #EDA94E;    /* lighter primary — icons, accents */
+  --bronze: #C4692C;      /* warm accent — ember */
+  --bronze-100: #CBBFAF;  /* pale warm — mood text */
+  --sage: #7FA36B;        /* soft accent — moss. recurring / birthdays */
+  --red: #C25248;         /* alarm — clay */
+  --amber: #D7B44C;       /* warning — brass. status, never a control */
+
+  /* Accent derivatives — the once-scattered literals, now slots */
+  --teal-100: #12100E;    /* primary tint — avatar text on primary fill */
+  --teal-hover: #C4692C;  /* primary hover — ember */
+  --teal-ink: #12100E;    /* ink on amber fills (chips, send) */
+  --bronze-ink: #FBF2E2;  /* ink on ember fills (counts) */
+  --pure: #FBF2E2;        /* toggle knobs, play glyph, flash text — wick */
+
+  /* Text */
+  --tx: #FBF2E2;          /* primary — wick */
+  --tx2: #CBBFAF;         /* secondary — wick↔smoke midpoint */
+  --tx3: #9A8C7C;         /* tertiary / muted — smoke */
+
+  /* Type — Lantern's three; themes pick from the curated bundled list */
+  --disp: Newsreader, Georgia, 'Times New Roman', serif;
+  --body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Native widgets (date pickers, scrollbars) follow the worn mode. */
+  color-scheme: dark;
+}
+
+/* ---- The light switch (19 Jul, Haven-ready) ----
+   The worn mode is DEVICE dressing, not house config: the drawer's switch
+   sets data-decor-mode="light" on <html> and persists per device; absence
+   means dark (the house's default since the 30 May mockup). Values below are
+   Lantern's light set — they mirror decor.ts COLOR_SLOTS light values,
+   and an active theme's injected light block overrides them slot for slot. */
+[data-decor-mode='light'] {
+  --bg: #FAF4E9;
+  --surface: #FFFDF8;
+  --surface-2: #F2E9D8;
+  --jay: #FFFDF8;
+  --jay-border: #E4D8C3;
+  --bd: #E4D8C3;
+
+  --dusk: #E7EDF4;
+  --dusk-raised: #F1F5FA;
+  --dusk-text: #2B3A4E;
+
+  /* Ember does the heavy lifting on paper — amber loses its contrast in
+     daylight (Lantern's light block). */
+  --teal: #C4692C;
+  --teal-300: #A0521F;
+  --bronze: #C4692C;
+  --bronze-100: #6B6055;
+  --sage: #4F7343;
+  --red: #9C3A32;
+  --amber: #8A6B1E;
+
+  --teal-100: #FFF9EE;
+  --teal-hover: #A0521F;
+  --teal-ink: #FFF9EE;
+  --bronze-ink: #FFF9EE;
+  --pure: #FFFFFF;
+
+  --tx: #1E1A16;
+  --tx2: #443D35;
+  --tx3: #6B6055;
+
+  color-scheme: light;
+}

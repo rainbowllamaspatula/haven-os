@@ -19,4 +19,20 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Writes are POST. The Worker only allows GET and POST from another
+    // origin, so any other verb works in production and dies quietly in the
+    // local sandbox. A write is a POST with a sub-path (/item/{id}/delete).
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/^(PUT|PATCH|DELETE)$/]',
+          message:
+            'Writes are POST: give the route a sub-path, like /item/{id}/delete.',
+        },
+      ],
+    },
+  },
 ])

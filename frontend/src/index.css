@@ -1,113 +1,13 @@
 /* ============================================================
-   Vale OS — global styles & LANTERN, the shipped default theme.
+   Global styles. The colours and fonts they use are custom properties: this
+   house's own to begin with (look.css), and the active theme's once there is
+   one. Since the Décor circuit (19 Jul 2026) a theme is DATA: it lives in
+   decor_theme_versions, is edited in the Fuse Box, and lands in
+   <style id="decor"> (Worker-injected at serve time, kept live by decor.ts).
 
-   Since the Décor circuit (19 Jul 2026) the design system is DATA:
-   the active theme lives in decor_theme_versions, edited in the
-   Fuse Box, and lands as CSS custom properties in <style id="decor">
-   (Worker-injected at serve time, kept live by src/decor.ts). The
-   values below are the compiled-in fallback every slot resolves to
-   when no theme is active — Lantern (8 Aug 2026), Haven's own
-   identity: the ground is night, the light is the interface. Amber
-   is only ever something you can press; anything that merely
-   informs wears dusk. This is what the public Haven template ships.
-
-   Slot names are stable identifiers, not descriptions — the slot
-   named --teal wears lantern amber, exactly as a Workshop accent
-   named teal may hold any colour. The dark values are what the app
-   wears (dark-only since the 30 May mockup); light values ride
-   along for the day the house grows a light switch.
-
-   These values must stay in sync with COLOR_SLOTS/FONT_SLOTS in
-   backend/src/decor.ts — the engine is the source of truth.
+   Slot names are stable identifiers, not descriptions — a theme may put any
+   colour in --teal, exactly as a Workshop accent named teal already can.
    ============================================================ */
-:root {
-  /* Surfaces — the night is the ground */
-  --bg: #12100E;          /* app background — warm near-black, never pure */
-  --surface: #1E1A16;     /* header / input chrome / ambient bar */
-  --surface-2: #2A241E;   /* raised cards / ambient tiles — the night ramp's
-                             third step (derived; Lantern defines two) */
-  --jay: #1E1A16;         /* the companion's message bubble — his own surface */
-  --jay-border: #322A22;
-  --bd: #322A22;          /* hairlines */
-
-  /* Informational surfaces — dusk, the air outside the window. Anything
-     that merely informs wears dusk; amber is only ever something you can
-     press (Lantern's one rule). */
-  --dusk: #232E3D;
-  --dusk-raised: #2C3949;
-  --dusk-text: #C3D2E2;
-
-  /* Accents */
-  --teal: #EDA94E;        /* primary action — lantern amber. pressable only */
-  --teal-300: #EDA94E;    /* lighter primary — icons, accents */
-  --bronze: #C4692C;      /* warm accent — ember */
-  --bronze-100: #CBBFAF;  /* pale warm — mood text */
-  --sage: #7FA36B;        /* soft accent — moss. recurring / birthdays */
-  --red: #C25248;         /* alarm — clay */
-  --amber: #D7B44C;       /* warning — brass. status, never a control */
-
-  /* Accent derivatives — the once-scattered literals, now slots */
-  --teal-100: #12100E;    /* primary tint — avatar text on primary fill */
-  --teal-hover: #C4692C;  /* primary hover — ember */
-  --teal-ink: #12100E;    /* ink on amber fills (chips, send) */
-  --bronze-ink: #FBF2E2;  /* ink on ember fills (counts) */
-  --pure: #FBF2E2;        /* toggle knobs, play glyph, flash text — wick */
-
-  /* Text */
-  --tx: #FBF2E2;          /* primary — wick */
-  --tx2: #CBBFAF;         /* secondary — wick↔smoke midpoint */
-  --tx3: #9A8C7C;         /* tertiary / muted — smoke */
-
-  /* Type — Lantern's three; themes pick from the curated bundled list */
-  --disp: Newsreader, Georgia, 'Times New Roman', serif;
-  --body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-
-  /* Native widgets (date pickers, scrollbars) follow the worn mode. */
-  color-scheme: dark;
-}
-
-/* ---- The light switch (19 Jul, Haven-ready) ----
-   The worn mode is DEVICE dressing, not house config: the drawer's switch
-   sets data-decor-mode="light" on <html> and persists per device; absence
-   means dark (the house's default since the 30 May mockup). Values below are
-   Lantern's light set — they mirror decor.ts COLOR_SLOTS light values,
-   and an active theme's injected light block overrides them slot for slot. */
-[data-decor-mode='light'] {
-  --bg: #FAF4E9;
-  --surface: #FFFDF8;
-  --surface-2: #F2E9D8;
-  --jay: #FFFDF8;
-  --jay-border: #E4D8C3;
-  --bd: #E4D8C3;
-
-  --dusk: #E7EDF4;
-  --dusk-raised: #F1F5FA;
-  --dusk-text: #2B3A4E;
-
-  /* Ember does the heavy lifting on paper — amber loses its contrast in
-     daylight (Lantern's light block). */
-  --teal: #C4692C;
-  --teal-300: #A0521F;
-  --bronze: #C4692C;
-  --bronze-100: #6B6055;
-  --sage: #4F7343;
-  --red: #9C3A32;
-  --amber: #8A6B1E;
-
-  --teal-100: #FFF9EE;
-  --teal-hover: #A0521F;
-  --teal-ink: #FFF9EE;
-  --bronze-ink: #FFF9EE;
-  --pure: #FFFFFF;
-
-  --tx: #1E1A16;
-  --tx2: #443D35;
-  --tx3: #6B6055;
-
-  color-scheme: light;
-}
-
 * { box-sizing: border-box; }
 
 html, body, #root { height: 100%; }
@@ -263,20 +163,30 @@ body {
   from { opacity: 0; transform: translateX(10px); }
   to   { opacity: 1; transform: none; }
 }
-/* Busy-pulse — the Hearth's honest in-flight pulse (.hh-busy). */
+/* Busy-pulse — the Hearth's (.hh-busy), and any other room's that wants it. */
 @keyframes hh-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
+/* An open sheet takes focus when it opens (useSheet.ts) so Escape and Tab work
+   inside it. It is not a control, so it draws no focus ring of its own. */
+[data-sheet]:focus { outline: none; }
+
 /* Stale-honesty ribbon — shared across rooms.
-   A quiet owning-up that the panel isn't live, so frozen last-good never
-   lies. Informational, so it wears dusk — never amber (Lantern's rule). */
+   A quiet owning-up that the panel isn't live, so frozen last-good never lies. */
 .room-stale {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   padding: 6px 12px; margin-bottom: 8px;
-  font-size: 11.5px; color: var(--dusk-text);
-  background: var(--dusk); border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--dusk-text) 28%, transparent);
+  font-size: 11.5px; color: var(--tx3);
+  background: var(--surface-2); border: 1px solid var(--bd); border-radius: 8px;
 }
-.room-stale i { font-size: 14px; color: var(--dusk-text); }
+.room-stale i { font-size: 14px; color: var(--bronze); }
+/* Small inline retry. */
+.lr-retry {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 4px;
+  padding: 3px 10px; border-radius: 8px; border: 1px solid var(--bd);
+  background: var(--surface); color: var(--tx2);
+  font-family: var(--body); font-size: 12px; cursor: pointer;
+}
+.lr-retry:hover { border-color: var(--teal); color: var(--tx); }
 
 /* ---- Workshop ---- */
 .workshop {
@@ -332,42 +242,36 @@ body {
 }
 .work-card__chev { margin-left: auto; font-size: 18px; color: var(--tx3); }
 
-/* The collapsed 2×2 grid — same footprint as the ambient tiles. */
-.work-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.work-tile {
-  border: 1px solid var(--bd);
-  background: var(--surface);
-  border-radius: 8px;
-  padding: 10px 8px;
-  display: flex;
+/* An open tool's header: a back arrow to the card stack and the tool's name.
+   The chips stay on the Workshop's front screen only (7 Nov 2026). */
+.work-head {
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin: -4px 0 0 -6px;
+  padding: 6px 10px 6px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
   font-family: var(--body);
-  font-size: 12px;
-  color: var(--tx2);
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-.work-tile i { font-size: 15px; }
-.work-tile:not(.work-tile--on):hover { background: var(--surface-2); }
-.work-tile--on {
-  border-color: var(--teal);
-  background: var(--teal);
   color: var(--tx);
-  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
 }
+.work-head:hover { background: var(--surface-2); }
+.work-head__back { font-size: 18px; color: var(--tx3); }
+.work-head:hover .work-head__back { color: var(--teal-300); }
+.work-head__icon { font-size: 18px; color: var(--teal-300); }
+.work-head__name { font-size: 16px; font-weight: 500; }
 
 /* Placeholder panel where the tool body will land in a later slice. */
-/* Informational callout — dusk, never amber: nothing here is pressable. */
 .work-stub {
   flex: 1;
   min-height: 200px;
-  background: var(--dusk);
-  border: 1px solid color-mix(in srgb, var(--dusk-text) 28%, transparent);
+  background: var(--surface);
+  border: 1px solid var(--bd);
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -377,12 +281,12 @@ body {
   gap: 10px;
   text-align: center;
 }
-.work-stub__icon { font-size: 26px; color: var(--dusk-text); }
-.work-stub__title { font-size: 13px; color: var(--dusk-text); }
-.work-stub__hint { font-size: 12px; color: color-mix(in srgb, var(--dusk-text) 72%, transparent); }
+.work-stub__icon { font-size: 26px; color: var(--teal-300); }
+.work-stub__title { font-size: 13px; color: var(--tx2); }
+.work-stub__hint { font-size: 12px; color: var(--tx3); }
 
 /* ---- Calendar tool: agenda ----
-   Read-only agenda of upcoming events, grouped under Perth-day headers with a
+   Read-only agenda of upcoming events, grouped under house-day headers with a
    coloured spine per event type. Today's header is bronze; the panel scrolls
    under the fixed tool grid. */
 .agenda {
@@ -447,11 +351,157 @@ body {
   font-family: var(--mono);
 }
 
-/* ---- Projects tool ----
-   Live, read-only list of EV25 projects. Active and blocked float to the top,
-   finished sinks and dims. Each row: name + a quiet secondary line, with a
-   status pill carrying the colour. No Jay in here — a clean window, same
-   discipline as the agenda. The panel scrolls under the fixed tool grid. */
+/* ---- Calendar tool: month grid + view switch (7 Nov 2026) ----
+   The month is the default on the big monitor, the agenda on the phone. Each
+   cell lists its first few events with the agenda's spine colours as dots; the
+   picked day's full list sits beneath (beside, on the big monitor). */
+.cal-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 12px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.cal-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-family: var(--body);
+  font-size: 12px;
+  color: var(--tx2);
+  cursor: pointer;
+}
+.cal-switch button.on { background: var(--teal); color: var(--tx); font-weight: 500; }
+/* New event (6 Dec 2026): the button beside the view switch, and its form. */
+.cal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cal-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--surface);
+  font-family: var(--body);
+  font-size: 12px;
+  color: var(--tx);
+  cursor: pointer;
+}
+.cal-add:hover { background: var(--surface-2); }
+.cal-added { margin: -4px 0 12px; font-size: 12px; color: var(--tx2); }
+/* Tap one of her own events to delete it. */
+.cal-evline__tap { width: 100%; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
+.cal-evline__tap:hover .agenda__title { text-decoration: underline; text-decoration-color: var(--bd); text-underline-offset: 3px; }
+.cal-switch button:not(.on):hover { background: var(--surface-2); }
+
+.cal-month { display: flex; flex-direction: column; gap: 14px; }
+.cal-month__main { min-width: 0; }
+.cal-month__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cal-month__title {
+  min-width: 9.5em;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--tx);
+}
+.cal-month__nav,
+.cal-month__today {
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  border-radius: 7px;
+  color: var(--tx2);
+  font-family: var(--body);
+  cursor: pointer;
+}
+.cal-month__nav { width: 30px; height: 30px; display: grid; place-items: center; font-size: 16px; }
+.cal-month__today { margin-left: 6px; padding: 5px 10px; font-size: 12px; }
+.cal-month__nav:hover,
+.cal-month__today:hover { background: var(--surface-2); border-color: var(--teal-300); }
+.cal-month__state { margin-left: auto; font-size: 11px; color: var(--tx3); }
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-grid__dow {
+  padding: 0 4px 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--tx3);
+}
+.cal-cell {
+  min-height: 92px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px 6px 6px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
+  font-family: var(--body);
+  color: var(--tx);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.cal-cell:hover { background: var(--surface-2); }
+.cal-cell--out { opacity: .45; }
+.cal-cell--past .cal-cell__num { color: var(--tx3); }
+.cal-cell--on { border-color: var(--teal-300); }
+.cal-cell__num { font-size: 12px; font-family: var(--mono); color: var(--tx2); }
+.cal-cell--today .cal-cell__num {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bronze);
+  color: var(--tx);
+  font-weight: 600;
+}
+.cal-cell__evs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-ev { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.cal-ev__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.cal-ev__t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--tx2);
+}
+.cal-ev__time { font-family: var(--mono); color: var(--tx3); }
+.cal-ev__more { font-size: 10px; color: var(--tx3); padding-left: 11px; }
+.cal-month__day { min-width: 0; }
+.cal-month__day .agenda__head { margin-top: 2px; }
+
+/* A phone in month view: cells shrink to a number and a row of dots. */
+@media (max-width: 639px) {
+  .cal-grid { gap: 2px; }
+  .cal-cell { min-height: 52px; padding: 4px; align-items: center; }
+  .cal-cell--today .cal-cell__num { align-self: center; }
+  .cal-cell__evs { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .cal-ev__t,
+  .cal-ev__more { display: none; }
+  .cal-month__title { min-width: 8em; }
+}
+
+/* ---- A list of work ----
+   Each row: a name and a quiet secondary line, with a status pill carrying
+   the colour. Finished rows sink and dim. */
 .projects {
   flex: 1;
   min-height: 0;
@@ -472,19 +522,132 @@ body {
   color: inherit;
 }
 .project:last-child { border-bottom: 0; }
-.project__body { flex: 1; min-width: 0; }
 .project__name {
   font-size: 13px;
   font-weight: 500;
   color: var(--tx);
 }
-.project__meta {
-  margin-top: 2px;
+/* Rows are buttons now (a tap opens the project in place) — reset to look
+   exactly like the old link rows. */
+button.project {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--bd);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.project:last-child { border-bottom: 0; }
+
+/* Add Project — a quiet line above the list, the Gallery's chip shape. */
+.projects__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--teal-300);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--body);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.projects__add i { font-size: 15px; }
+
+/* ---- One project, open in place ----
+   Header (title + pill, the quiet meta line, the notes), then the write-up in
+   house markdown — the chat's rules, minus the bubble. */
+.pdetail { display: flex; flex-direction: column; gap: 6px; }
+.pdetail__title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--disp);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--tx);
+}
+.pdetail__delete { margin-top: 14px; }
+.tasks__addrow { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.tasks__quick {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--tx);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-family: var(--body);
+  font-size: 13px;
+}
+.tasks__addbtn { margin: 0; flex-shrink: 0; }
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bd);
+}
+.task:last-child { border-bottom: 0; }
+.task__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task__meta {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   font-size: 11px;
   color: var(--tx3);
 }
-/* Done projects sink and dim — still legible, clearly finished. */
-.project--done { opacity: 0.5; }
+.task__meta i { font-size: 12px; vertical-align: -1px; }
+/* Birthdays (WorkshopBirthdays.tsx) ride the task rows. */
+.bdays__hint { border-color: transparent; background: none; color: var(--tx3); font-size: 12px; padding-left: 2px; }
+.bdays__icon { flex-shrink: 0; width: 20px; margin-top: 1px; font-size: 17px; color: var(--teal-300); text-align: center; }
+.bdays__soon { color: var(--teal-300); font-weight: 500; }
+.pform input[type='time'] {
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--tx);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--body);
+  font-size: 13px;
+}
+.pform input[type='time']:disabled { opacity: 0.45; }
+
+.journal { display: flex; flex-direction: column; }
+
+/* The add/edit form — the Gallery's edit fields, two-up where they pair. */
+.pform { display: flex; flex-direction: column; padding: 4px 0 16px; }
+.pform .pdetail__title { margin-bottom: 2px; }
+.pform__row { display: flex; gap: 10px; }
+.pform__row > * { flex: 1; min-width: 0; }
+.pform select,
+.pform input[type='date'] {
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--tx);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--body);
+  font-size: 13px;
+}
+.gal-edit__field .pform__body { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; min-height: 220px; }
 
 /* Status pills — the five live states, Elle-confirmed colours. Bordered tags on
    a transparent fill: the colour reads the state without shouting. currentColor
@@ -498,17 +661,12 @@ body {
   border-radius: 6px;
   border: 1px solid currentColor;
 }
-.pill--bronze { color: var(--bronze); }
-.pill--teal { color: var(--teal-300); }
-.pill--red { color: var(--red); }
-.pill--muted { color: var(--tx3); }
-.pill--sage { color: var(--sage); }
 
 /* ---- Generic parent blocks: the composable tile ----
    One renderer for every panel-built block: accent spine coloured by the
    tile's SOURCE (VDS names only), title, then the chosen properties — chips
    honouring Notion's own option colour, dates as quiet text, unsupported
-   types as an honest dash. Modelled on .notion__row / .project. */
+   types as an honest dash. Modelled on the retired Notion finder row and .project. */
 .wtile {
   display: flex;
   align-items: center;
@@ -556,115 +714,18 @@ body {
 .pill--n-pink { color: #c387a9; }
 .pill--n-red { color: var(--red); }
 
-/* ---- Notion tool: cathedral finder ----
-   A search box up top, then a recently-edited (or search-result) list. Each row
-   spined by the area it lives in, tapping opens it in Notion. Same clean-window
-   discipline as the agenda and projects — no Jay in here. */
-.notion {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.notion__search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--bd);
-  border-radius: 9px;
-  padding: 7px 12px;
-  margin-bottom: 10px;
-}
-.notion__search:focus-within { border-color: var(--teal-300); }
-.notion__search-icon { font-size: 14px; color: var(--tx3); }
-.notion__input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--tx);
-  font-family: var(--body);
-  font-size: 12px;
-  outline: none;
-}
-.notion__input::placeholder { color: var(--tx3); }
-.notion__clear {
-  border: 0;
-  background: transparent;
-  color: var(--tx3);
-  cursor: pointer;
-  padding: 0;
-  font-size: 14px;
-  display: flex;
-}
-.notion__list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.notion__state {
-  padding: 16px 2px;
-  font-size: 12px;
-  color: var(--tx3);
-}
-/* Rows are links — they deep-link out to Notion. Strip the anchor styling. */
-.notion__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--bd);
-  text-decoration: none;
-  color: inherit;
-}
-.notion__row:last-child { border-bottom: 0; }
-.notion__spine {
-  flex-shrink: 0;
-  align-self: stretch;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--tx3);
-}
-.notion__spine--teal { background: var(--teal-300); }
-.notion__spine--bronze { background: var(--bronze); }
-.notion__spine--sage { background: var(--sage); }
-.notion__spine--amber { background: var(--amber); }
-.notion__spine--muted { background: var(--bd); }
-.notion__body { flex: 1; min-width: 0; }
-.notion__title {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--tx);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.notion__crumb {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--tx3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.notion__time {
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--tx3);
-  font-family: var(--mono);
-}
-
 /* ---- Conversation ---- */
 .convo {
   flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+}
+/* The flex column lives on the thread wrapper (not the scrollport) so a
+   ResizeObserver can watch the thread's height — see App.tsx convoThreadRef. */
+.convo__thread {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  overflow-y: auto;
 }
 .bubble {
   max-width: 80%;
@@ -696,11 +757,55 @@ body {
   font-style: italic;
 }
 
+/* Her own message that the server doesn't have yet (Wave 2): visibly not
+   delivered, with its state and its two actions on the line beneath. */
+.bubble--unsent {
+  opacity: 0.75;
+  outline: 1px dashed var(--bd);
+  outline-offset: 2px;
+}
+.feed-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 2px 4px 0;
+  font-size: 11.5px;
+  color: var(--tx3);
+}
+.feed-note--bad { color: var(--red); }
+.feed-note--bad i { font-size: 13px; vertical-align: -2px; }
+.feed-note__btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--tx);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.feed-note__btn--quiet { background: transparent; color: var(--tx3); font-weight: 500; }
+.feed-note__btn:disabled { opacity: 0.5; cursor: default; }
+/* The line under a thread that ends without a reply. */
+.feed-status {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+
 /* ---- Feed orientation: day dividers + per-cluster times ----
    Display-only grouping that wraps around the bubbles (the bubble markup is
    unchanged). A message and its optional cluster-head time share a column that
-   leans to the speaker's side; a divider is a centred date label between Perth
-   days. Tokens match the agenda's day headers — muted, uppercase, hairline. */
+   leans to the speaker's side; a divider is a centred date label between the
+   house's days. Tokens match the agenda's day headers — muted, uppercase, hairline. */
 .feed-msg {
   display: flex;
   flex-direction: column;
@@ -984,8 +1089,8 @@ body {
 .composer__input:disabled { color: var(--tx3); }
 
 /* ---- Inbound photos (Front Room — Inbound Images) ---- */
-/* A photo in the user's bubble: same visual family as .imsg. aspect-ratio
-   (inline, from stored dims) reserves the height before the bytes land. */
+/* A photo in Elle's bubble: same visual family as .imsg. aspect-ratio (inline,
+   from stored dims) reserves the height before the bytes land. */
 .cphoto {
   width: 100%;
   max-width: 320px;
@@ -1176,7 +1281,8 @@ body {
 
 /* Sync-health footer line (Wave 3C surface) — quiet green, or a red warning. */
 .drawer__sync {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: baseline; gap: 8px;
+  overflow-wrap: anywhere; line-height: 1.4;
   margin-top: 12px; padding: 12px 8px 4px;
   font-size: 11.5px; color: var(--tx3);
   border-top: 1px solid var(--bd);
@@ -1243,6 +1349,8 @@ body {
 .hh-vac__rooms { display: flex; gap: 7px; flex-wrap: wrap; }
 
 /* Area sections — fixed order, collapsible, live summary when folded */
+/* Two plain stacks on a phone; on a big monitor they become the side column and the room columns. */
+.hh-house, .hh-rooms { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .hh-area { display: flex; flex-direction: column; gap: 9px; }
 .hh-area__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px; border: 1px solid transparent; background: none; cursor: pointer; font-family: var(--body); }
 /* Folded, the header IS the section — dress it as a room tile so it reads as
@@ -1256,6 +1364,47 @@ body {
 .hh-area__name i { color: var(--bronze); font-size: 13px; }
 .hh-area__meta { font-size: 10.5px; color: var(--tx3); font-family: var(--mono); display: flex; align-items: center; gap: 6px; min-width: 0; text-align: right; }
 .hh-area__meta i { font-size: 12px; }
+
+/* Glance chips (phase 2, 7 Nov): what's happening, one tap to its room. */
+.hh-gchips { display: flex; gap: 7px; flex-wrap: wrap; }
+.hh-gchip { border: 1px solid var(--bd); background: var(--surface); color: var(--tx2); border-radius: 20px; padding: 6px 12px; font-family: var(--body); font-size: 12px; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; }
+.hh-gchip i { font-size: 14px; color: var(--teal-300); }
+.hh-gchip:hover { border-color: var(--teal-300); color: var(--tx); }
+.hh-gchip__where { color: var(--tx3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16ch; }
+.hh-gchip--warm i { color: var(--bronze); }
+.hh-gchip--live { border-color: var(--teal); }
+
+/* Quick actions: Everything off, Goodnight, the scene chips. */
+.hh-quick { display: flex; flex-direction: column; gap: 10px; }
+
+/* Room cards (phase 2): one per HA area, Elle's order. Folded on a phone
+   (the header is the card); all open in the big monitor's grid. */
+.hh-room { background: var(--surface-2); border: 1px solid var(--bd); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; scroll-margin-top: 12px; }
+.hh-room--lit { border-color: rgba(194, 157, 84, 0.45); }
+.hh-room__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 14px; min-height: 48px; background: none; border: none; color: inherit; font-family: var(--body); text-align: left; width: 100%; }
+button.hh-room__head { cursor: pointer; }
+/* The summary never truncates (Elle, 7 Nov): it keeps its width and the room
+   name gives way first, only if it ever has to. */
+.hh-room__name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx2); display: flex; align-items: center; gap: 8px; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hh-room__name i { color: var(--bronze); font-size: 15px; }
+.hh-room__label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hh-room__name i { flex: none; }
+.hh-room__meta { font-size: 11px; color: var(--tx3); font-family: var(--mono); white-space: nowrap; display: block; line-height: 20px; }
+.hh-room__meta { flex: 1 0 auto; text-align: right; }
+
+/* The vacuum on a phone: after the rooms, one line, chips behind a tap. */
+.hh-vacs { display: flex; flex-direction: column; gap: 16px; }
+.hh-vac--compact { padding: 8px 10px 8px 6px; gap: 8px; }
+.hh-vac__line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; background: none; border: none; color: inherit; font-family: var(--body); text-align: left; padding: 8px 6px; min-height: 44px; cursor: pointer; }
+.hh-vac__line:disabled { cursor: default; }
+.hh-vac__mini { font-size: 19px; color: var(--teal-300); flex: none; }
+.hh-vac__text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hh-vac--compact .hh-vac__name { display: inline; font-size: 13.5px; }
+.hh-vac--compact .hh-vac__state { display: inline; font-size: 12.5px; margin: 0; }
+.hh-vac--compact .hh-vac__rooms { padding: 0 6px 4px; }
+.hh-room__chev { font-size: 12px; color: var(--tx3); flex: none; margin-left: -4px; }
+.hh-room__tiles { display: flex; flex-direction: column; gap: 9px; padding: 0 10px 10px; }
+.hh-media__track { font-size: 11px; color: var(--tx2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Scene chips (momentary — flash, never a held state) + vacuum room chips */
 .hh-scenes { display: flex; gap: 7px; flex-wrap: wrap; }
@@ -1280,6 +1429,42 @@ body {
 .hh-ctl--on .hh-ctl__icon i { color: var(--bronze); }
 .hh-ctl--on .hh-ctl__state { color: var(--bronze-100); }
 .hh-bad .hh-ctl__state, .hh-bad .hh-vac__state, .hh-bad .hh-media__state { color: var(--red); }
+
+/* Phase 3 tiles (7 Nov 2026): thermometers, doors, leaks, plugs, the alarm,
+   camera batteries. Read-only tiles keep the control tile's shape, without
+   a control. Alert = leak / triggered (red), warn = door open / low battery
+   (amber), safe = alarm armed (sage). */
+.hh-ctl__tap { width: 100%; background: none; border: none; padding: 0; color: inherit; font-family: var(--body); text-align: left; cursor: pointer; }
+.hh-ctl__tap:disabled { cursor: default; }
+.hh-ctl--read .hh-ctl__icon i { color: var(--teal-300); }
+.hh-ctl--warn { border-color: var(--amber); }
+.hh-ctl--warn .hh-ctl__icon i, .hh-ctl--warn .hh-ctl__state { color: var(--amber); }
+.hh-ctl--alert { border-color: var(--red); background: rgba(176, 82, 82, 0.1); }
+.hh-ctl--alert .hh-ctl__icon i, .hh-ctl--alert .hh-ctl__state { color: var(--red); }
+.hh-ctl--safe .hh-ctl__icon i { color: var(--sage); }
+.hh-readonly { font-size: 10.5px; color: var(--tx3); font-family: var(--mono); display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.hh-readonly i { font-size: 12px; }
+.hh-room--warn { border-color: var(--amber); }
+.hh-room--alert { border-color: var(--red); }
+.hh-gchip--warn { border-color: var(--amber); }
+.hh-gchip--warn i { color: var(--amber); }
+.hh-gchip--alert { border-color: var(--red); color: var(--tx); background: rgba(176, 82, 82, 0.12); }
+.hh-gchip--alert i { color: var(--red); }
+.hh-batts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.hh-batt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); min-width: 0; }
+.hh-batt i { font-size: 16px; color: var(--sage); flex: none; }
+.hh-batt__name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hh-batt__val { font-family: var(--mono); font-size: 11px; color: var(--tx3); }
+.hh-batt--low i, .hh-batt--low .hh-batt__val { color: var(--amber); }
+.hh-spark { display: flex; flex-direction: column; gap: 4px; }
+.hh-spark svg { width: 100%; height: 64px; display: block; }
+.hh-spark__line { stroke: var(--bronze); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hh-spark__dot { fill: var(--teal-300); }
+.hh-spark__dot--hi { fill: var(--bronze); }
+.hh-spark__axis { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--tx3); font-family: var(--mono); }
+.hh-spark__stats { font-size: 11px; color: var(--tx2); font-family: var(--mono); }
+.hh-spark__empty { font-size: 11.5px; color: var(--tx3); }
+.hh-spark__empty--bad { color: var(--red); }
 
 /* Toggle */
 .hh-toggle { width: 44px; height: 26px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--bd); position: relative; cursor: pointer; flex: none; transition: all 0.2s; padding: 0; }
@@ -1332,6 +1517,9 @@ body {
 .hh-audio-sub__head i { font-size: 12px; color: var(--tx3); }
 .hh-audio-sub .hh-media { margin-left: 14px; }
 
+/* An album or playlist, opened in place. */
+.lr-back { align-self: flex-start; border: none; background: none; color: var(--teal-300); font-family: var(--body); font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 4px; padding: 4px 2px; }
+
 /* ============================================================
    The Gallery — composer, date-grouped grid, detail view.
    Vale tokens throughout (Thu's layout/icon specs deliberately
@@ -1352,6 +1540,12 @@ body {
 .gal-chip i { font-size: 13px; color: var(--tx3); }
 .gal-chip--on { border-color: var(--teal-300); color: var(--tx); background: var(--jay); }
 .gal-chip--on i { color: var(--teal-300); }
+/* "From the Dressing Room" (7 Nov 2026): her outfits and pieces as the one-off. */
+.gal-wardrobe { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.gal-wardrobe__pick { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--bd); background: var(--surface); border-radius: 10px; padding: 4px; cursor: pointer; color: var(--tx2); font: 12px var(--body); text-align: left; min-width: 0; }
+.gal-wardrobe__pick:hover, .gal-wardrobe__pick:focus-visible { border-color: var(--teal-300); color: var(--tx); }
+.gal-wardrobe__pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; border-radius: 6px; display: block; }
+.gal-wardrobe__pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gal-composer__row { display: flex; align-items: center; gap: 10px; }
 .gal-polish { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bd); background: var(--surface); color: var(--tx3); border-radius: 999px; padding: 7px 12px; font-family: var(--body); font-size: 12.5px; cursor: pointer; }
 .gal-polish i { font-size: 15px; }
@@ -1361,6 +1555,23 @@ body {
 .gal-generate:disabled { opacity: .5; cursor: default; }
 .gal-composer__hint { font-size: 11.5px; color: var(--bronze-100); }
 .gal-composer__err { font-size: 12px; color: var(--red); }
+
+/* "This changed while you had it open" (SaveClash.tsx, audit 3.14). The two
+   buttons are deliberately the same weight: the screen offers both and never
+   leans towards one. */
+.save-clash {
+  margin: 10px 0; padding: 12px 14px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--bronze);
+}
+.save-clash__what { margin: 0; font: 600 14px var(--body); color: var(--tx); }
+.save-clash__sub { margin: 4px 0 10px; font-size: 12.5px; line-height: 1.4; color: var(--tx2); }
+.save-clash__btns { display: flex; gap: 8px; }
+.save-clash__btn {
+  flex: 1; min-height: 44px; padding: 0 14px; border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--bd));
+  background: var(--surface); color: var(--tx); font: 600 14px var(--body); cursor: pointer;
+}
+.save-clash__btn:disabled { opacity: .55; cursor: default; }
 
 /* ── Composer fold header ── */
 .gal-fold { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: none; padding: 2px 2px 4px; cursor: pointer; color: var(--tx); font-family: var(--body); }
@@ -1422,7 +1633,8 @@ body {
 .gal-detail__back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: none; background: none; color: var(--teal-300); font-family: var(--body); font-size: 12.5px; cursor: pointer; padding: 2px; }
 .gal-detail__imgwrap { border: 1px solid var(--bd); border-radius: 14px; overflow: hidden; background: var(--surface-2); }
 .gal-detail__imgwrap img { width: 100%; display: block; }
-.gal-detail__actions { display: flex; gap: 8px; }
+.gal-detail__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gal-detail__actions > * { min-width: 30%; }
 .gal-detail__actions button, .gal-detail__actions a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--bd); background: var(--surface-2); color: var(--tx2); border-radius: 10px; padding: 9px 8px; font-family: var(--body); font-size: 12.5px; cursor: pointer; text-decoration: none; }
 .gal-detail__actions i { font-size: 15px; }
 .gal-fav--on { color: var(--bronze); -webkit-text-stroke: 0.75px currentColor; }
@@ -1431,6 +1643,29 @@ body {
 .gal-card__body { font-size: 13px; color: var(--tx); line-height: 1.45; white-space: pre-wrap; }
 .gal-card__body--muted { color: var(--tx2); }
 .gal-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--tx2); }
+/* The detail overlay: over the grid (which stays mounted beneath, scroll and
+   all), portalled to <body>. Its own scroller; overscroll never leaks to the grid. */
+.gal-overlay { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
+.gal-overlay__inner { max-width: 760px; margin: 0 auto; padding: 14px 16px 28px; }
+.gal-detail__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gal-detail__count { font-size: 11.5px; color: var(--tx3); font-variant-numeric: tabular-nums; }
+.gal-detail__imgwrap { position: relative; touch-action: pan-y; }
+.gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--bd); background: color-mix(in srgb, var(--surface) 78%, transparent); color: var(--tx); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; backdrop-filter: blur(4px); }
+.gal-nav--prev { left: 8px; }
+.gal-nav--next { right: 8px; }
+.gal-nav:disabled { opacity: 0.25; cursor: default; }
+.gal-nav .ti-loader-2 { animation: gal-spin 0.9s linear infinite; }
+@keyframes gal-spin { to { transform: rotate(360deg); } }
+
+/* Phase 2 — the back catalogue: titles, the unknown-prompt ask, edits, params */
+.gal-detail__title { font-family: var(--disp); font-size: 18px; color: var(--tx); line-height: 1.25; }
+.gal-unknown { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--bd); background: none; color: var(--tx2); border-radius: 10px; padding: 12px; font-family: var(--body); font-size: 13px; cursor: pointer; }
+.gal-unknown i { font-size: 16px; color: var(--bronze); }
+.gal-edit { gap: 10px; }
+.gal-edit__field { display: flex; flex-direction: column; gap: 4px; }
+.gal-edit__field input, .gal-edit__field textarea { border: 1px solid var(--bd); background: var(--surface); color: var(--tx); border-radius: 8px; padding: 8px 10px; font-family: var(--body); font-size: 13px; resize: vertical; }
+.gal-params summary { font-size: 12px; color: var(--tx3); cursor: pointer; margin-top: 4px; }
+.gal-params .gal-meta { margin-top: 6px; }
 .gal-delete { align-self: center; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--red); background: none; color: var(--red); border-radius: 10px; padding: 8px 16px; font-family: var(--body); font-size: 12.5px; cursor: pointer; margin-top: 4px; }
 .gal-delete--armed { background: var(--red); color: var(--tx); }
 
@@ -1440,12 +1675,13 @@ body {
    engages only on a wide screen, so the phone never sees it.
    ============================================================ */
 @media (min-width: 880px) {
+  /* The frame fills the whole window, however wide it's dragged. Only the
+     room content below keeps a reading measure. */
   .app {
-    max-width: 1400px;
+    max-width: none;
     display: grid;
     grid-template-columns: 248px minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
-    border-inline: 1px solid var(--bd);
   }
   .header  { grid-column: 2; grid-row: 1; }
   .ambient { grid-column: 2; grid-row: 2; }
@@ -1469,19 +1705,59 @@ body {
   }
   .drawer__close { display: none; }
 
-  /* Ambient tiles fan across the top instead of folding into a grid. */
-  .ambient__body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Ambient tiles fan across the top instead of folding into a 2x2. */
+  .ambient__body { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
   /* Cap each room's content to a comfortable, centred measure so nothing
-     stretches edge-to-edge on a wide monitor — chat stays readable, the FAB
-     rides the content's right edge. */
-  .convo,
-  .composer { max-width: 720px; width: 100%; margin-inline: auto; }
+     stretches edge-to-edge on a wide monitor — chat stays readable, the mail
+     list keeps a sane line length, the FAB rides the content's right edge. */
+  /* Chat spans the whole stage so it grows with the window; the bubbles
+     carry the reading measure instead of the column. */
+  .convo { padding: 20px 32px; }
+  .composer,
   .composer-chips,
-  .composer-chips__notice { max-width: 720px; width: 100%; margin-inline: auto; }
+  .composer-chips__notice { margin-inline: 32px; }
+  .bubble { max-width: min(80%, 1100px); }
   .workshop { max-width: 760px; width: 100%; margin-inline: auto; }
   .hearth { max-width: 760px; width: 100%; margin-inline: auto; }
   .gallery { max-width: 760px; width: 100%; margin-inline: auto; }
+}
+
+/* Big monitors (>= 1600px): the rooms fill the stage. Grids and cards spread
+   out to use the width; only long prose (write-ups, journal entries, emails)
+   keeps a reading measure, left-aligned so it doesn't float in a sea of gutter. */
+@media (min-width: 1600px) {
+  .app { grid-template-columns: 272px minmax(0, 1fr); }
+  .workshop,
+  .hearth,
+  .gallery { max-width: none; }
+  .workshop,
+  .hearth { padding-inline: 32px; }
+  .gal-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+  /* Workshop: the tool cards and tiles sit in a row instead of a tall stack. */
+  .work-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  /* Calendar: the picked day's list beside the month grid. */
+  .cal-month { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; align-items: start; }
+  .cal-cell { min-height: 118px; }
+
+  /* The Hearth: glance strip across the top, the house-level controls
+     (vacuum, scenes) in a side column, and the rooms side by side across the
+     rest, stretching to share the width. */
+  .hearth {
+    display: grid;
+    grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+    column-gap: 24px;
+    align-content: start;
+    align-items: start;
+  }
+  .hearth > .hh-state,
+  .hearth > .room-stale,
+  .hearth > .hh-glance { grid-column: 1 / -1; }
+  .hh-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+  /* The monitor's cards keep their whole room name; a long summary truncates there instead. */
+  .hh-room__name { flex: none; }
+  .hh-room__meta { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ============================================================
@@ -1499,6 +1775,10 @@ body {
   max-width: 900px;
   width: 100%;
   margin-inline: auto;
+}
+/* Big monitors: the circuit grid fills the stage like every other room. */
+@media (min-width: 1600px) {
+  .fusebox { max-width: none; padding-inline: 32px; }
 }
 .fusebox__checking {
   padding: 48px 0;
@@ -1757,6 +2037,20 @@ body {
   color: var(--tx3);
 }
 .fusebox__edithint { color: var(--bronze); }
+/* Unsaved edits (Wave 2): the marker beside a Save button, with its Discard. */
+.fusebox__unsaved {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font-size: 12px; font-weight: 600; color: var(--bronze); white-space: nowrap;
+}
+.fusebox__unsavedbtn {
+  font-family: var(--body); font-size: 11.5px; font-weight: 500; cursor: pointer;
+  padding: 3px 9px; border-radius: 9999px; border: 1px solid var(--bd);
+  background: transparent; color: var(--tx3);
+}
+.fusebox__unsavedbtn:hover { border-color: var(--red); color: var(--red); }
+.fusebox__saverow { flex-wrap: wrap; align-items: center; }
+/* The panel stays mounted behind the lock screen so open forms survive it. */
+.fusebox__board[hidden] { display: none; }
 .fusebox__saverow { display: flex; gap: 8px; margin-top: 10px; }
 .fusebox__saverow .fusebox__keyinput { font-family: var(--body); }
 .fusebox__activetag {
@@ -1803,6 +2097,11 @@ body {
   border-radius: 4px;
 }
 .fusebox__spine i { color: var(--bronze); font-size: 14px; }
+/* The same strip, raised: memories Jay can't recall (no embedding). */
+.fusebox__spine--warn { flex-wrap: wrap; color: var(--tx); border-color: var(--red); }
+.fusebox__spine--warn i { color: var(--red); }
+.fusebox__spine--warn span { flex: 1 1 200px; }
+.fusebox__noembed { color: var(--red); }
 .fusebox__memfilters {
   display: flex;
   flex-wrap: wrap;
@@ -2152,6 +2451,20 @@ body {
   padding: 2rem 1.5rem;
   text-align: center;
 }
+/* A room whose code is on its way (OnDemand.tsx). It's usually here in a blink,
+   so the words wait a moment rather than flash. */
+.room-opening {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--tx3);
+  opacity: 0;
+  animation: room-opening 0.2s 0.4s forwards;
+}
+@keyframes room-opening {
+  to {
+    opacity: 1;
+  }
+}
 .room-needs__icon {
   font-size: 2.2rem;
   color: var(--tx3);
@@ -2187,3 +2500,15 @@ body {
   font-size: 0.82rem;
   color: var(--tx3);
 }
+
+/* A song row carries play, star, the bubble and the ⋯ — on a phone the
+   duration gives way so the title keeps its room (Listening Journal). */
+
+/* One-off reference — one extra image for one generation (27 Oct 2026). */
+.gal-oneoff { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--bd); background: var(--surface); border-radius: 10px; padding: 4px 6px 4px 4px; font-size: 12px; color: var(--tx2); max-width: 100%; }
+.gal-oneoff img { width: 44px; height: 44px; object-fit: cover; border-radius: 7px; display: block; flex: none; }
+.gal-oneoff span { min-width: 0; overflow-wrap: anywhere; }
+.gal-oneoff button { border: 0; background: none; color: var(--tx3); cursor: pointer; padding: 4px; display: inline-flex; }
+.gal-oneoff--error { border-color: var(--bronze-100); }
+.gal-oneoff--detail { margin-top: 10px; }
+.gal-oneoff--detail img { width: 64px; height: 64px; }

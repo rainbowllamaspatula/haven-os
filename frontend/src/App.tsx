@@ -1,12 +1,33 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import Markdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkBreaks from 'remark-breaks';
-import { Hearth } from './Hearth';
-import { Gallery } from './Gallery';
-import { FuseBox } from './FuseBox';
+import Markdown from 'react-markdown';
+import { MD_PLUGINS, MD_COMPONENTS } from './markdown';
+import { OPEN_MAIL_EVENT } from './inAppLink';
+import './roomStyles.ts'; // before anything else of the rooms': it fixes their styles' order
+import { LINKED_ROOMS, PLAYING_TILE, SCREEN_LIST, screenOf, type Readiness } from './rooms';
+import { OnDemand } from './OnDemand';
+import { onDemand } from './loadOnce.ts';
+import { downscalePhoto } from './photo';
 import { api, apiUrl } from './api';
-import { agoLabel, useVisiblePoll } from './hooks';
+import { useBackLayer, useVisiblePoll } from './hooks';
+import { DrawerSyncs } from './DrawerSyncs';
+import type { SyncHealth } from './syncLine.ts';
+import {
+  SEND_TIMEOUT_MS,
+  STREAM_IDLE_TIMEOUT_MS,
+  canSend,
+  isBusy,
+  lastServerId,
+  loadOutbox,
+  mergeThread,
+  nextPhase,
+  saveOutbox,
+  settleOutbox,
+  toUnsentRow,
+  wasDelivered,
+  type OutboxItem,
+  type SendEvent,
+  type SendPhase,
+} from './frontRoomSend';
 import {
   refreshDecor,
   DECOR_CHANGED_EVENT,
@@ -21,10 +42,18 @@ import {
   storedIdentity,
   type Identity,
 } from './identity';
+import { dayOf, houseFormat } from '../../shared/place';
 import { SetupWizard } from './SetupWizard';
+import { monthDay } from './monthDay.ts';
+import { useWorkshopTools } from './workshop';
+
+// Code that comes when it's first wanted: the Fuse Box (desktop only, so the
+// phone never fetches it). The Workshop's tools are in workshop.tsx, and the
+// rooms' own in rooms.tsx.
+const fuseBox = onDemand(() => import('./FuseBox').then((m) => m.FuseBox));
 
 // Labels for the six moods; the baseline resolves the user's name from
-// Identity at render ("Just Elle" here, "Just Steff" there).
+// Identity at render ("Just Elle" here).
 const MOODS = [
   'Just {user}',
   'Locked In',
@@ -43,15 +72,6 @@ const MOOD_IDS = [
   'bad_day',
   'bratty',
   'leave_me_alone',
-];
-
-// The Workshop's three tools, all wired — their card subtitles show live data,
-// computed in the render. Each `sub` is a neutral fallback shown only until that
-// tool's live data loads — never an invented number.
-const WORKSHOP_TOOLS = [
-  { name: 'Notion', icon: 'ti-notebook', sub: 'Recent & search' },
-  { name: 'Calendar', icon: 'ti-calendar', sub: '' },
-  { name: 'Projects', icon: 'ti-checklist', sub: 'Project tracker' },
 ];
 
 // The shape of a room as it comes back from the backend.
@@ -80,6 +100,10 @@ type Message = {
   // never sent anywhere, and dropped on the next history reconcile — so a
   // transient error never becomes part of Jay's canon.
   local?: boolean;
+  // Elle's own message that the server isn't known to hold yet: on its way
+  // ("sending") or not sent. It lives in the outbox (frontRoomSend.ts) until
+  // the server has it, and a thread refresh never drops it.
+  delivery?: 'sending' | 'not_sent';
   // A voice note's audio attachment (metadata.voice on the server row). The
   // text is always the transcript — the audio never replaces it.
   voice?: { key: string; chars?: number };
@@ -96,19 +120,14 @@ type Message = {
 
 type ChatPhotoRef = { key: string; width?: number; height?: number };
 
-// Which capabilities the install holds (GET /api/readiness) — the rooms'
-// honest empty states key off this. null = not loaded; rooms render normally
-// until the truth arrives (never a false "needs its key" flash).
-type Readiness = {
-  anthropic: boolean;
-  elevenlabs: boolean;
-  getimg: boolean;
-  ha: boolean;
-  notion: boolean;
-  openrouter: boolean;
-  hearth_rosters: boolean;
-  workshop_mappings: boolean;
-};
+// This device's storage, or null where it is blocked (some private modes).
+function deviceStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 // The uniform "this room needs …" state (Haven degradation pass): one shared
 // component, honest about exactly which key/config is missing and where in the
@@ -160,19 +179,8 @@ const INSTALL_DISMISSED_KEY = 'vale-install-dismissed';
 // that it scrolls internally.
 const COMPOSER_MAX_HEIGHT = 160;
 
-// Markdown is rendered on display only — the stored/sent text stays raw.
-// react-markdown ignores raw HTML by default, so nothing gets injected.
-// remark-breaks keeps single newlines as line breaks, matching how the
-// composer is written in (Enter = new line).
-const MD_PLUGINS = [remarkGfm, remarkBreaks];
-const MD_COMPONENTS: Components = {
-  // Links open outside the conversation, never navigating the app away.
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
-};
+// Markdown (MD_PLUGINS, MD_COMPONENTS) lives in markdown.ts — shared with the
+// Workshop's project write-ups.
 
 // ── Inline generated image (metadata.image on a Jay message) ────────────────
 // The Front Room's view of a generate_image row: skeleton while the pipeline
@@ -290,43 +298,6 @@ function cachePhotoPreview(key: string, url: string) {
   }
 }
 
-// Downscale on-device: canvas re-encode, longest edge ≤ 2048px, webp with a
-// jpeg fallback where webp encoding is unavailable. Throws an honest message
-// when the file can't decode or is still over the cap after encoding.
-async function downscalePhoto(
-  file: File,
-): Promise<{ blob: Blob; width: number; height: number }> {
-  let bitmap: ImageBitmap;
-  try {
-    // from-image honours EXIF orientation — a phone photo must not land sideways.
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    throw new Error("couldn't read that photo");
-  }
-  const scale = Math.min(1, CHAT_PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    bitmap.close();
-    throw new Error("couldn't process that photo");
-  }
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  const encode = (type: string) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
-  let blob = await encode('image/webp');
-  if (!blob || blob.type !== 'image/webp') blob = await encode('image/jpeg');
-  if (!blob) throw new Error("couldn't encode that photo");
-  if (blob.size > CHAT_PHOTO_MAX_BYTES) {
-    throw new Error(`still ${(blob.size / 1024 / 1024).toFixed(1)} MB after downscaling — 4 MB is the cap`);
-  }
-  return { blob, width, height };
-}
-
 // One photo in a bubble. aspect-ratio from the stored dims reserves the height
 // before bytes arrive (the ResizeObserver pin covers any residual reflow); a
 // failed fetch shows a quiet broken-photo note, never a spinner forever.
@@ -361,27 +332,12 @@ function ChatPhoto({ photo }: { photo: ChatPhotoRef }) {
 // The single upcoming event from /api/calendar that feeds the ambient bar.
 type CalEvent = { title: string; starts_at: string; is_datetime: boolean };
 
-// THE banked trap (see the build brief): everything Elle sees is Perth. These
-// formatters pin Australia/Perth explicitly, so an all-day row stored at
-// Perth-midnight renders on the right date no matter what timezone the browser
+// THE banked trap (see the build brief): everything on screen is the house's own time. These
+// formatters use the house's clock (shared/place.ts), so an all-day row stored at
+// house-midnight renders on the right date no matter what timezone the browser
 // itself is in — the date never shifts under us.
-const PERTH_TZ = 'Australia/Perth';
-const DAY_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: PERTH_TZ,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-}); // → "2026-06-15", a stable per-day key for the is-it-today check
-const WEEKDAY_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: PERTH_TZ,
-  weekday: 'short',
-}); // → "Mon"
-const TIME_FMT = new Intl.DateTimeFormat('en-US', {
-  timeZone: PERTH_TZ,
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
+const WEEKDAY_FMT = houseFormat({ weekday: 'short' }, 'en-GB'); // → "Mon"
+const TIME_FMT = houseFormat({ hour: 'numeric', minute: '2-digit', hour12: true }, 'en-US');
 
 // "9pm" / "7:15am" — matches the ambient tile's clipped style, minutes dropped
 // on the hour.
@@ -395,10 +351,10 @@ function perthTime(iso: string): string {
 
 // The ambient tile value, e.g. "Reports to Admin · all day" or "Talkingtons ·
 // Sat 9pm". Today drops the weekday ("9pm" / "all day"); future days lead with
-// it. All Perth, so the day never drifts.
+// it. All in house time, so the day never drifts.
 function nextLabel(ev: CalEvent, now: Date): string {
   const when = new Date(ev.starts_at);
-  const isToday = DAY_KEY_FMT.format(when) === DAY_KEY_FMT.format(now);
+  const isToday = dayOf(when) === dayOf(now);
   let suffix: string;
   if (ev.is_datetime) {
     const time = perthTime(ev.starts_at);
@@ -478,152 +434,20 @@ async function placeNameFor(lat: number, lon: number): Promise<string | null> {
   return place;
 }
 
-// ── Workshop calendar agenda ────────────────────────────────────────────────
-// One upcoming event for the Workshop calendar tool's agenda view.
-type AgendaEvent = {
-  id: number;
-  title: string;
-  starts_at: string;
-  ends_at: string | null;
-  is_datetime: boolean;
-  kind: string;
-  source: string;
-  course: string | null;
-  url: string | null;
-  recurs_annual: boolean | null;
-};
-// A rendered event line and a day-section of them.
-type AgendaItem = { key: string; title: string; meta: string; spine: string };
-type AgendaSection = { key: string; label: string; isToday: boolean; items: AgendaItem[] };
-
-// Today + the next few days each get their own header; everything beyond falls
-// into one "Later" bucket (each row showing its date). The horizon caps the
-// fetch. Both are easy dials if the split ever wants tuning.
-const AGENDA_NEAR_DAYS = 7;
-const AGENDA_HORIZON_DAYS = 30;
+// ── House time for the chat feed (the Workshop calendar keeps its own, in
+// WorkshopCalendar.tsx) ─────────────────────────────────────────────────────
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-// Perth-tz formatters for the agenda — "Sat 30 May" headers and 24-hour mono
-// times, matching the 30 May mockup.
-const AGENDA_DAY_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: PERTH_TZ,
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-});
-const AGENDA_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: PERTH_TZ,
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-// Spine colour by type — the v1 mapping (Elle to confirm): teal for personal
-// (gcal events + tasks), bronze for school (assessments + school events), sage
-// for recurring birthdays, muted for the lesson backbone.
-function agendaSpine(kind: string, source: string): string {
-  if (kind === 'lesson') return 'agenda__spine--muted';
-  if (kind === 'birthday') return 'agenda__spine--sage';
-  if (kind === 'assessment') return 'agenda__spine--bronze';
-  if (kind === 'task') return 'agenda__spine--teal';
-  if (kind === 'event') {
-    return source === 'gcal' ? 'agenda__spine--teal' : 'agenda__spine--bronze';
-  }
-  return 'agenda__spine--muted';
-}
-
-// Course without the trailing year, e.g. "9.1 - 2026" → "9.1".
-function courseShort(course: string | null): string {
-  return (course ?? '').split(' - ')[0].trim();
-}
-
-// Group events into Perth-day sections. Within a day an all-day event sorts to
-// the END of its Perth day (the tile's timed-first refinement), so an upcoming
-// timed event surfaces ahead of the all-day banner. Days beyond the near window
-// collapse into a single "Later" bucket whose rows carry their own date.
-function groupAgenda(events: AgendaEvent[], now: Date): AgendaSection[] {
-  const todayKey = DAY_KEY_FMT.format(now);
-  const horizonKey = DAY_KEY_FMT.format(new Date(now.getTime() + AGENDA_HORIZON_DAYS * DAY_MS));
-  const nearKeys: string[] = [];
-  for (let i = 0; i < AGENDA_NEAR_DAYS; i++) {
-    nearKeys.push(DAY_KEY_FMT.format(new Date(now.getTime() + i * DAY_MS)));
-  }
-
-  const sections = new Map<string, AgendaSection>();
-  const sortAt = (e: AgendaEvent) => {
-    const t = new Date(e.starts_at).getTime();
-    return e.is_datetime ? t : t + DAY_MS; // all-day to the end of its day
-  };
-  const ordered = [...events].sort((a, b) => sortAt(a) - sortAt(b));
-
-  for (const e of ordered) {
-    const when = new Date(e.starts_at);
-    const dayKey = DAY_KEY_FMT.format(when);
-    if (dayKey < todayKey || dayKey > horizonKey) continue; // outside the window
-    const isLater = !nearKeys.includes(dayKey);
-    const sectionKey = isLater ? 'later' : dayKey;
-    if (!sections.has(sectionKey)) {
-      const label = isLater
-        ? 'Later'
-        : dayKey === todayKey
-          ? `Today · ${AGENDA_DAY_FMT.format(when)}`
-          : AGENDA_DAY_FMT.format(when);
-      sections.set(sectionKey, { key: sectionKey, label, isToday: dayKey === todayKey, items: [] });
-    }
-
-    const time = AGENDA_TIME_FMT.format(when);
-    // Lessons and assessments show their class, so the same title across two
-    // classes (e.g. "Chemical Reactions Test · 9.1" vs "· 9.2") stays distinct.
-    const course =
-      e.kind === 'lesson' || e.kind === 'assessment' ? courseShort(e.course) : '';
-    let meta = isLater
-      ? e.is_datetime
-        ? `${AGENDA_DAY_FMT.format(when)} · ${time}`
-        : AGENDA_DAY_FMT.format(when)
-      : e.is_datetime
-        ? time
-        : 'all day';
-    if (course) meta += ` · ${course}`;
-
-    sections.get(sectionKey)!.items.push({
-      key: String(e.id),
-      title: e.title,
-      meta,
-      spine: agendaSpine(e.kind, e.source),
-    });
-  }
-
-  // Always anchor with a Today section, even when nothing's scheduled — an
-  // empty "nothing on" Today orients you rather than vanishing.
-  if (!sections.has(todayKey)) {
-    sections.set(todayKey, {
-      key: todayKey,
-      label: `Today · ${AGENDA_DAY_FMT.format(now)}`,
-      isToday: true,
-      items: [],
-    });
-  }
-
-  // Near days in chronological order, then the Later bucket last.
-  const result: AgendaSection[] = [];
-  for (const k of nearKeys) if (sections.has(k)) result.push(sections.get(k)!);
-  if (sections.has('later')) result.push(sections.get('later')!);
-  return result;
-}
+// 24-hour mono times.
+const AGENDA_TIME_FMT = houseFormat({ hour: '2-digit', minute: '2-digit', hour12: false }, 'en-GB');
 
 // ── Front Room chat feed — day dividers + per-cluster times ─────────────────
-// Display-only orientation for the conversation: a day divider between Perth
-// days and one muted time at the head of each speaker-cluster. Same Perth-day
-// discipline as the agenda above (DAY_KEY_FMT buckets, AGENDA_TIME_FMT renders
-// 24h Perth) — reused, not reinvented, because the timezone trap is identical:
-// an ~11pm-Perth message is ~15:00 UTC, so anything but a Perth bucket lands the
+// Display-only orientation for the conversation: a day divider between the
+// house's days and one muted time at the head of each speaker-cluster. Same house-day
+// discipline as the Workshop calendar (dayOf buckets, AGENDA_TIME_FMT renders
+// 24h house time) — reused, not reinvented, because the timezone trap is identical:
+// an 11pm message can be the afternoon in UTC, so anything but a house-day bucket lands the
 // divider on the wrong day. The stored/sent text is untouched.
-const FEED_DATE_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: PERTH_TZ,
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-}); // → "Sunday 14 June"
+const FEED_DATE_FMT = houseFormat({ weekday: 'long', day: 'numeric', month: 'long' }, 'en-GB'); // → "Sunday 14 June"
 
 // Same-speaker messages within this gap share one cluster head time; a wider gap
 // (or a speaker change, or a new day) starts a fresh cluster.
@@ -642,13 +466,13 @@ function parseTs(ts?: string): Date | null {
 }
 
 function feedDividerLabel(dayKey: string, when: Date, now: Date): string {
-  if (dayKey === DAY_KEY_FMT.format(now)) return 'Today';
-  if (dayKey === DAY_KEY_FMT.format(new Date(now.getTime() - DAY_MS))) return 'Yesterday';
+  if (dayKey === dayOf(now)) return 'Today';
+  if (dayKey === dayOf(now.getTime() - DAY_MS)) return 'Yesterday';
   return FEED_DATE_FMT.format(when);
 }
 
 // Interleave day dividers and cluster-head times through the message list, all
-// in Perth. A divider precedes the first message of each Perth day (so the very
+// in house time. A divider precedes the first message of each house day (so the very
 // first message gets one too); a time shows at the head of each cluster — a run
 // of same-speaker messages within FEED_CLUSTER_GAP_MS, also broken by a day
 // change. A message with no parseable timestamp renders bare and leaves the run
@@ -667,12 +491,12 @@ function buildFeed(messages: Message[], now: Date): FeedItem[] {
     }
 
     const at = when.getTime();
-    const dayKey = DAY_KEY_FMT.format(when);
+    const dayKey = dayOf(when);
     const newDay = dayKey !== prevDayKey;
     if (newDay) {
       items.push({
         kind: 'divider',
-        key: `div-${dayKey}`,
+        key: `div-${dayKey}-${items.length}`,
         label: feedDividerLabel(dayKey, when, now),
       });
     }
@@ -696,148 +520,6 @@ function buildFeed(messages: Message[], now: Date): FeedItem[] {
   }
 
   return items;
-}
-
-// ── Workshop projects ───────────────────────────────────────────────────────
-// One project from /api/projects — a live, read-only row off EV25 - Projects.
-// The backend stays a thin data route; sorting and the status→pill mapping live
-// here, where the colour system and order can move together.
-type Project = {
-  id: string;
-  project: string;
-  status: string | null;
-  priority: string | null;
-  category: string[];
-  target: string | null;
-  completion_date: string | null;
-  url: string;
-};
-
-// The five live Status values in display order: the active and the stuck float
-// up, the finished sinks. One array — reorder here if Blocked should ever top In
-// progress (the brief flags that as a likely future tweak). Anything
-// unrecognised sorts to the end rather than vanishing.
-const PROJECT_STATUS_ORDER = [
-  'In progress',
-  'Blocked',
-  'Not started',
-  'Parked',
-  'Done',
-];
-
-// Priority order within a status — High before Medium before Low.
-const PROJECT_PRIORITY_ORDER = ['High', 'Medium', 'Low'];
-
-// Status → pill-colour class. Elle-confirmed mapping: bronze for the live work,
-// teal for queued, red for blocked (it earns the alarm colour), muted grey for
-// parked, sage for done. An unknown status falls back to muted.
-function projectPill(status: string | null): string {
-  switch (status) {
-    case 'In progress':
-      return 'pill--bronze';
-    case 'Not started':
-      return 'pill--teal';
-    case 'Blocked':
-      return 'pill--red';
-    case 'Parked':
-      return 'pill--muted';
-    case 'Done':
-      return 'pill--sage';
-    default:
-      return 'pill--muted';
-  }
-}
-
-// Sort by status (the order above), then Priority (High→Low) within a status.
-// Unknown values sort to the end of their bracket. Pure — returns a new array.
-function sortProjects(projects: Project[]): Project[] {
-  const rank = (value: string | null, order: string[]) => {
-    const i = order.indexOf(value ?? '');
-    return i === -1 ? order.length : i;
-  };
-  return [...projects].sort(
-    (a, b) =>
-      rank(a.status, PROJECT_STATUS_ORDER) - rank(b.status, PROJECT_STATUS_ORDER) ||
-      rank(a.priority, PROJECT_PRIORITY_ORDER) - rank(b.priority, PROJECT_PRIORITY_ORDER),
-  );
-}
-
-const PROJECT_MONTHS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-// "2026-06-30" → "30 Jun". Date-only and timezone-agnostic on purpose: we never
-// build a Date from it, so the day can't drift under the browser's zone. Returns
-// '' for a null or malformed date, so a project with no target renders cleanly.
-function projectDate(date: string | null): string {
-  if (!date) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
-  if (!m) return '';
-  const month = PROJECT_MONTHS[Number(m[2]) - 1];
-  return month ? `${Number(m[3])} ${month}` : '';
-}
-
-// The quiet secondary line: category tags, then priority, then the target date
-// if set. All quiet text — the pill carries the colour, this carries the detail.
-function projectMeta(p: Project): string {
-  const parts: string[] = [];
-  if (p.category.length) parts.push(p.category.join(', '));
-  if (p.priority) parts.push(p.priority);
-  const target = projectDate(p.target);
-  if (target) parts.push(`→ ${target}`);
-  return parts.join(' · ');
-}
-
-// ── Workshop Notion finder ──────────────────────────────────────────────────
-// One result from /api/notion — a page across the cathedral, tagged with the
-// area it lives in (resolved server-side by an ancestry walk) so the row can be
-// spined by area. Same live-read shape as Projects, plus search and deep-link.
-type NotionArea = 'journal' | 'jayhq' | 'project-child' | 'other-ev25' | 'else';
-type NotionResult = {
-  id: string;
-  title: string;
-  url: string;
-  last_edited_time: string;
-  area: NotionArea;
-  breadcrumb: string | null;
-};
-
-// Area → spine-colour class. Elle-confirmed precedence palette: sage Journal,
-// bronze Jay HQ, amber project docs, teal other-EV25, muted everything else.
-// (Amber was chosen over the trial info-blue on sight — blue sat too close to
-// the teal at 3px.)
-function notionSpine(area: NotionArea): string {
-  switch (area) {
-    case 'journal':
-      return 'notion__spine--sage';
-    case 'jayhq':
-      return 'notion__spine--bronze';
-    case 'project-child':
-      return 'notion__spine--amber';
-    case 'other-ev25':
-      return 'notion__spine--teal';
-    default:
-      return 'notion__spine--muted';
-  }
-}
-
-// "2h ago" — a compact relative last-edited time. Stays relative all the way up
-// (a finder wants "how recent", not a calendar date); coarsens as it ages.
-function relativeTime(iso: string, now: number): string {
-  const sec = Math.round((now - new Date(iso).getTime()) / 1000);
-  if (sec < 45) return 'just now';
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.round(hr / 24);
-  if (day < 7) return `${day}d ago`;
-  const wk = Math.round(day / 7);
-  if (wk < 5) return `${wk}w ago`;
-  const mo = Math.round(day / 30);
-  if (mo < 12) return `${mo}mo ago`;
-  return `${Math.round(day / 365)}y ago`;
 }
 
 // ── Workshop generic parent blocks ──────────────────────────────────────────
@@ -963,6 +645,38 @@ function VoicePlayer({ voiceKey, autoPlay }: { voiceKey: string; autoPlay?: bool
   );
 }
 
+// ── Where the house opens ───────────────────────────────────────────────────
+// The landing room is house config (landing_room, set in the Fuse Box) that
+// GET /api/rooms reports. This device keeps the last answer so a reload
+// opens straight onto it; the first-ever load guesses the Front Room until
+// the answer lands. Storage can throw (private mode) — never fatal.
+const LANDING_CACHE_KEY = 'vale.landing_room';
+function cachedLandingRoom(): string {
+  try {
+    return localStorage.getItem(LANDING_CACHE_KEY) || 'front_room';
+  } catch {
+    return 'front_room';
+  }
+}
+function rememberLandingRoom(room: string) {
+  try {
+    localStorage.setItem(LANDING_CACHE_KEY, room);
+  } catch {
+    /* this device just won't remember */
+  }
+}
+
+// Deep-link: a mail-notification tap opens /?room=post_box — the app opens
+// there instead of the landing room. Unknown values are ignored.
+function deepLinkedRoom(): string | null {
+  const room = new URLSearchParams(window.location.search).get('room');
+  if (room && LINKED_ROOMS.includes(room)) return room;
+  // The Fuse Box deep-link honours the desktop gate: below lg it's refused,
+  // opening on the landing room like any unknown ?room value.
+  if (room === 'fusebox' && window.matchMedia('(min-width: 1024px)').matches) return room;
+  return null;
+}
+
 function App() {
   const [ambientOpen, setAmbientOpen] = useState(true);
   const [moodIndex, setMoodIndex] = useState(0);
@@ -975,19 +689,46 @@ function App() {
   // from /api/identity on load. Every label below resolves through this.
   const [identity, setIdentity] = useState<Identity>(storedIdentity);
   // Which capabilities the install holds, for the rooms' honest empty states.
+  // Which capabilities the install holds (GET /api/readiness). null = not loaded:
+  // rooms render normally until the truth arrives (never a false "needs its key" flash).
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   // Cron-worker health for the quiet drawer-footer line (Wave 3C surface).
-  const [syncHealth, setSyncHealth] = useState<
-    { worker: string; ok: boolean; last_ok_at: string | null }[] | null
-  >(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [syncHealth, setSyncHealth] = useState<{ rows: SyncHealth[]; readAt: number } | null>(null);
+  // The thread starts with whatever is still in the outbox, so a message that
+  // never sent is on screen after a reload even before (or without) the server.
+  const [messages, setMessages] = useState<Message[]>(() => mergeThread<Message>([], loadOutbox(deviceStorage())));
   const [input, setInput] = useState('');
   const [rooms, setRooms] = useState<Room[]>([]);
   // Which room is showing. Only Front Room and Workshop are live; both views
   // stay mounted (see the stage below), so switching never tears down the
   // other room's state — the Phase 3 promise: Front Room's conversation
   // survives a trip to the Workshop and back.
-  const [activeRoom, setActiveRoom] = useState('front_room');
+  // Where the house opens (17 Oct 2026): the landing_room setting, which
+  // GET /api/rooms carries. This device remembers the last answer so a reload
+  // opens straight onto it; a deep link (?room=) still wins over both.
+  const [landingRoom, setLandingRoom] = useState(cachedLandingRoom);
+  const deepLinkRef = useRef<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState(() => {
+    deepLinkRef.current = deepLinkedRoom();
+    return deepLinkRef.current ?? cachedLandingRoom();
+  });
+  // The rooms opened so far. A room's screen is only made once it's been opened.
+  const [opened, setOpened] = useState<readonly string[]>([activeRoom]);
+  if (!opened.includes(activeRoom)) setOpened([...opened, activeRoom]);
+  // An email a task link asked to open (inAppLink.ts); the mail room clears it.
+  const [postboxMailId, setPostboxMailId] = useState<string | null>(null);
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<{ id?: string }>).detail?.id;
+      if (!id) return;
+      setPostboxMailId(id);
+      setActiveRoom('post_box');
+    };
+    window.addEventListener(OPEN_MAIL_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_MAIL_EVENT, onOpen);
+  }, []);
+  // A Journal entry the Noticeboard asked to open; the Journal tool clears it.
+  const [journalOpenId, setJournalOpenId] = useState<string | null>(null);
   // The Workshop's open tool, or null for the card stack. Kept in app state so
   // it persists across room switches rather than resetting on re-entry.
   const [activeTool, setActiveTool] = useState<string | null>(null);
@@ -1002,23 +743,15 @@ function App() {
     condition: string;
     place: string | null;
   } | null>(null);
-  // The Workshop calendar tool's agenda. null = loading; agendaError tells a
-  // failed fetch apart from a genuinely empty calendar.
-  const [agendaEvents, setAgendaEvents] = useState<AgendaEvent[] | null>(null);
-  const [agendaError, setAgendaError] = useState(false);
-  // The Workshop projects tool's list. null = loading; projectsError tells a
-  // failed fetch apart from a genuinely empty tracker.
-  const [projectsList, setProjectsList] = useState<Project[] | null>(null);
-  const [projectsError, setProjectsError] = useState(false);
-  // The Workshop Notion finder. The recent list (drives the default body and the
-  // card subtitle) is separate from the per-query search results, so a search
-  // never clobbers the recent glance. null = loading; the *Error flags tell a
-  // failed fetch apart from a genuinely empty result.
-  const [notionRecent, setNotionRecent] = useState<NotionResult[] | null>(null);
-  const [notionError, setNotionError] = useState(false);
-  const [notionQuery, setNotionQuery] = useState('');
-  const [notionResults, setNotionResults] = useState<NotionResult[] | null>(null);
-  const [notionSearchError, setNotionSearchError] = useState(false);
+  // The ambient "playing" tile — what Elle's playing, from Navidrome. null until the first
+  // fetch lands; kept as last-good across a failed refresh — never blanked.
+  // track === null with a loaded state means genuinely idle (nothing playing),
+  // which renders quietly, not as an error.
+  const [nowPlaying, setNowPlaying] = useState<{
+    playing: boolean;
+    track: string | null;
+    artist: string | null;
+  } | null>(null);
   // Generic parent blocks (18 Jul) — panel-built blocks that join the tool
   // bar beside the bespoke three. Defs (name/icon/accents) load with the
   // room; each block's tiles load when it's opened. null = not loaded yet.
@@ -1037,24 +770,78 @@ function App() {
   const [sayingId, setSayingId] = useState<string | null>(null);
   const [sayErrorId, setSayErrorId] = useState<string | null>(null);
   const [justSaidId, setJustSaidId] = useState<string | null>(null);
-  // Mirror of `thinking` for the history reconcile, which runs from an event
-  // listener and needs the live value: while a send is in flight it must not
-  // clobber the optimistic bubbles with server rows.
-  const thinkingRef = useRef(false);
-  useEffect(() => {
-    thinkingRef.current = thinking;
-  }, [thinking]);
+  // Where the current exchange stands (frontRoomSend.ts): idle, sending,
+  // streaming or failed. The ref is the live value for code that runs outside
+  // a render (the history reconcile, a second tap in the same instant); the
+  // state is what the screen draws from. movePhase keeps the two together.
+  const [sendPhase, setSendPhase] = useState<SendPhase>('idle');
+  const sendPhaseRef = useRef<SendPhase>('idle');
+  const movePhase = useCallback((event: SendEvent) => {
+    const next = nextPhase(sendPhaseRef.current, event);
+    sendPhaseRef.current = next;
+    setSendPhase(next);
+  }, []);
+  // Her messages the server isn't known to hold yet, saved on the device.
+  const outboxRef = useRef<OutboxItem[]>(loadOutbox(deviceStorage()));
+  const setOutbox = useCallback((next: OutboxItem[]) => {
+    outboxRef.current = next;
+    if (!saveOutbox(deviceStorage(), next) && next.length) {
+      console.warn('This device would not save the unsent message; it will not survive a reload.');
+    }
+  }, []);
+  // The request in flight, so Stop and the timeouts can end the wait.
+  const flightRef = useRef<{ controller: AbortController; reason: 'stop' | 'timeout' | null } | null>(null);
+  // Remove on an unsent message takes two taps; this is the one that's armed.
+  const [armedRemoveId, setArmedRemoveId] = useState<number | null>(null);
+  // What the last "Check again" found, for the line under an unanswered thread.
+  const [checkNote, setCheckNote] = useState<'checking' | 'nothing' | 'unreachable' | null>(null);
+  // The one place the thread is replaced from the server. What has arrived
+  // leaves the outbox; what hasn't stays on screen, whatever the server says.
+  const applyServerThread = useCallback(
+    (rows: Message[]) => {
+      const { waiting } = settleOutbox(outboxRef.current, rows);
+      if (waiting.length !== outboxRef.current.length) setOutbox(waiting);
+      setMessages(mergeThread<Message>(rows, waiting));
+      setCheckNote(null);
+    },
+    [setOutbox],
+  );
   const [online, setOnline] = useState(() => navigator.onLine);
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const convoEndRef = useRef<HTMLDivElement>(null);
+  const convoRef = useRef<HTMLElement>(null);
+  const convoThreadRef = useRef<HTMLDivElement>(null);
+  // Pinned = Elle is at (or near) the bottom of the thread. While pinned the
+  // view follows whatever changes height next — a new bubble, an inline image
+  // resolving, the composer growing. Once she scrolls up to read, it stays put.
+  const convoPinnedRef = useRef(true);
 
-  // Keep the newest message in view — when one is appended (Elle's or
-  // Jay's), not while the composer grows, so typing never yanks the scroll.
+  const onConvoScroll = () => {
+    const el = convoRef.current;
+    if (!el) return;
+    convoPinnedRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+
+  // Keep the newest message in view. WAS a scrollIntoView on [messages] — one
+  // scroll per append, fired before late-arriving height (an inline image
+  // resolving, a voice player mounting, a font swap) grew the thread under it,
+  // which left the view stranded a few messages short. NOW a ResizeObserver on
+  // the thread AND the scrollport: any height change while pinned re-pins, so
+  // the bottom stays the bottom — and scrolling up to read is respected,
+  // because an unpinned view is never yanked.
   useEffect(() => {
-    convoEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, thinking]);
+    const el = convoRef.current;
+    const thread = convoThreadRef.current;
+    if (!el || !thread) return;
+    const ro = new ResizeObserver(() => {
+      if (convoPinnedRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(thread);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Grow the composer to fit its content, capped at COMPOSER_MAX_HEIGHT.
   function autosizeComposer() {
@@ -1079,7 +866,7 @@ function App() {
     setTimeout(() => setPhotoNotice((cur) => (cur === text ? null : cur)), 5000);
   }
 
-  async function attachPhotos(list: FileList | null) {
+  async function attachPhotos(list: FileList | File[] | null) {
     if (!list?.length) return;
     const room = CHAT_PHOTO_MAX_PER_MESSAGE - pendingPhotos.length;
     const files = Array.from(list);
@@ -1089,7 +876,7 @@ function App() {
     for (const file of files.slice(0, Math.max(0, room))) {
       let scaled: { blob: Blob; width: number; height: number };
       try {
-        scaled = await downscalePhoto(file);
+        scaled = await downscalePhoto(file, CHAT_PHOTO_MAX_EDGE, CHAT_PHOTO_MAX_BYTES);
       } catch (err) {
         flashPhotoNotice(err instanceof Error ? err.message : "couldn't read that photo");
         continue;
@@ -1251,6 +1038,16 @@ function App() {
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data?.rooms)) setRooms(data.rooms);
+        // The landing room. The first room shown was a guess (this device's
+        // last answer, or the Front Room); follow the real one unless a deep
+        // link chose the room or she's already moved.
+        const landing = typeof data?.landing_room === 'string' ? data.landing_room : null;
+        if (landing) {
+          const guess = cachedLandingRoom();
+          setLandingRoom(landing);
+          rememberLandingRoom(landing);
+          if (!deepLinkRef.current) setActiveRoom((cur) => (cur === guess ? landing : cur));
+        }
       })
       .catch((err) => console.error('Failed to load rooms:', err));
   }, []);
@@ -1303,50 +1100,52 @@ function App() {
       window.removeEventListener('resize', sync);
     };
   }, []);
-  // Shrinking below lg while in the Fuse Box bounces to the Front Room —
+  // Shrinking below lg while in the Fuse Box bounces to the landing room —
   // the panel unmounts, never lingers half-rendered on a phone.
   useEffect(() => {
-    if (!isDesktop && activeRoom === 'fusebox') setActiveRoom('front_room');
-  }, [isDesktop, activeRoom]);
+    if (!isDesktop && activeRoom === 'fusebox') setActiveRoom(landingRoom);
+  }, [isDesktop, activeRoom, landingRoom]);
 
-  // Deep-link: /?room=<name> lands on that room on load.
-  useEffect(() => {
-    const room = new URLSearchParams(window.location.search).get('room');
-    if (room === 'hearth' || room === 'gallery') {
-      setActiveRoom(room);
-    }
-    // The Fuse Box deep-link honours the desktop gate: below lg it's refused,
-    // landing on the Front Room like any unknown ?room value.
-    if (room === 'fusebox' && window.matchMedia('(min-width: 1024px)').matches) {
-      setActiveRoom(room);
-    }
-  }, []);
+  // The phone's Back button walks back through the house instead of closing
+  // the app: drawer first, then an open Workshop tool, then the room itself
+  // (every room backs out to the landing room — the Noticeboard, or the
+  // Front Room if that's where the house opens). Rooms register their own
+  // sub-views (an open message, a Notebook page) on top of these.
+  useBackLayer(drawerOpen, () => setDrawerOpen(false), 100);
+  useBackLayer(activeRoom === 'workshop' && activeTool !== null, () => setActiveTool(null), 20);
+  useBackLayer(activeRoom !== landingRoom, () => setActiveRoom(landingRoom), 10);
 
   // The thread is server-owned: restore it on load AND on every foreground, so
   // picking up the phone after chatting on the desktop simply shows the thread.
-  // The reconcile replaces the local thread with the server's (dropping any
-  // local-only error bubble), but stands down while a send is in flight so it
-  // can't clobber the optimistic bubbles mid-exchange.
+  // The reconcile replaces the server's part of the thread (dropping any
+  // local-only error note) and keeps every unsent message of hers on screen.
+  // It stands down for the whole of an exchange — from the tap until the reply
+  // has finished — so it can't replace a reply that is still arriving. It also
+  // runs when the connection comes back, which is when an unsent message can
+  // first be checked against the server.
   useEffect(() => {
     let cancelled = false;
     const reconcile = () => {
-      if (thinkingRef.current) return;
+      if (isBusy(sendPhaseRef.current)) return;
       api('/history?limit=200')
         .then((res) => res.json())
         .then((data) => {
           if (cancelled || !data.ok || !Array.isArray(data.messages)) return;
-          setMessages(data.messages);
+          if (isBusy(sendPhaseRef.current)) return; // a send began while this was on its way
+          applyServerThread(data.messages);
         })
         .catch((err) => console.error('Failed to load history:', err));
     };
     reconcile();
     const onVis = () => document.visibilityState === 'visible' && reconcile();
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', reconcile);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', reconcile);
     };
-  }, []);
+  }, [applyServerThread]);
 
   // (Mood's load-and-foreground refetch now rides the single ambient poll below.)
 
@@ -1356,7 +1155,7 @@ function App() {
       api('/sync-health')
         .then((r) => r.json())
         .then((d) => {
-          if (d.ok && Array.isArray(d.health)) setSyncHealth(d.health);
+          if (d.ok && Array.isArray(d.health)) setSyncHealth({ rows: d.health, readAt: Date.now() });
         })
         .catch(() => {});
     };
@@ -1367,8 +1166,8 @@ function App() {
   }, []);
 
   // ── The ambient bar, one wake per tick ──────────────────────────────────────
-  // One 30s useVisiblePoll against GET /api/ambient replaces the separate
-  // fetch loops the tiles used to run (next 5m / weather 15m /
+  // One 30s useVisiblePoll against GET /api/ambient replaces the four separate
+  // fetch loops the tiles used to run (next 5m / weather 15m / now-playing 30s /
   // mood on-load+foreground). The Worker's per-source caches make the fast
   // cadence free for the slow sources, and the phone radio wakes ONCE per tick
   // instead of three times. Fields are per-source null on failure, so every tile
@@ -1403,6 +1202,8 @@ function App() {
         }));
       }
 
+      if (res.nowPlaying) setNowPlaying(res.nowPlaying);
+
       // Mood rides along — but never clobbers a tap (see moodTouchedAt above).
       if (res.mood && Date.now() - moodTouchedAt.current > 10_000) {
         const i = MOOD_IDS.indexOf(res.mood);
@@ -1417,139 +1218,29 @@ function App() {
   }, []);
   useVisiblePoll(ambientPoll, 30_000, true);
 
-  // Load the Workshop calendar agenda when its tool is open, and refresh it when
-  // the app returns to the foreground. Best-effort, same discipline as the
-  // ambient tile: a failed refresh keeps the last-good agenda rather than
-  // blanking it. Only fetches while the Calendar tool is actually showing.
-  const calendarToolOpen = activeRoom === 'workshop' && activeTool === 'Calendar';
-  useEffect(() => {
-    if (!calendarToolOpen) return;
-    let cancelled = false;
-    function load() {
-      api(`/calendar/agenda`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (cancelled) return;
-          if (data.ok && Array.isArray(data.events)) {
-            setAgendaEvents(data.events);
-            setAgendaError(false);
-          } else {
-            setAgendaError(true);
-          }
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.error('Failed to load agenda:', err);
-          setAgendaError(true);
-        });
-    }
-    load();
-    function refreshIfVisible() {
-      if (document.visibilityState === 'visible') load();
-    }
-    document.addEventListener('visibilitychange', refreshIfVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-    };
-  }, [calendarToolOpen]);
-
-  // Group the agenda into Perth-day sections for render.
-  const agendaSections = useMemo(
-    () => groupAgenda(agendaEvents ?? [], new Date()),
-    [agendaEvents],
-  );
-
   // Interleave day dividers + cluster times through the chat feed for render.
-  // Recomputed when the thread changes — same shape as the agenda memo above.
+  // Recomputed when the thread changes.
   const feedItems = useMemo(() => buildFeed(messages, new Date()), [messages]);
+  // How the settled thread ends (her unsent bubbles aside): on a message of
+  // hers with no reply after it, on a note that a reply didn't arrive, or
+  // (null) on a reply, as it should.
+  const threadTail = useMemo((): 'unanswered' | 'note' | null => {
+    const settled = messages.filter((m) => !m.delivery);
+    const last = settled[settled.length - 1];
+    if (!last) return null;
+    if (last.local) return 'note';
+    return last.from === 'elle' ? 'unanswered' : null;
+  }, [messages]);
 
-  // Load the Workshop projects whenever the Workshop is open — the tool body
-  // and the Projects card front both want them, so we fetch on entering the room
-  // rather than only on opening the tool. The ~60s cache keeps re-entries off
-  // Notion. Refreshes on return to the foreground; same discipline as the
-  // agenda — a failed refresh keeps the last-good list rather than blanking it.
   const workshopOpen = activeRoom === 'workshop';
-  useEffect(() => {
-    if (!workshopOpen) return;
-    let cancelled = false;
-    function load() {
-      api(`/projects`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (cancelled) return;
-          if (data.ok && Array.isArray(data.projects)) {
-            setProjectsList(data.projects);
-            setProjectsError(false);
-          } else {
-            setProjectsError(true);
-          }
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.error('Failed to load projects:', err);
-          setProjectsError(true);
-        });
-    }
-    load();
-    function refreshIfVisible() {
-      if (document.visibilityState === 'visible') load();
-    }
-    document.addEventListener('visibilitychange', refreshIfVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-    };
-  }, [workshopOpen]);
-
-  // Sorted for render: active and blocked up top, done dimmed at the bottom.
-  const sortedProjects = useMemo(
-    () => sortProjects(projectsList ?? []),
-    [projectsList],
-  );
-  // The in-progress projects, for the Projects card front — real data, no
-  // invented number. null list until the first load, so the card shows a
-  // neutral label until there's something true to say.
-  const inProgressProjects = useMemo(
-    () => (projectsList ?? []).filter((p) => p.status === 'In progress'),
-    [projectsList],
-  );
-
-  // Load the Notion recent list whenever the Workshop is open — it's the tool's
-  // default body and the Notion card's subtitle, so (like Projects) it loads on
-  // entering the room, not only on opening the tool. ~60s cache covers
-  // re-entries; last-good kept on a failed refresh.
-  useEffect(() => {
-    if (!workshopOpen) return;
-    let cancelled = false;
-    function load() {
-      api(`/notion`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (cancelled) return;
-          if (data.ok && Array.isArray(data.results)) {
-            setNotionRecent(data.results);
-            setNotionError(false);
-          } else {
-            setNotionError(true);
-          }
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.error('Failed to load recent Notion:', err);
-          setNotionError(true);
-        });
-    }
-    load();
-    function refreshIfVisible() {
-      if (document.visibilityState === 'visible') load();
-    }
-    document.addEventListener('visibilitychange', refreshIfVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-    };
-  }, [workshopOpen]);
+  const workshopTools = useWorkshopTools({
+    open: workshopOpen,
+    activeTool,
+    next: nextEvent ? nextLabel(nextEvent, new Date()) : 'Nothing coming up',
+    readiness,
+    openId: journalOpenId,
+    onOpenedId: () => setJournalOpenId(null),
+  });
 
   // Load the generic block defs whenever the Workshop is open — they draw the
   // panel-built tool cards beside the bespoke three. Same room-entry +
@@ -1618,68 +1309,17 @@ function App() {
     };
   }, [genericBlockOpen]);
 
-  // The tool bar: the bespoke three plus every panel-built block, in config
-  // order. A generic card's sub names its source count — real data, no
-  // invented number, same honesty rule as the bespoke subs.
-  // Degradation (Haven): the Notion-backed bespoke tools (Notion finder,
-  // Projects) go dormant — absent, not erroring — until the Notion key and the
-  // workshop mappings exist. Calendar stays: it reads the mirror table, no key.
-  const notionToolsReady =
-    readiness === null || (readiness.notion && readiness.workshop_mappings);
-  const allWorkshopTools = [
-    ...WORKSHOP_TOOLS.filter(
-      (t) => notionToolsReady || (t.name !== 'Notion' && t.name !== 'Projects'),
-    ),
+  // The cards: the Workshop's own tools plus every panel-built block, in config
+  // order. A block's line names its source count — real data, no invented number,
+  // same honesty rule as the tools' own.
+  const workshopCards = [
+    ...workshopTools.filter((t) => !t.dormant),
     ...(wsBlockDefs ?? []).map((b) => {
       const n = Object.keys(b.accents).length;
       return { name: b.name, icon: b.icon, sub: `${n} source${n === 1 ? '' : 's'}` };
     }),
   ];
-
-  // Search the cathedral as Elle types — debounced, and only while the Notion
-  // tool is open. An empty query clears back to the recent list rather than
-  // firing a search. Search is uncached server-side; the debounce keeps it from
-  // hammering the route on every keystroke.
-  const notionToolOpen = activeRoom === 'workshop' && activeTool === 'Notion';
-  useEffect(() => {
-    if (!notionToolOpen) return;
-    const q = notionQuery.trim();
-    if (!q) {
-      setNotionResults(null);
-      setNotionSearchError(false);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      api(`/notion?q=${encodeURIComponent(q)}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (cancelled) return;
-          if (data.ok && Array.isArray(data.results)) {
-            setNotionResults(data.results);
-            setNotionSearchError(false);
-          } else {
-            setNotionSearchError(true);
-          }
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.error('Failed to search Notion:', err);
-          setNotionSearchError(true);
-        });
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [notionToolOpen, notionQuery]);
-
-  // Which Notion list the body shows: search results when there's a query, the
-  // recent list otherwise — with the matching error flag.
-  const notionIsSearch = notionQuery.trim() !== '';
-  const notionList = notionIsSearch ? notionResults : notionRecent;
-  const notionListFailed = notionIsSearch ? notionSearchError : notionError;
-
+  const openTool = workshopTools.find((t) => t.name === activeTool);
 
   // "Say this": render an existing Jay message through the voice pipeline (no
   // brain involvement) and attach the audio to that message. Idempotent both
@@ -1716,6 +1356,18 @@ function App() {
     }
   }
 
+  // Ask the server for the thread. null = it couldn't be asked, or (the dev
+  // sandbox, which restores nothing by design) there is no server thread to
+  // compare against. Either way: not known.
+  async function fetchServerThread(signal?: AbortSignal): Promise<Message[] | null> {
+    try {
+      const data = await api('/history?limit=200', signal ? { signal } : undefined).then((r) => r.json());
+      return data.ok && Array.isArray(data.messages) && data.messages.length > 0 ? (data.messages as Message[]) : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function send() {
     const text = input.trim();
     // The photos riding this message: uploaded chips only. Error chips are
@@ -1724,9 +1376,10 @@ function App() {
     const readyPhotos = pendingPhotos.filter(
       (p): p is PendingPhoto & { key: string } => p.status === 'ready' && !!p.key,
     );
-    // Ignore empty sends (no text AND no photos), double-sends, and offline
-    // sends — no fake replies. Uploading chips also hold the send.
-    if ((!text && !readyPhotos.length) || thinking || !navigator.onLine) return;
+    // Ignore empty sends (no text AND no photos), a send while an exchange is
+    // in flight (the ref, so two taps in the same instant can't both pass),
+    // and offline sends — no fake replies. Uploading chips also hold the send.
+    if ((!text && !readyPhotos.length) || !canSend(sendPhaseRef.current) || !navigator.onLine) return;
     if (pendingPhotos.some((p) => p.status === 'uploading')) return;
     const photos: ChatPhotoRef[] = readyPhotos.map(({ key, width, height }) => ({
       key,
@@ -1743,28 +1396,120 @@ function App() {
       }
       return [];
     });
-    // Both bubble ids are captured HERE, synchronously — never inside a state
-    // updater. React flushes updaters later, so a Date.now() inside one can land
-    // a millisecond after a Date.now() outside it and collide with jayId.
-    const elleId = Date.now();
-    const jayId = elleId + 1;
-    // Optimistic Elle bubble. The server owns the thread now, so we send only the
-    // new message — never the history — and reconcile against what comes back.
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: elleId,
-        from: 'elle',
-        text,
-        created_at: new Date().toISOString(),
-        ...(photos.length ? { photos } : {}),
-      },
-    ]);
+    // Sending re-pins: wherever she'd scrolled to, her own message belongs in view.
+    convoPinnedRef.current = true;
+    // Into the outbox BEFORE anything is sent, so the words exist somewhere
+    // safe from this moment on. The bubble is drawn from the outbox item and
+    // says "Sending…" until the server has it.
+    const item: OutboxItem = {
+      id: Date.now(),
+      text,
+      ...(photos.length ? { photos } : {}),
+      created_at: new Date().toISOString(),
+      afterId: lastServerId(messages),
+      state: 'sending',
+    };
+    setOutbox([...outboxRef.current, item]);
+    setMessages((prev) => [...prev, toUnsentRow(item)]);
     setInput('');
     // Collapse the composer back to a single line for the next message.
     if (composerRef.current) composerRef.current.style.height = 'auto';
+    await deliver(item);
+  }
+
+  // "Try again" on a message that didn't send.
+  async function retryUnsent(id: number) {
+    const item = outboxRef.current.find((i) => i.id === id);
+    if (!item || !canSend(sendPhaseRef.current)) return;
+    movePhase('send');
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, delivery: 'sending' } : m)));
+    // It may have arrived after all — a failed request doesn't prove it
+    // didn't — so ask the server before sending it a second time.
+    const rows = await fetchServerThread();
+    if (rows && wasDelivered(item, rows)) {
+      applyServerThread(rows);
+      movePhase('accepted');
+      movePhase('finished');
+      return;
+    }
+    convoPinnedRef.current = true;
+    await deliver(item);
+  }
+
+  // "Remove" on a message that didn't send. Two taps: these are her words.
+  function removeUnsent(id: number) {
+    if (armedRemoveId !== id) {
+      setArmedRemoveId(id);
+      window.setTimeout(() => setArmedRemoveId((cur) => (cur === id ? null : cur)), 4000);
+      return;
+    }
+    setArmedRemoveId(null);
+    setOutbox(outboxRef.current.filter((i) => i.id !== id));
+    setMessages((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  // The Stop button: end the app's wait for this exchange.
+  function stopWaiting() {
+    const flight = flightRef.current;
+    if (!flight) return;
+    flight.reason ??= 'stop';
+    flight.controller.abort();
+  }
+
+  // "Check again" under a thread that ends without a reply: ask the server
+  // whether one has landed since.
+  async function checkAgain() {
+    if (isBusy(sendPhaseRef.current)) return;
+    setCheckNote('checking');
+    const rows = await fetchServerThread();
+    if (isBusy(sendPhaseRef.current)) return; // she sent something meanwhile
+    if (!rows) {
+      setCheckNote('unreachable');
+      return;
+    }
+    applyServerThread(rows);
+    if (rows[rows.length - 1]?.from !== 'jay') setCheckNote('nothing');
+  }
+
+  // One exchange: send her message, then read the reply as it arrives.
+  async function deliver(item: OutboxItem) {
+    const { text, photos = [] } = item;
+    const elleId = item.id;
+    // Ids are captured HERE, synchronously — never inside a state updater.
+    // React flushes updaters later, so a Date.now() inside one can land a
+    // millisecond after a Date.now() outside it and collide.
+    const jayId = Math.max(Date.now(), elleId) + 1;
+    const noteId = jayId + 1;
+
+    movePhase('send');
+    setCheckNote(null);
+    setMessages((prev) => prev.map((m) => (m.id === elleId ? { ...m, delivery: 'sending' } : m)));
     setThinking(true);
     setToolStatus(null);
+
+    // The wait can be ended two ways: she taps Stop, or nothing arrives for too
+    // long. Both abort the request; `reason` says which.
+    const flight: { controller: AbortController; reason: 'stop' | 'timeout' | null } = {
+      controller: new AbortController(),
+      reason: null,
+    };
+    flightRef.current = flight;
+    let watchdog: number | null = null;
+    const stopWatch = () => {
+      if (watchdog !== null) clearTimeout(watchdog);
+      watchdog = null;
+    };
+    const waitUpTo = (ms: number) => {
+      stopWatch();
+      watchdog = window.setTimeout(() => {
+        flight.reason ??= 'timeout';
+        flight.controller.abort();
+      }, ms);
+    };
+
+    let accepted = false; // the server has her message
+    let finished = false; // the reply arrived whole
+
     // Jay's reply is typed into one bubble. Deltas arrive in BURSTS (the API
     // sends a few words at a time, and several bursts can share one network
     // packet), which reads as jumpy — so incoming text lands in `pending` and a
@@ -1829,35 +1574,77 @@ function App() {
       }
     };
     // Resolves once the drain has typed everything out — the happy path lets the
-    // typing finish naturally instead of snapping the tail in.
+    // typing finish naturally instead of snapping the tail in. Stop ends it early.
     const drained = () =>
       new Promise<void>((resolve) => {
-        const check = () => (pending ? setTimeout(check, 40) : resolve());
+        const check = () => (pending && !flight.reason ? setTimeout(check, 40) : resolve());
         check();
       });
-    // The Wave 2 local-error treatment: keep whatever partial text streamed, mark
-    // the bubble local (never sent, dropped on the next history reconcile — the
-    // persisted thread is the truth we reconcile back to).
-    const markLocal = (fallback: string) => {
-      if (started) {
-        setMessages((prev) => prev.map((m) => (m.id === jayId ? { ...m, local: true } : m)));
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          { id: jayId, from: 'jay', local: true, text: fallback, created_at: new Date().toISOString() },
-        ]);
+
+    // A plain note in the thread, visibly not Jay speaking. Local only: it is
+    // never sent anywhere and goes on the next thread refresh.
+    const addNote = (note: string) =>
+      setMessages((prev) => [
+        ...prev,
+        { id: noteId, from: 'jay', local: true, text: note, created_at: new Date().toISOString() },
+      ]);
+
+    // Her message is safely on the server: out of the outbox, an ordinary bubble.
+    const markAccepted = () => {
+      accepted = true;
+      setOutbox(outboxRef.current.filter((i) => i.id !== elleId));
+      setMessages((prev) => prev.map((m) => (m.id === elleId ? { ...m, delivery: undefined } : m)));
+      movePhase('accepted');
+    };
+
+    // Her message did not reach the server. It stays in the outbox and on
+    // screen, marked "Not sent", with Try again beside it.
+    const markNotSent = () => {
+      setOutbox(outboxRef.current.map((i) => (i.id === elleId ? { ...i, state: 'not_sent' } : i)));
+      setMessages((prev) => prev.map((m) => (m.id === elleId ? { ...m, delivery: 'not_sent' } : m)));
+    };
+
+    // The reply didn't finish. Whatever arrived stays, set apart as not-yet-
+    // Jay's-saved-words, and a note says plainly what happened. The line under
+    // the thread offers Check again.
+    const failReply = (note: string) => {
+      flush();
+      setMessages((prev) => prev.map((m) => (m.id === jayId ? { ...m, local: true } : m)));
+      addNote(note);
+    };
+
+    // The request failed before the server answered. That does not prove her
+    // message didn't arrive (the answer can be lost on the way back), so ask
+    // the server's own thread rather than guess.
+    const settleUnanswered = async (detail: string | null) => {
+      const rows = await fetchServerThread();
+      if (rows && wasDelivered(item, rows)) {
+        applyServerThread(rows); // her message is a server row now
+        accepted = true;
+        movePhase('accepted');
+        if (rows[rows.length - 1]?.from === 'jay') {
+          finished = true; // …and the reply is already there too
+        } else {
+          addNote("(Your message arrived, but the reply didn't come back.)");
+        }
+        return;
       }
+      markNotSent();
+      if (detail) addNote(`(Not sent: ${detail})`);
     };
 
     try {
+      waitUpTo(SEND_TIMEOUT_MS);
       const res = await api('/message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, ...(photos.length ? { photos } : {}) }),
+        signal: flight.controller.signal,
       });
       // Pre-stream failures (bad body, history/save errors) still come back as a
       // plain non-OK JSON response — the stream never opened.
       if (!res.ok || !res.body) {
+        stopWatch();
         let errMsg = 'unknown error';
         try {
           const data = await res.json();
@@ -1865,9 +1652,19 @@ function App() {
         } catch {
           /* non-JSON error body — keep the default */
         }
-        markLocal(`(Couldn't reach ${identity.companion_name}: ${errMsg})`);
+        if (res.status === 400) {
+          // Refused before anything was saved (an empty message, a photo that
+          // didn't upload): certainly not sent.
+          markNotSent();
+          addNote(`(Not sent: ${errMsg})`);
+        } else {
+          await settleUnanswered(errMsg);
+        }
         return;
       }
+
+      // The stream opened, which the server only does after saving her message.
+      markAccepted();
 
       // Read the SSE stream. delta → append text; status → the placeholder says
       // what's happening; done → reconcile created_at; error → keep the partial.
@@ -1879,6 +1676,7 @@ function App() {
       let doneAt: string | null = null;
       let finalReply: string | null = null;
       for (;;) {
+        waitUpTo(STREAM_IDLE_TIMEOUT_MS);
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -1915,12 +1713,13 @@ function App() {
           }
         }
       }
+      stopWatch();
 
       if (streamError) {
-        // Show everything that actually arrived, then mark it local.
-        flush();
-        markLocal(`(Couldn't reach ${identity.companion_name}: ${streamError})`);
+        // Show everything that actually arrived, then say what happened.
+        failReply(`(The reply stopped part-way: ${streamError})`);
       } else if (sawDone) {
+        finished = true;
         // Let the typing finish naturally, then reconcile the bubble against the
         // persisted created_at — and the done event's full reply, in case any
         // delta went missing (normally identical, so this is invisible).
@@ -1943,54 +1742,60 @@ function App() {
         // say-this affordance needs). One guard: if the reply's best-effort
         // save failed, the server tail won't match what streamed — keep the
         // streamed bubble on top, marked local, rather than vanishing words
-        // Elle just read.
-        try {
-          const streamed = finalReply ?? shown;
-          const hist = await api('/history?limit=200').then((r) => r.json());
-          // An EMPTY thread means the server isn't owning it (the dev sandbox
-          // restores nothing by design — its thread lives in the Worker's
-          // memory) — reconciling against it would wipe the feed. Skip; the
-          // optimistic thread is already the truth there.
-          if (hist.ok && Array.isArray(hist.messages) && hist.messages.length > 0) {
-            const rows = hist.messages as Message[];
-            const last = rows[rows.length - 1];
-            if (last && last.from === 'jay' && last.text === streamed) {
-              setMessages(rows);
-            } else {
-              setMessages([
-                ...rows,
-                {
-                  id: jayId,
-                  from: 'jay',
-                  text: streamed,
-                  created_at: doneAt ?? new Date().toISOString(),
-                  local: true,
-                },
-              ]);
-            }
+        // Elle just read. A null thread (unreachable, or the dev sandbox,
+        // which restores nothing by design) leaves the optimistic thread as
+        // the truth; the next foreground reconcile owns it.
+        const streamed = finalReply ?? shown;
+        waitUpTo(20_000); // this last read can't hold the exchange open forever either
+        const rows = await fetchServerThread(flight.controller.signal);
+        stopWatch();
+        if (rows) {
+          const last = rows[rows.length - 1];
+          if (last && last.from === 'jay' && last.text === streamed) {
+            applyServerThread(rows);
+          } else {
+            applyServerThread([
+              ...rows,
+              {
+                id: jayId,
+                from: 'jay',
+                text: streamed,
+                created_at: doneAt ?? new Date().toISOString(),
+                local: true,
+              },
+            ]);
           }
-        } catch {
-          /* keep the optimistic thread — the next foreground reconcile owns it */
         }
       } else {
-        // The stream ended without done or error — cut off mid-reply. Keep the
-        // partial, marked local; the next history fetch shows the persisted truth.
-        flush();
-        markLocal(`(${identity.companion_name}'s reply was cut off — it'll be here after a refresh.)`);
+        // The stream ended without done or error — cut off mid-reply.
+        failReply("(The reply was cut off before it finished.)");
       }
     } catch (err) {
-      // Network drop mid-stream: same treatment — partial survives, marked local.
-      console.error('Failed to reach the companion:', err);
-      flush();
-      markLocal(`(Couldn't reach ${identity.companion_name} just now — is the Worker running?)`);
+      stopWatch();
+      if (!flight.reason) console.error('Failed to reach the companion:', err);
+      if (!accepted) {
+        // Never answered: stopped, timed out, or the connection dropped.
+        await settleUnanswered(null);
+      } else if (flight.reason === 'stop') {
+        failReply('(Stopped.)');
+      } else if (flight.reason === 'timeout') {
+        failReply("(That didn't arrive: the connection went quiet.)");
+      } else {
+        failReply("(That didn't arrive: the connection dropped.)");
+      }
     } finally {
+      stopWatch();
       // Safety: no drain interval outlives the send, whatever path exited.
       if (drainTimer !== null) {
         clearInterval(drainTimer);
         drainTimer = null;
       }
+      if (flightRef.current === flight) flightRef.current = null;
       setThinking(false);
       setToolStatus(null);
+      // Back to idle only when the reply arrived whole; anything else is a
+      // failed exchange (Send is available again either way).
+      movePhase(finished ? 'finished' : 'failed');
     }
   }
 
@@ -2036,7 +1841,9 @@ function App() {
         <i className="ti ti-microphone header__mic" aria-label="Voice" />
       </header>
 
-      {/* Ambient bar — folds away, mood tile cycles */}
+      {/* Ambient bar — folds away, mood tile cycles. Hidden in the Notebook,
+          deliberately: Jay's room is quiet. */}
+      {activeRoom !== 'notebook' && (
       <section className="ambient">
         <button
           className="ambient__toggle"
@@ -2054,6 +1861,20 @@ function App() {
 
         {ambientOpen && (
           <div className="ambient__body">
+            {PLAYING_TILE && (
+              <div className="tile">
+                <span className="tile__label">
+                  <i className="ti ti-music" aria-hidden="true" /> playing
+                </span>
+                <span className="tile__value">
+                  {nowPlaying?.track
+                    ? `${[nowPlaying.track, nowPlaying.artist]
+                        .filter(Boolean)
+                        .join(' — ')}${nowPlaying.playing ? '' : ' (paused)'}`
+                    : 'Nothing playing'}
+                </span>
+              </div>
+            )}
             <div className="tile">
               <span className="tile__label">
                 <i className="ti ti-calendar" aria-hidden="true" /> next
@@ -2084,6 +1905,7 @@ function App() {
           </div>
         )}
       </section>
+      )}
 
       {/* The room stage. Both views stay mounted; only the active one shows, and
           switching plays a brief, deliberate transition (rooms are a transition,
@@ -2094,7 +1916,10 @@ function App() {
         <div
           className={`room-view ${activeRoom === 'front_room' ? 'room-view--on' : ''}`}
         >
-          <main className="convo">
+          <main className="convo" ref={convoRef} onScroll={onConvoScroll}>
+            {/* The thread wrapper exists for the ResizeObserver: the scrollport's
+                box never changes when content grows, but this element's does. */}
+            <div className="convo__thread" ref={convoThreadRef}>
             {feedItems.map((item) =>
               item.kind === 'divider' ? (
                 <div key={item.key} className="feed-divider">
@@ -2107,7 +1932,7 @@ function App() {
                 >
                   {item.time && <span className="feed-time">{item.time}</span>}
                   <div
-                    className={`bubble ${item.msg.from === 'elle' ? 'bubble--elle' : 'bubble--jay'} ${item.msg.local ? 'bubble--local' : ''}`}
+                    className={`bubble ${item.msg.from === 'elle' ? 'bubble--elle' : 'bubble--jay'} ${item.msg.local ? 'bubble--local' : ''} ${item.msg.delivery ? 'bubble--unsent' : ''}`}
                   >
                     {/* A voice note: the player up top, the transcript (the
                         message text — the canon) beneath it. */}
@@ -2135,6 +1960,31 @@ function App() {
                       {item.msg.text}
                     </Markdown>
                   </div>
+                  {/* Her own message that the server doesn't have yet. On its
+                      way: a quiet "Sending…". Not sent: said plainly, with the
+                      way to send it again. It stays here until it is sent or
+                      she removes it herself — never dropped by a refresh. */}
+                  {item.msg.delivery === 'sending' && <span className="feed-note">Sending…</span>}
+                  {item.msg.delivery === 'not_sent' && (
+                    <div className="feed-note feed-note--bad" role="status">
+                      <span>
+                        <i className="ti ti-alert-circle" aria-hidden="true" /> Not sent
+                      </span>
+                      <button
+                        className="feed-note__btn"
+                        disabled={!canSend(sendPhase) || !online}
+                        onClick={() => void retryUnsent(item.msg.id as number)}
+                      >
+                        Try again
+                      </button>
+                      <button
+                        className="feed-note__btn feed-note__btn--quiet"
+                        onClick={() => removeUnsent(item.msg.id as number)}
+                      >
+                        {armedRemoveId === item.msg.id ? 'Sure? Remove' : 'Remove'}
+                      </button>
+                    </div>
+                  )}
                   {/* "Say this" — perform any of Jay's messages in his voice.
                       Only on server-persisted turns (string ids): a message
                       still waiting on its server id gets the affordance after
@@ -2165,7 +2015,28 @@ function App() {
             {thinking && (
               <div className="bubble bubble--jay">{toolStatus ? `(${toolStatus}…)` : '…'}</div>
             )}
-            <div ref={convoEndRef} />
+            {/* The thread ends on something of hers with no reply after it (or
+                on a note that a reply didn't arrive). Said plainly, with the
+                way to look again — it stays until a reply is there. */}
+            {!isBusy(sendPhase) && threadTail !== null && (
+              <div className="feed-status" role="status">
+                <span>
+                  {checkNote === 'checking'
+                    ? 'Checking…'
+                    : checkNote === 'unreachable'
+                      ? "Couldn't check just now."
+                      : checkNote === 'nothing'
+                        ? `Still no reply. Send another message and ${identity.companion_name} will see both.`
+                        : threadTail === 'unanswered'
+                          ? 'No reply to this yet.'
+                          : ''}
+                </span>
+                <button className="feed-note__btn" disabled={checkNote === 'checking' || !online} onClick={() => void checkAgain()}>
+                  Check again
+                </button>
+              </div>
+            )}
+            </div>
           </main>
 
           {/* Offline state — shell still renders, but the companion needs the network */}
@@ -2240,8 +2111,10 @@ function App() {
             </div>
           )}
 
-          {/* Composer — auto-growing textarea. Enter makes a new line; the Send
-              button is the only thing that sends. Elle writes in paragraphs. */}
+          {/* Composer — auto-growing textarea. On a desktop (a real mouse and
+              keyboard) Enter sends and Shift+Enter makes a new line; on a phone
+              Enter stays a new line and the Send button is the only thing that
+              sends. Elle writes in paragraphs. */}
           <div className="composer">
             <input
               ref={photoInputRef}
@@ -2278,20 +2151,47 @@ function App() {
                 setInput(e.target.value);
                 autosizeComposer();
               }}
+              onPaste={(e) => {
+                // A pasted screenshot or copied image rides the same path as
+                // the paperclip. Text in the same paste still lands as text.
+                const images = Array.from(e.clipboardData.files).filter((f) =>
+                  f.type.startsWith('image/'),
+                );
+                if (images.length === 0) return;
+                if (!e.clipboardData.getData('text/plain')) e.preventDefault();
+                void attachPhotos(images);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                // Touch keyboards keep Enter as a newline — checked per press,
+                // so a tablet with a keyboard case follows its primary pointer.
+                if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+                e.preventDefault();
+                void send();
+              }}
             />
-            <button
-              className="composer__send"
-              aria-label="Send"
-              onClick={send}
-              disabled={
-                thinking ||
-                !online ||
-                (readiness !== null && !readiness.anthropic) ||
-                pendingPhotos.some((p) => p.status === 'uploading')
-              }
-            >
-              <i className="ti ti-arrow-up" aria-hidden="true" />
-            </button>
+            {isBusy(sendPhase) ? (
+              // One exchange at a time: while a message is on its way or a reply
+              // is arriving there is nothing to send, so the button stops the
+              // wait instead. It ends the app's waiting; it does not undo
+              // anything the server has already done.
+              <button className="composer__send composer__send--stop" aria-label="Stop waiting for the reply" onClick={stopWaiting}>
+                <i className="ti ti-player-stop" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                className="composer__send"
+                aria-label="Send"
+                onClick={send}
+                disabled={
+                  !online ||
+                  (readiness !== null && !readiness.anthropic) ||
+                  pendingPhotos.some((p) => p.status === 'uploading')
+                }
+              >
+                <i className="ti ti-arrow-up" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -2304,7 +2204,7 @@ function App() {
               // The card stack — one full-width card per tool, bespoke and
               // panel-built alike.
               <div className="work-cards">
-                {allWorkshopTools.map((tool) => (
+                {workshopCards.map((tool) => (
                   <button
                     key={tool.name}
                     className="work-card"
@@ -2317,25 +2217,7 @@ function App() {
                     <span className="work-card__text">
                       <span className="work-card__name">{tool.name}</span>
                       <span className="work-card__sub">
-                        {tool.name === 'Calendar'
-                          ? nextEvent
-                            ? nextLabel(nextEvent, new Date())
-                            : 'Nothing coming up'
-                          : tool.name === 'Projects'
-                            ? projectsList === null
-                              ? tool.sub
-                              : inProgressProjects.length === 0
-                                ? 'Nothing in progress'
-                                : inProgressProjects
-                                    .map((p) => p.project)
-                                    .join(' · ')
-                            : tool.name === 'Notion'
-                              ? notionRecent === null
-                                ? tool.sub
-                                : notionRecent.length === 0
-                                  ? 'Nothing recent'
-                                  : notionRecent[0].title
-                              : tool.sub}
+                        {tool.sub}
                       </span>
                     </span>
                     <i
@@ -2346,169 +2228,26 @@ function App() {
                 ))}
               </div>
             ) : (
-              // A tool is open — the cards collapse to a 2×2 tile grid (same
-              // footprint as the ambient grid); the active tile is highlighted,
-              // and tapping another swaps the tool without going back to the
-              // stack. A full-screen expand affordance is parked for later.
+              // A tool is open — the tool chips fold away (7 Nov 2026): just
+              // its name with a back arrow to the front screen, so the tool
+              // gets the room. The chips live only on the Workshop's front.
               <>
-                <div className="work-grid">
-                  {allWorkshopTools.map((tool) => (
+                {(() => {
+                  const open = workshopCards.find((t) => t.name === activeTool);
+                  return (
                     <button
-                      key={tool.name}
-                      className={`work-tile ${tool.name === activeTool ? 'work-tile--on' : ''}`}
-                      onClick={() => setActiveTool(tool.name)}
+                      className="work-head"
+                      onClick={() => setActiveTool(null)}
+                      aria-label={`${activeTool} — back to all tools`}
                     >
-                      <i className={`ti ${tool.icon}`} aria-hidden="true" />{' '}
-                      {tool.name}
+                      <i className="ti ti-arrow-left work-head__back" aria-hidden="true" />
+                      {open && <i className={`ti ${open.icon} work-head__icon`} aria-hidden="true" />}
+                      <span className="work-head__name">{activeTool}</span>
                     </button>
-                  ))}
-                </div>
-                {activeTool === 'Calendar' ? (
-                  // The first wired tool — a read-only agenda of what's coming
-                  // up, grouped by Perth day. No Jay in here by design; the tool
-                  // is a clean window, his calendar awareness lives in the Front
-                  // Room.
-                  <div className="agenda">
-                    {agendaEvents === null && !agendaError ? (
-                      <div className="agenda__state">Loading…</div>
-                    ) : agendaEvents === null && agendaError ? (
-                      <div className="agenda__state">Couldn't load the agenda</div>
-                    ) : agendaSections.length === 0 ? (
-                      <div className="agenda__state">Nothing coming up</div>
-                    ) : (
-                      agendaSections.map((section) => (
-                        <div className="agenda__day" key={section.key}>
-                          <div
-                            className={`agenda__head ${section.isToday ? 'agenda__head--today' : ''}`}
-                          >
-                            <span>{section.label}</span>
-                            <span className="agenda__rule" />
-                          </div>
-                          {section.items.length === 0 ? (
-                            <div className="agenda__empty">Nothing on</div>
-                          ) : (
-                            section.items.map((ev) => (
-                              <div className="agenda__event" key={ev.key}>
-                                <span className={`agenda__spine ${ev.spine}`} />
-                                <div className="agenda__body">
-                                  <div className="agenda__title">{ev.title}</div>
-                                  <div className="agenda__meta">{ev.meta}</div>
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                ) : activeTool === 'Notion' ? (
-                  // The third wired tool — a read-only finder across the whole
-                  // cathedral: a recently-edited list by default, a search box
-                  // up top, each row spined by the area it lives in, tapping it
-                  // open in Notion. No Jay in here, same as the others.
-                  <div className="notion">
-                    <div className="notion__search">
-                      <i
-                        className="ti ti-search notion__search-icon"
-                        aria-hidden="true"
-                      />
-                      <input
-                        className="notion__input"
-                        type="text"
-                        placeholder="search the cathedral…"
-                        aria-label="Search Notion"
-                        value={notionQuery}
-                        onChange={(e) => setNotionQuery(e.target.value)}
-                      />
-                      {notionQuery && (
-                        <button
-                          className="notion__clear"
-                          aria-label="Clear search"
-                          onClick={() => setNotionQuery('')}
-                        >
-                          <i className="ti ti-x" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="notion__list">
-                      {notionList === null ? (
-                        <div className="notion__state">
-                          {notionListFailed
-                            ? notionIsSearch
-                              ? "Couldn't search the cathedral"
-                              : "Couldn't load recent"
-                            : notionIsSearch
-                              ? 'Searching…'
-                              : 'Loading…'}
-                        </div>
-                      ) : notionList.length === 0 ? (
-                        <div className="notion__state">
-                          {notionIsSearch ? 'No results' : 'Nothing recent'}
-                        </div>
-                      ) : (
-                        notionList.map((r) => (
-                          <a
-                            className="notion__row"
-                            key={r.id}
-                            href={r.url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span
-                              className={`notion__spine ${notionSpine(r.area)}`}
-                            />
-                            <span className="notion__body">
-                              <span className="notion__title">{r.title}</span>
-                              {r.breadcrumb && (
-                                <span className="notion__crumb">
-                                  {r.breadcrumb}
-                                </span>
-                              )}
-                            </span>
-                            <span className="notion__time">
-                              {relativeTime(r.last_edited_time, Date.now())}
-                            </span>
-                          </a>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                ) : activeTool === 'Projects' ? (
-                  // The second wired tool — a live, read-only list of EV25
-                  // projects. Active and blocked float to the top, done sinks
-                  // and dims. No Jay in here by design; like the agenda, it's a
-                  // clean window — project awareness, if it ever exists, lives in
-                  // the Front Room.
-                  <div className="projects">
-                    {projectsList === null && !projectsError ? (
-                      <div className="projects__state">Loading…</div>
-                    ) : projectsList === null && projectsError ? (
-                      <div className="projects__state">Couldn't load projects</div>
-                    ) : sortedProjects.length === 0 ? (
-                      <div className="projects__state">No projects yet</div>
-                    ) : (
-                      sortedProjects.map((p) => {
-                        const meta = projectMeta(p);
-                        return (
-                          <a
-                            className={`project ${p.status === 'Done' ? 'project--done' : ''}`}
-                            key={p.id}
-                            href={p.url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <div className="project__body">
-                              <div className="project__name">{p.project}</div>
-                              {meta && <div className="project__meta">{meta}</div>}
-                            </div>
-                            <span className={`pill ${projectPill(p.status)}`}>
-                              {p.status ?? '—'}
-                            </span>
-                          </a>
-                        );
-                      })
-                    )}
-                  </div>
+                  );
+                })()}
+                {openTool ? (
+                  openTool.show()
                 ) : genericBlockOpen ? (
                   // A panel-built generic block — one renderer for all of
                   // them: merged sorted tiles, accent spine by source, chips
@@ -2554,7 +2293,7 @@ function App() {
                                     ))
                                   ) : p.kind === 'date' ? (
                                     p.value ? (
-                                      <span key={p.name}>{projectDate(p.value)}</span>
+                                      <span key={p.name}>{monthDay(p.value)}</span>
                                     ) : null
                                   ) : (
                                     // Unsupported type — an honest dash, never
@@ -2586,45 +2325,44 @@ function App() {
             )}
           </div>
         </div>
-        {/* The Hearth — home control. Mounted alongside the others so its
-            state (collapsed sections, last-good house read) survives a trip
-            to another room and back. */}
-        <div
-          className={`room-view ${activeRoom === 'hearth' ? 'room-view--on' : ''}`}
-        >
-          {readiness && !readiness.ha ? (
-            <RoomNeeds
-              icon="ti-home"
-              room="The Hearth"
-              needs="the Home Assistant URL and token"
-              circuit="Keys"
-              onOpenFuseBox={openFuseBox}
-            />
-          ) : (
-            <Hearth active={activeRoom === 'hearth'} />
-          )}
-        </div>
-        {/* The Gallery — pretty pictures, one pipeline, three doors. */}
-        <div className={`room-view ${activeRoom === 'gallery' ? 'room-view--on' : ''}`}>
-          {readiness && !readiness.getimg ? (
-            <RoomNeeds
-              icon="ti-photo"
-              room="The Gallery"
-              needs="the getimg key"
-              circuit="Keys"
-              onOpenFuseBox={openFuseBox}
-            />
-          ) : (
-            <Gallery active={activeRoom === 'gallery'} />
-          )}
-        </div>
+        {/* Every other room, from the manifest (rooms.tsx). Each is mounted when
+            it's first opened and stays, so its state survives a trip to another
+            room and back; only the active one shows. */}
+        {SCREEN_LIST.map(([name, screen]) => (
+          <div key={name} className={`room-view ${activeRoom === name ? 'room-view--on' : ''}`}>
+            {!opened.includes(name) && activeRoom !== name ? null : screen.needs && readiness && !readiness[screen.needs.ready] ? (
+              <RoomNeeds
+                icon={screen.needs.icon}
+                room={screen.needs.room}
+                needs={screen.needs.needs}
+                circuit="Keys"
+                onOpenFuseBox={screen.needs.noButton ? null : openFuseBox}
+              />
+            ) : (
+              screen.show({
+                active: activeRoom === name,
+                openMailId: postboxMailId,
+                onOpenedMail: () => setPostboxMailId(null),
+                onOpen: (room, tool, journalId) => {
+                  setActiveRoom(room);
+                  if (room === 'workshop') setActiveTool(tool ?? null);
+                  if (journalId) setJournalOpenId(journalId);
+                },
+              })
+            )}
+          </div>
+        ))}
 
         {/* The Fuse Box — not a room: the service panel, desktop-only,
             behind its own side gate. Unmounted (not just hidden) below lg,
             so a phone never carries the panel's state or markup at all. */}
         {isDesktop && (
           <div className={`room-view ${activeRoom === 'fusebox' ? 'room-view--on' : ''}`}>
-            <FuseBox active={activeRoom === 'fusebox'} />
+            {(opened.includes('fusebox') || activeRoom === 'fusebox') && (
+              <OnDemand name="The Fuse Box" loader={fuseBox} reloadTo="fusebox">
+                {(FuseBox) => <FuseBox active={activeRoom === 'fusebox'} />}
+              </OnDemand>
+            )}
           </div>
         )}
       </div>
@@ -2649,6 +2387,9 @@ function App() {
         {rooms.length === 0 && <div className="room">Loading rooms…</div>}
 
         {rooms.map((room) => {
+          // Some rooms aren't in the drawer at all until their keys are in (rooms.tsx).
+          const screen = screenOf(room.name);
+          if (screen?.hiddenUntilReady && screen.needs && readiness && !readiness[screen.needs.ready]) return null;
           const live = room.status === 'live';
           const current = room.name === activeRoom;
           return (
@@ -2700,27 +2441,9 @@ function App() {
           </button>
         )}
 
-        {/* Sync health — a quiet line: green when the cron workers are fine, a
-            warning (with how long) when one's failing. Wave 3C's surface. */}
-        {syncHealth && syncHealth.length > 0 && (() => {
-          const bad = syncHealth.filter((h) => !h.ok);
-          return (
-            <div className={`drawer__sync ${bad.length ? 'drawer__sync--bad' : ''}`}>
-              <span className={`drawer__syncdot ${bad.length ? '' : 'drawer__syncdot--ok'}`} />
-              {bad.length === 0
-                ? 'Syncs healthy'
-                : bad
-                    .map((h) => {
-                      const name = h.worker.replace('-sync', '');
-                      const since = h.last_ok_at
-                        ? ` (last ok ${agoLabel(new Date(h.last_ok_at).getTime())})`
-                        : '';
-                      return `${name} sync failing${since}`;
-                    })
-                    .join(' · ')}
-            </div>
-          );
-        })()}
+        {/* Sync health: one quiet line when the cron workers are fine; which
+            one, since when and why when they're not (syncLine.ts). */}
+        {syncHealth && syncHealth.rows.length > 0 && <DrawerSyncs health={syncHealth.rows} now={syncHealth.readAt} />}
       </aside>
     </div>
     </IdentityContext.Provider>

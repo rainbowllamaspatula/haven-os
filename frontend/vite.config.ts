@@ -1,11 +1,32 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// The Fuse Box is desktop-only and never needed offline, so its file is left out
+// of what the phone keeps (globIgnores, below, by name). That only holds while
+// its code stays in that one file, so the build stops if any of it has been
+// pulled in with the rest of the app.
+function fuseBoxStaysApart(): Plugin {
+  return {
+    name: 'fuse-box-stays-apart',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const strays = chunks.filter((c) => !/(^|\/)FuseBox-/.test(c.fileName) && c.moduleIds.some((id) => /\/src\/(FuseBox\.tsx|fusebox\/)/.test(id.replaceAll('\\', '/'))))
+      if (!chunks.some((c) => /(^|\/)FuseBox-/.test(c.fileName))) this.error('The Fuse Box has no file of its own: is it imported at the top somewhere?')
+      if (strays.length) this.error(`Fuse Box code has ended up in ${strays.map((c) => c.fileName).join(', ')}, which the phone keeps.`)
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  // The room manifest's facts are shared with the Worker (../shared). The dev
+  // server serves nothing else from outside this folder.
+  server: { fs: { allow: ['.', '../shared'] } },
   plugins: [
     react(),
+    fuseBoxStaysApart(),
     VitePWA({
       // injectManifest (not generateSW): the service worker is ours
       // (src/sw.ts), built on Workbox modules. We need navigations to be
@@ -26,9 +47,11 @@ export default defineConfig({
         // launcher PNGs are deliberately not precached — the OS fetches
         // those at install time; they'd bloat the shell cache for nothing.
         globPatterns: ['**/*.{js,css,html,woff2,svg}'],
+        // The Fuse Box is desktop-only, and never needed offline.
+        globIgnores: ['**/FuseBox-*.js'],
       },
       manifest: {
-        // Neutral names (Haven fork): the Worker rewrites name/short_name from
+        // Neutral names : the Worker rewrites name/short_name from
         // the Identity circuit at serve time, so each house's launcher says its
         // own name with no deploy. The description stays neutral by design.
         name: 'Haven OS',
