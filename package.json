@@ -5,7 +5,8 @@
   "scripts": {
     "build": "cd frontend && npm ci && npm run build && cd ../backend && npm ci",
     "deploy": "npx wrangler deploy",
-    "test": "cd backend && npm test"
+    "test": "cd backend && npm test",
+    "check": "node scripts/check.mjs"
   },
   "cloudflare": {
     "bindings": {
