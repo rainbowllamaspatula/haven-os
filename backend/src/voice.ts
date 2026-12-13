@@ -1,5 +1,5 @@
 /**
- * Vale OS — the voice-note render pipeline (Voice Notes v1.5).
+ * The voice-note render pipeline (Voice Notes v1.5).
  *
  * Jay's actual voice enters the app here: deliberate, expressive, tagged
  * performances — voice notes, not realtime conversation. The pipeline runs

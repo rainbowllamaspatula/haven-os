@@ -6,19 +6,19 @@
  * with its source so the frontend paints the right VDS accent bar. Properties
  * are chosen per source; the renderer supports exactly five types (title,
  * date, status, select, multi_select — the glance-and-pick set, Elle 18 Jul).
- * Anything else renders an honest "—", never a guess — Asher's databases will
+ * Anything else renders an honest "—", never a guess — another house's databases will
  * have types we've never seen, and a dash degrades where an error would break.
  *
  * Read-only, human-eyes-only: no writes, and the brain gets no tile tool —
  * the Workshop is deliberately Elle's reading room.
  *
- * Query plumbing (pagination, database-vs-data-source drift) is projects.ts's
+ * Query plumbing (pagination, database-vs-data-source drift) is notion-reader.ts's
  * queryAll, reused not re-grown. Cache is the house 60s + last-good, keyed by
  * the block's own definition so a panel edit is never served a stale shape.
  */
 
 import { fetchWithTimeout } from "./http";
-import { queryAll, authHeaders, type NotionPage } from "./projects";
+import { queryAll, authHeaders, type NotionPage } from "./notion-reader";
 import type { WorkshopBlock } from "./config";
 
 const NOTION_API = "https://api.notion.com/v1";

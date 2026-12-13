@@ -1,0 +1,4 @@
+502 {"ok":false,"error":"Scene \"Film night\": 2 of 2 lights didn't take."}
+GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+GET db.test/rest/v1/preferences?select=value&key=eq.hearth.scenes
+POST ha-mcp.test/ {"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}

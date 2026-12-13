@@ -122,3 +122,124 @@ export async function getWeather(lat: number, lon: number): Promise<WeatherReadi
 		throw err;
 	}
 }
+
+// ── The daily forecast (the Dressing Room, stage 2 — 5 Nov 2026) ────────────
+//
+// What to wear for a day needs THAT day's forecast, not the current reading,
+// and a place that doesn't depend on a device (the brain has no GPS). Same
+// keyless Open-Meteo source, same short cache and last-good discipline.
+// Verified against the live API on 5 Nov 2026: a date past the horizon is a
+// 400 {"error":true,"reason":"Parameter 'start_date' is out of allowed range
+// …"}; an unmatched geocode is a body with no `results` key.
+
+const OPEN_METEO_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
+
+/** Open-Meteo's forecast horizon: forecast_days tops out at 16 (today + 15). */
+export const FORECAST_HORIZON_DAYS = 16;
+
+export type DayForecast = {
+	date: string;
+	/** Rounded °C. */
+	high: number;
+	low: number;
+	/** The feels-like high — what the bands are judged on. */
+	feels_high: number;
+	/** 0–100, or null when the model doesn't say. */
+	rain_chance: number | null;
+	condition: string;
+};
+
+export type ForecastResult =
+	| { ok: true; forecast: DayForecast }
+	| { ok: false; reason: "too_far" | "unavailable"; message: string };
+
+const FORECAST_CACHE_TTL_MS = 30 * 60 * 1000;
+const forecastCache = new Map<string, { at: number; data: DayForecast }>();
+
+/**
+ * One day's forecast at a coordinate. timezone=auto, so "the day" is the
+ * place's own day (its own Tuesday, not the house's). Never throws: an honest
+ * reason instead, so the caller can say what it couldn't see.
+ */
+export async function getForecast(lat: number, lon: number, date: string): Promise<ForecastResult> {
+	const key = `${coordKey(lat, lon)}@${date}`;
+	const now = Date.now();
+	const hit = forecastCache.get(key);
+	if (hit && now - hit.at < FORECAST_CACHE_TTL_MS) return { ok: true, forecast: hit.data };
+
+	try {
+		const url =
+			`${OPEN_METEO}?latitude=${lat}&longitude=${lon}` +
+			"&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,weather_code" +
+			`&timezone=auto&start_date=${date}&end_date=${date}`;
+		const res = await fetchWithTimeout(url, {}, { service: "openmeteo" });
+		if (!res.ok) {
+			const body = (await res.json().catch(() => null)) as { reason?: string } | null;
+			if (res.status === 400 && /out of allowed range/i.test(body?.reason ?? "")) {
+				return { ok: false, reason: "too_far", message: `${date} is too far out for a forecast.` };
+			}
+			throw new Error(`Open-Meteo ${res.status}: ${body?.reason ?? "no reason given"}`);
+		}
+		const body = (await res.json()) as {
+			daily?: {
+				time?: string[];
+				temperature_2m_max?: (number | null)[];
+				temperature_2m_min?: (number | null)[];
+				apparent_temperature_max?: (number | null)[];
+				precipitation_probability_max?: (number | null)[];
+				weather_code?: (number | null)[];
+			};
+		};
+		const d = body.daily;
+		const high = d?.temperature_2m_max?.[0];
+		const low = d?.temperature_2m_min?.[0];
+		const feels = d?.apparent_temperature_max?.[0];
+		if (typeof high !== "number" || typeof low !== "number" || typeof feels !== "number") {
+			throw new Error("Open-Meteo: that day's temperatures are missing.");
+		}
+		const rain = d?.precipitation_probability_max?.[0];
+		const code = d?.weather_code?.[0];
+		const data: DayForecast = {
+			date,
+			high: Math.round(high),
+			low: Math.round(low),
+			feels_high: Math.round(feels),
+			rain_chance: typeof rain === "number" ? Math.round(rain) : null,
+			condition: typeof code === "number" ? conditionFor(code) : "—",
+		};
+		if (!forecastCache.has(key) && forecastCache.size >= WEATHER_CACHE_MAX) {
+			const oldest = forecastCache.keys().next().value;
+			if (oldest !== undefined) forecastCache.delete(oldest);
+		}
+		forecastCache.set(key, { at: now, data });
+		return { ok: true, forecast: data };
+	} catch (err) {
+		if (hit) return { ok: true, forecast: hit.data };
+		return { ok: false, reason: "unavailable", message: `No forecast (${(err as Error).message}).` };
+	}
+}
+
+export type GeoPlace = { name: string; lat: number; lon: number };
+
+/**
+ * A town name → its first Open-Meteo geocoding match, named in full
+ * ("York, England, United Kingdom") so a wrong match shows. Null when nothing
+ * matches; throws only when the service itself fails.
+ */
+export async function geocodePlace(name: string): Promise<GeoPlace | null> {
+	const q = name.trim();
+	if (q.length < 2) return null;
+	const res = await fetchWithTimeout(
+		`${OPEN_METEO_GEOCODE}?name=${encodeURIComponent(q)}&count=1&language=en&format=json`,
+		{},
+		{ service: "openmeteo" },
+	);
+	if (!res.ok) throw new Error(`Open-Meteo geocoding ${res.status}`);
+	const body = (await res.json()) as {
+		results?: { name?: string; latitude?: number; longitude?: number; admin1?: string; country?: string }[];
+	};
+	const r = body.results?.[0];
+	if (!r || typeof r.latitude !== "number" || typeof r.longitude !== "number") return null;
+	const label = [r.name, r.admin1 && r.admin1 !== r.name ? r.admin1 : null, r.country].filter(Boolean).join(", ");
+	return { name: label || q, lat: r.latitude, lon: r.longitude };
+}

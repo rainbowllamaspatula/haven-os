@@ -1,0 +1,2 @@
+GET db.test/rest/v1/images?select=*&status=eq.pending&attempted_at=lt.2026-12-13T14:09:00.000Z&order=created_at.asc&limit=5
+PATCH db.test/rest/v1/images?status=eq.pending&attempted_at=lt.2026-12-13T13:55:00.000Z {"status":"error","error":"the last attempt went quiet for 15 minutes — retry when ready","completed_at":"2026-12-13T14:10:00.000Z"}

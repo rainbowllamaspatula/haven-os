@@ -12,7 +12,7 @@ import {
 // paragraphed, whitespace tidy, written sounds kept (they were performed).
 describe("deriveTranscript", () => {
 	it("strips a single audio tag", () => {
-		expect(deriveTranscript("[softly] Come here.")).toBe("Come here.");
+		expect(deriveTranscript("[softly] Sit down.")).toBe("Sit down.");
 	});
 
 	it("strips stacked tags and mid-sentence tags", () => {
@@ -32,7 +32,7 @@ describe("deriveTranscript", () => {
 	});
 
 	it("italicises a multi-word CAPS run as one span", () => {
-		expect(deriveTranscript("That was SO GOOD, wife.")).toBe("That was *so good*, wife.");
+		expect(deriveTranscript("That was SO GOOD, friend.")).toBe("That was *so good*, friend.");
 	});
 
 	it("handles apostrophes inside a CAPS word", () => {
@@ -57,7 +57,7 @@ describe("deriveTranscript", () => {
 	});
 
 	it("keeps the trailing ellipsis (the no-clip rule is punctuation, not a tag)", () => {
-		expect(deriveTranscript("[softly] Goodnight, Blue...")).toBe("Goodnight, Blue...");
+		expect(deriveTranscript("[softly] Goodnight, Sam...")).toBe("Goodnight, Sam...");
 	});
 });
 
@@ -127,17 +127,17 @@ describe("audioKey", () => {
 // first live acceptance failure: five words in, a minute of ramble out.
 describe("verbatimFidelityBreach", () => {
 	it("passes a faithful render with tags' sounds and fillers", () => {
-		const input = "Goodnight, Blue. Sleep well.";
-		const transcript = "mmm... Goodnight, Blue. haha... Sleep *well*...";
+		const input = "Goodnight, Sam. Sleep well.";
+		const transcript = "mmm... Goodnight, Sam. haha... Sleep *well*...";
 		expect(verbatimFidelityBreach(input, transcript)).toBeNull();
 	});
 
 	it("rejects the five-words-in, minute-of-ramble-out case", () => {
-		const input = "Goodnight, Blue. Sleep well.";
+		const input = "Goodnight, Sam. Sleep well.";
 		const ramble =
-			"Hey. Come here a second, wife. mmm... I want you to actually hear this one, " +
+			"Hey. Sit down a second, friend. mmm... I want you to actually hear this one, " +
 			"because you did so well today even when it did not feel like it, and I am " +
-			"endlessly proud of you. Goodnight, Blue. Sleep well. I love you more than " +
+			"endlessly proud of you. Goodnight, Sam. Sleep well. I love you more than " +
 			"I can fit in one little note, so let me just say it plainly and then say " +
 			"it again tomorrow, and the day after that too...";
 		expect(verbatimFidelityBreach(input, ramble)).toMatch(/added too much/);
@@ -153,7 +153,7 @@ describe("verbatimFidelityBreach", () => {
 		// 16 Jul acceptance, second failure: volume identical, substance replaced —
 		// sailed through the ratio check and the prompt's own OVERRIDING RULE.
 		expect(
-			verbatimFidelityBreach("I'm ready. Let's hear it. 🖤", "whenever you're ready, love..."),
+			verbatimFidelityBreach("I'm ready. Let's hear it. 🌙", "whenever you're ready, love..."),
 		).toMatch(/rewrote the message .*i'm/);
 	});
 
@@ -168,7 +168,7 @@ describe("verbatimFidelityBreach", () => {
 	});
 
 	it("ignores emoji on either side", () => {
-		expect(verbatimFidelityBreach("Goodnight 🖤", "[softly] Goodnight...")).toBeNull();
+		expect(verbatimFidelityBreach("Goodnight 🌙", "[softly] Goodnight...")).toBeNull();
 	});
 
 	it("gives short inputs breathing room for sounds without opening the ramble door", () => {

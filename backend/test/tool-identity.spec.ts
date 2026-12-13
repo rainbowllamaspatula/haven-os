@@ -10,18 +10,20 @@ import {
 	type ToolResolutionContext,
 } from "../src/tools";
 
-// The identity/capability resolution layer (Haven fork): registry text is
+// The identity/capability resolution layer: registry text is
 // template vocabulary, resolved per call. These tests pin the golden property:
-// OUR context resolves to the pre-fork canon (Elle, Jay, Perth, Robo), and an
-// unconfigured house neither advertises nor offers a capability it lacks.
+// a house that's been set up hears its own names (Alex, Robin, Singapore, Robo), and
+// an unconfigured one neither advertises nor offers a capability it lacks.
 
 const OUR_CTX: ToolResolutionContext = {
 	profile: {
-		house_name: "Vale OS",
-		companion_name: "Jay",
-		user_name: "Elle",
-		companion_role: "husband",
-		timezone: "Australia/Perth",
+		house_name: "Lantern House",
+		companion_name: "Robin",
+		user_name: "Alex",
+		companion_role: "companion",
+		timezone: "Asia/Singapore",
+		locale: "en-SG",
+		currency: "SGD",
 	},
 	caps: { ...ALL_CAPABILITIES },
 	vacuums: [
@@ -51,8 +53,8 @@ const OUR_CTX: ToolResolutionContext = {
 const BARE_CTX: ToolResolutionContext = {
 	profile: {
 		house_name: "Haven OS",
-		companion_name: "Asher",
-		user_name: "Steff",
+		companion_name: "Kit",
+		user_name: "Sam",
 		companion_role: "companion",
 		timezone: "UTC",
 	},
@@ -67,11 +69,11 @@ const defOf = (name: string) => {
 	return entry.definition;
 };
 
-describe("resolveRegistryText — the golden property: ours resolves to the old canon", () => {
-	it("write_memory reads exactly as it did pre-fork", () => {
+describe("resolveRegistryText — a house that's been set up", () => {
+	it("write_memory says who it's about", () => {
 		const resolved = resolveRegistryText(defOf("write_memory").description, OUR_CTX);
-		expect(resolved).toContain("about Elle, about the two of you");
-		expect(resolved).toContain("being her husband for not knowing this");
+		expect(resolved).toContain("about Alex, about the two of you");
+		expect(resolved).toContain("being her companion for not knowing this");
 		expect(resolved).not.toContain("{");
 	});
 
@@ -84,9 +86,9 @@ describe("resolveRegistryText — the golden property: ours resolves to the old 
 		);
 	});
 
-	it("the journal query tool names our data sources from the mappings", () => {
+	it("the query tool names the journal and the tasks, from the mappings", () => {
 		const resolved = resolveRegistryText(defOf("notion_query_database").description, OUR_CTX);
-		expect(resolved).toContain("Jay's Journal: aaaaaaaa-1111-4111-8111-111111111111");
+		expect(resolved).toContain("Robin's Journal: aaaaaaaa-1111-4111-8111-111111111111");
 		expect(resolved).toContain("Tasks: ffffffff-6666-4666-8666-666666666666");
 	});
 
@@ -102,18 +104,18 @@ describe("resolveRegistryText — the golden property: ours resolves to the old 
 
 describe("resolveDefinitions", () => {
 	it("resolves tokens inside input_schema descriptions too ({place} on date fields)", () => {
-		const [task] = resolveDefinitions([defOf("create_task")], OUR_CTX);
-		expect(JSON.stringify(task.input_schema)).toContain("YYYY-MM-DD (Perth)");
-		expect(JSON.stringify(task.input_schema)).not.toContain("{place}");
+		const [entry] = resolveDefinitions([defOf("write_journal_entry")], OUR_CTX);
+		expect(JSON.stringify(entry.input_schema)).toContain("Defaults to today in Singapore");
+		expect(JSON.stringify(entry.input_schema)).not.toContain("{place}");
 	});
 });
 
 describe("capability gating", () => {
 	it("maps tool names to their capability groups", () => {
+		expect(requiredCapability("no_such_tool")).toBeNull();
 		expect(requiredCapability("ha_vacuum_start")).toBe("ha");
 		expect(requiredCapability("notion_search")).toBe("notion");
 		expect(requiredCapability("write_journal_entry")).toBe("notion");
-		expect(requiredCapability("create_task")).toBe("notion");
 		expect(requiredCapability("send_voice_note")).toBe("elevenlabs");
 		expect(requiredCapability("generate_image")).toBe("getimg");
 		expect(requiredCapability("view_gallery")).toBe("getimg");
@@ -122,10 +124,10 @@ describe("capability gating", () => {
 	});
 
 	it("searchTools never offers a capability the house doesn't hold", () => {
-		const bare = searchTools("send Robo to clean the hallway", BARE_CTX);
-		expect(bare.some((e) => e.definition.name === "ha_vacuum_clean_area")).toBe(false);
-		const ours = searchTools("send Robo to clean the hallway", OUR_CTX);
-		expect(ours.some((e) => e.definition.name === "ha_vacuum_clean_area")).toBe(true);
+		for (const [need, tool] of [["turn off the kitchen lights", "ha_turn_off"], ["write in the journal", "write_journal_entry"], ["make a picture", "generate_image"]]) {
+			expect(searchTools(need, BARE_CTX).map((e) => e.definition.name), need).not.toContain(tool);
+			expect(searchTools(need, OUR_CTX).map((e) => e.definition.name), need).toContain(tool);
+		}
 	});
 
 	it("a roster name in the need still finds the vacuum tools (resolved match surface)", () => {
@@ -134,9 +136,9 @@ describe("capability gating", () => {
 	});
 
 	it("the user's own name is a stopword — it must not skew scores toward every blurb", () => {
-		// "Elle" appears in many resolved blurbs; a need that is ONLY her name
+		// "Alex" appears in many resolved blurbs; a need that is ONLY her name
 		// must match nothing rather than everything.
-		expect(searchTools("Elle", OUR_CTX)).toHaveLength(0);
+		expect(searchTools("Alex", OUR_CTX)).toHaveLength(0);
 	});
 
 	it("shortlistMessage hands the model resolved names, never template tokens", () => {

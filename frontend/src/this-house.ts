@@ -1,0 +1,36 @@
+/**
+ * What's true of this one house's app and no other. It's imported
+ * after the shared styles and before the rooms' (main.tsx), so a stylesheet of
+ * the house's own can go here.
+ */
+/** Where pictures this house has brought in were made, if it's brought any: the stored word, and what to call it. */
+export const IMPORTED_FROM: Record<string, string> = {};
+
+/** The two ways a companion makes a picture: here, and through Claude's connector. */
+export const companionDoors = (companion: string) => ({ vosjay: companion, chatjay: 'Connector' });
+
+/** The companion in a sentence, where the Fuse Box talks about them: by name. */
+export const inWords = (companion: string) => {
+  const name = companion || 'your companion';
+  const its = `${name}'s`;
+  return { he: name, his: its, His: its.charAt(0).toUpperCase() + its.slice(1) };
+};
+
+/** Who the Gallery models panel says is left out of it. */
+export const ALWAYS_DRAWS = 'Your companion always draws';
+
+/** What the Décor panel says keeps its own colours, whatever the theme. */
+export const KEEPS_ITS_COLOURS: string[] = [];
+
+/** What the Workshop's Notion addresses are for. */
+export const NOTION_ROOTS = {
+  journal_ds: "The companion's journal (data source)",
+  projects_db: 'Projects (database)',
+  projects_ds: 'Projects (data source)',
+};
+
+/** The ones a found database can be dropped into with a button. */
+export const NOTION_PICKS = ['journal_ds', 'tasks_ds', 'projects_ds'] as const;
+
+/** What the Hearth shows and never controls, as its panel says it. */
+export const READ_ONLY = 'Plugs and alarms';

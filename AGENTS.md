@@ -20,7 +20,42 @@ Read the task brief before starting. If a change would touch anything under "Do 
 - **`frontend/public/icons.svg` is the in-app UI icon sprite — do not overwrite it.** App/launcher icons are separate files (`icon-*.png`, `apple-touch-icon-*.png`, `favicon.*`).
 - **Never commit secrets.** They live as Worker secrets / `.dev.vars` (gitignored).
 
+## Rooms
+
+Every room is written down once, in the manifest: the facts in `shared/rooms.ts`, its
+code in `backend/src/rooms.ts`, its screen in `frontend/src/rooms.tsx` (a Workshop tool's
+in `frontend/src/workshop.tsx`). The build fails if one has a room another doesn't. The
+router, the companion's tools, the Fuse Box and the scheduled job all go through it, so a
+new room is an entry there, not an edit in each of them.
+
+A few more files are this house's own and nobody else's: `this-house.ts` (in both halves),
+`backend/src/look.ts` with `frontend/src/look.css` and `fonts.ts` (the colours and fonts
+before anyone has chosen a theme).
+
+`backend/test/proof` holds snapshots of what the Worker answers, asks and offers. A change
+to one is a question, not an update: it means the house behaves differently. If that was
+the point, say so in the pull request.
+
+## The database
+
+Each room's part of the database is a file in `supabase/rooms`, safe to run again.
+`supabase/setup.sql`, the one paste, is made from them: change a room's file, then run
+`npm run setup-file` in `supabase/test`. An update only ever adds. It never drops or
+renames anything a house might have filled in, and `supabase/test/upgrade.test.ts` proves
+it against a house that's been lived in.
+
+## Dates and money
+
+The house's timezone, locale and currency are set in the Fuse Box (Identity) and worked out
+in `shared/place.ts`. Ask it (`dayOf`, `stamp`, `houseFormat`, `houseMoney`…); never write a
+timezone, an offset, a locale or a currency into the code. `npm run check` looks. In the
+database, ask `house_timezone()`.
+
 ## Working style
 
-- Small, clearly-messaged commits. Private repo — keep the history clean.
+- `npm run check` (repo root) runs every typecheck, every test suite and the linter. Green
+  before a pull request. GitHub runs the same command on every pull request.
+- Small, clearly-messaged commits.
+- This repo is public: no names, places, keys or ids of anyone's, in the code, the tests or
+  the commit messages.
 - Do not guess at Cloudflare APIs or limits — retrieve current docs (see `backend/AGENTS.md`).

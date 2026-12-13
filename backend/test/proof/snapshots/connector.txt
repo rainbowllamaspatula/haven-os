@@ -1,0 +1,74 @@
+[
+	{
+		"name": "generate_image",
+		"description": "Generate an image in the Lantern House Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in Robin & Alex's canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image Alex added in the Gallery composer's One-off row (the way to use a picture she shared in chat, which you can see but can't send: ask her to add it there first), or 'latest_photo' for the newest photo Alex sent in the Lantern House Front Room. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"intent": {
+					"type": "string",
+					"description": "What you want an image of, in plain words."
+				},
+				"mood": {
+					"type": "string",
+					"description": "Optional mood/vibe: tender, playful, cinematic, dark, domestic…"
+				},
+				"location": {
+					"type": "string",
+					"description": "Optional location hint (kitchen, bedroom, living room, …)."
+				},
+				"aspect_ratio": {
+					"type": "string",
+					"description": "Optional aspect ratio (e.g. 1:1, 2:3, 16:9)."
+				},
+				"reference_image": {
+					"type": "string",
+					"description": "Optional one-off reference for this image only: an https image URL, a Gallery image id, \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), \"latest_photo\" (the newest photo Alex sent in the Front Room)."
+				},
+				"reference_note": {
+					"type": "string",
+					"description": "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\"."
+				},
+				"polish": {
+					"type": "boolean",
+					"description": "Optional, default true: the render pass rewrites your intent into a tight prompt and picks the canon refs. false sends your intent to getimg word for word, like the Gallery's Polish off, so nothing gets cut; write it as the full image prompt."
+				},
+				"references": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Optional canon reference slugs to send. With polish off these are the ONLY canon refs sent, so name whoever and wherever should look right. An unknown slug is refused with the library's list."
+				}
+			},
+			"required": [
+				"intent"
+			]
+		}
+	},
+	{
+		"name": "list_recent_images",
+		"description": "List the most recent Gallery images (all sources) with status, prompts, cost, and a short-lived signed thumbnail URL for complete rows. Use it to check whether a generation finished.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"limit": {
+					"type": "number",
+					"description": "How many rows (default 10, max 25)."
+				}
+			}
+		}
+	}
+]
+
+generate_image
+    → {"content":[{"type":"text","text":"The image was NOT started (500: JSON object requested, multiple (or no) rows returned). Nothing was generated or billed — say so plainly if asked."}],"isError":true}
+      GET db.test/rest/v1/gallery_references?select=slug,kind,display_name,description,storage_path&active=eq.true&order=kind.asc
+      GET db.test/rest/v1/images?select=*&id=eq.11111111-1111-4111-8111-111111111111
+      GET db.test/rest/v1/preferences?select=value&key=eq.gallery.shown_models
+      HEAD db.test/rest/v1/images?select=id&created_at=gt.2026-12-13T14:09:00.000Z
+      HEAD db.test/rest/v1/images?select=id&status=eq.pending&attempted_at=gt.2026-12-13T13:55:00.000Z
+      POST db.test/rest/v1/images?select=* {"id":"11111111-1111-4111-8111-111111111111","source":"chatjay","status":"pending","path":"authored","prompt_raw":"x","model":"gemini-3-1-flash-image","aspect_ratio":null,"resolution":"1K","output_format":"png","reference_images":null,"oneoff_reference":null,"conversation_id":null}
+list_recent_images
+    → {"content":[{"type":"text","text":"{\"images\":[]}"}]}
+      GET db.test/rest/v1/images?select=id,source,status,path,error,prompt_raw,prompt_rendered,model,aspect_ratio,resolution,cost,favourite,thumbnail_path,created_at,completed_at&order=created_at.desc&limit=10

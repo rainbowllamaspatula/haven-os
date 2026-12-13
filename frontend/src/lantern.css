@@ -1,0 +1,19 @@
+/* Lantern's one rule, where the shared styles don't know it: amber is only ever
+   something you can press, so anything that merely informs wears dusk. */
+.room-stale {
+  color: var(--dusk-text);
+  background: var(--dusk);
+  border-color: color-mix(in srgb, var(--dusk-text) 28%, transparent);
+}
+.room-stale i { color: var(--dusk-text); }
+.work-stub {
+  background: var(--dusk);
+  border-color: color-mix(in srgb, var(--dusk-text) 28%, transparent);
+}
+.work-stub__icon, .work-stub__title { color: var(--dusk-text); }
+.work-stub__hint { color: color-mix(in srgb, var(--dusk-text) 72%, transparent); }
+
+/* Three tiles in this house's ambient bar, not four. */
+@media (min-width: 880px) {
+  .ambient__body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -41,7 +41,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchWithTimeout } from "./http";
 import { readKeyHealth, type KeyHealth } from "./key-health";
-import { haServer, pingMcp } from "./mcp";
+import { probe } from "./key-probe";
+import { HOUSE } from "./rooms";
+import { filled, type KeyVerdict, type RoomKey } from "./room-code";
 import { getSecret } from "./secrets";
 
 export type KeyRegistryEntry = {
@@ -59,50 +61,46 @@ export type KeyRegistryEntry = {
 	testable: boolean;
 };
 
-/** The managed set — the six outbound keys from the v0.3 inventory. */
-export const KEY_REGISTRY: KeyRegistryEntry[] = [
+/** The house's own keys. The rest belong to rooms, which bring them (rooms.ts `keys`). */
+const HOUSE_KEYS: RoomKey[] = [
 	{
 		name: "ANTHROPIC_API_KEY",
-		consumer: "the brain · voice render · Polish",
-		testable: true,
+		place: 3,
+		consumer: "the brain · voice render · Polish{+anthropic_uses}",
+		test: probe("Anthropic", "https://api.anthropic.com/v1/models", async (env) => ({ "x-api-key": await getSecret(env, "ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01" })),
 	},
 	{
 		name: "ELEVENLABS_API_KEY",
+		place: 8,
 		consumer: "voice notes",
-		testable: true,
-	},
-	{
-		name: "GETIMG_API_KEY",
-		consumer: "the Gallery",
-		testable: true,
-	},
-	{
-		name: "HA_MCP_URL",
-		consumer: "the Hearth · home tools (MCP endpoint)",
-		testable: true,
-	},
-	{
-		name: "HA_TOKEN",
-		consumer: "the Hearth · home tools",
-		testable: true,
+		test: probe("ElevenLabs", "https://api.elevenlabs.io/v1/voices", async (env) => ({ "xi-api-key": await getSecret(env, "ELEVENLABS_API_KEY") })),
 	},
 	{
 		name: "NOTION_TOKEN",
-		consumer: "Workshop · journal · tasks",
-		testable: true,
+		place: 20,
+		consumer: "Workshop{+notion_uses}",
+		test: probe("Notion", "https://api.notion.com/v1/users/me", async (env) => ({ Authorization: `Bearer ${await getSecret(env, "NOTION_TOKEN")}`, "Notion-Version": env.NOTION_VERSION })),
 	},
 	{
 		// The seventh key (Haven fork, 19 Jul 2026): the embed call moved from
 		// the Supabase Edge Function into the Worker, so the OpenRouter key is
 		// managed here like every other outbound key — enterable in the wizard,
 		// rotatable deploy-free. Memory's re-embed-or-don't-save rule rides on it.
+		// /key returns the key's own metadata — auth-gated (the models list
+		// is public and would pass any string), free, never an embedding.
 		name: "OPENROUTER_API_KEY",
+		place: 21,
 		consumer: "memory embeddings (retrieval + write_memory)",
-		testable: true,
+		test: probe("OpenRouter", "https://openrouter.ai/api/v1/key", async (env) => ({ Authorization: `Bearer ${await getSecret(env, "OPENROUTER_API_KEY")}` })),
 	},
 ];
 
-const byName = new Map(KEY_REGISTRY.map((e) => [e.name, e]));
+/** The managed set: the house's and its rooms', each in its place on the panel. */
+const KEYS: RoomKey[] = [...HOUSE_KEYS, ...HOUSE.flatMap((r) => r.keys ?? [])].sort((a, b) => a.place - b.place);
+
+export const KEY_REGISTRY: KeyRegistryEntry[] = KEYS.map((k) => ({ name: k.name, consumer: filled(HOUSE, k.consumer), testable: true }));
+
+const byName = new Map(KEYS.map((e) => [e.name, e]));
 
 /** Longest plausible secret value — a paste guard, not a real limit. */
 const MAX_VALUE_LENGTH = 5000;
@@ -305,7 +303,7 @@ export async function saveKey(
  * account id and the store id through the API with that token and persists
  * them as preferences rows so the keys circuit can write from then on. Ours
  * never runs it (env vars/seeded rows resolve first). Fail loud with the
- * exact fix — the setup guide tells Steff which token scopes make this work
+ * exact fix — the setup guide says which token scopes make this work
  * ("Account Settings: Read" + "Account Secrets Store: Edit").
  */
 export async function ensureStoreCoordinates(
@@ -395,71 +393,15 @@ export async function ensureStoreCoordinates(
  * The per-key test — cheap and safe only, never a billable call. Since the
  * cutover these resolve through secrets.ts, i.e. they test THE value the
  * Worker actually runs on: the store-backed binding. A key missing from the
- * store fails here with the same loud message every consumer would raise.
+ * store fails here with the same loud message every consumer would raise. What
+ * each test does is written beside its key.
  */
-export async function testKey(env: Env, name: string): Promise<{ ok: boolean; detail: string }> {
+export async function testKey(env: Env, name: string): Promise<KeyVerdict> {
 	const entry = byName.get(name);
 	if (!entry) return { ok: false, detail: `${name} is not a managed key.` };
 
-	const probe = async (
-		url: string,
-		headers: Record<string, string>,
-		label: string,
-	): Promise<{ ok: boolean; detail: string }> => {
-		try {
-			const res = await fetchWithTimeout(url, { headers }, { service: "keytest" });
-			if (res.ok) return { ok: true, detail: `${label} accepted the key.` };
-			return { ok: false, detail: `${label} answered ${res.status} — the key looks wrong or revoked.` };
-		} catch (e) {
-			return { ok: false, detail: `${label} unreachable: ${e instanceof Error ? e.message : String(e)}` };
-		}
-	};
-
 	try {
-		switch (name) {
-			case "ANTHROPIC_API_KEY":
-				return await probe(
-					"https://api.anthropic.com/v1/models",
-					{ "x-api-key": await getSecret(env, name), "anthropic-version": "2023-06-01" },
-					"Anthropic",
-				);
-			case "ELEVENLABS_API_KEY":
-				return await probe(
-					"https://api.elevenlabs.io/v1/voices",
-					{ "xi-api-key": await getSecret(env, name) },
-					"ElevenLabs",
-				);
-			case "GETIMG_API_KEY":
-				// Models list: free, and on the same v2 API the Gallery generates
-				// against (v1 paths 401 even for a good key — caught live, 18 Jul).
-				// NEVER a generation.
-				return await probe(
-					"https://api.getimg.ai/v2/models",
-					{ Authorization: `Bearer ${await getSecret(env, name)}` },
-					"getimg",
-				);
-			case "HA_MCP_URL":
-			case "HA_TOKEN":
-				// One test covers the pair: a real MCP initialize against the endpoint
-				// with the token — the only honest way to test either.
-				return await pingMcp(await haServer(env));
-			case "NOTION_TOKEN":
-				return await probe(
-					"https://api.notion.com/v1/users/me",
-					{ Authorization: `Bearer ${await getSecret(env, name)}`, "Notion-Version": env.NOTION_VERSION },
-					"Notion",
-				);
-			case "OPENROUTER_API_KEY":
-				// /key returns the key's own metadata — auth-gated (the models list
-				// is public and would pass any string), free, never an embedding.
-				return await probe(
-					"https://openrouter.ai/api/v1/key",
-					{ Authorization: `Bearer ${await getSecret(env, name)}` },
-					"OpenRouter",
-				);
-			default:
-				return { ok: false, detail: `No test wired for ${name}.` };
-		}
+		return await entry.test(env);
 	} catch (e) {
 		// getSecret failing IS the verdict: the store has no value for this key.
 		return { ok: false, detail: e instanceof Error ? e.message : String(e) };

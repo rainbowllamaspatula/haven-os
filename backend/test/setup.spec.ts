@@ -43,9 +43,9 @@ describe("checkHousePassword", () => {
 	});
 
 	it("hash path: a stored PBKDF2 row verifies the right password and refuses the wrong one", async () => {
-		const stored = await hashPassword("steffs-password");
+		const stored = await hashPassword("sams-password");
 		const db = dbWith(stored);
-		expect(await checkHousePassword(ENV_WITHOUT, db, "steffs-password")).toBe(true);
+		expect(await checkHousePassword(ENV_WITHOUT, db, "sams-password")).toBe(true);
 		expect(await checkHousePassword(ENV_WITHOUT, db, "not-it")).toBe(false);
 	});
 

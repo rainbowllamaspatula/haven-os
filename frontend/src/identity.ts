@@ -3,47 +3,16 @@
  *
  * Who lives in this house: the names every label, placeholder and aria used to
  * hardcode. Fetched once at boot from GET /api/identity, cached in
- * localStorage (the Décor last-good pattern) so a reload paints with the right
- * names before the fetch lands, and provided to every room via context.
+ * localStorage (the Décor last-good pattern, keptIdentity.ts) so a reload paints
+ * with the right names before the fetch lands, and provided to every room via
+ * context.
  */
 
 import { createContext, useContext } from 'react';
 import { api } from './api';
+import { NEUTRAL_IDENTITY, keepIdentity, type Identity } from './keptIdentity';
 
-export type Identity = {
-  house_name: string;
-  companion_name: string;
-  user_name: string;
-  companion_role: string;
-  timezone: string;
-};
-
-/** What an undecorated house answers to — matches the backend's neutral. */
-export const NEUTRAL_IDENTITY: Identity = {
-  house_name: 'Haven OS',
-  companion_name: 'your companion',
-  user_name: 'you',
-  companion_role: 'companion',
-  timezone: 'UTC',
-};
-
-const STORAGE_KEY = 'vale-identity';
-
-/** The last-good copy, for first paint. Neutral when none stored. */
-export function storedIdentity(): Identity {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Identity>;
-      if (parsed.house_name && parsed.companion_name && parsed.user_name) {
-        return { ...NEUTRAL_IDENTITY, ...parsed };
-      }
-    }
-  } catch {
-    /* storage unavailable — neutral is fine */
-  }
-  return NEUTRAL_IDENTITY;
-}
+export { storedIdentity, type Identity } from './keptIdentity';
 
 /** Fetch the live profile; null on failure (caller keeps what it has). */
 export async function fetchIdentity(): Promise<Identity | null> {
@@ -52,11 +21,7 @@ export async function fetchIdentity(): Promise<Identity | null> {
     if (!res.ok) return null;
     const data = (await res.json()) as { ok: boolean; identity?: Identity };
     if (!data.ok || !data.identity) return null;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.identity));
-    } catch {
-      /* storage unavailable */
-    }
+    keepIdentity(data.identity);
     return data.identity;
   } catch {
     return null;

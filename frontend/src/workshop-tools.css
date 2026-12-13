@@ -1,0 +1,334 @@
+/* The Workshop's tools that keep their own tables: Projects, Tasks, Notes, the
+   Journal, and a new event's form. What other rooms share of it is in index.css. */
+.cal-new { max-width: 520px; }
+.cal-new__modes { align-self: flex-start; }
+.cal-detail { display: flex; flex-direction: column; gap: 6px; margin: -2px 0 12px 13px; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 10px; background: var(--surface); font-size: 13px; color: var(--tx2); }
+.cal-detail__row { display: flex; align-items: flex-start; gap: 8px; }
+.cal-detail__row .ti { margin-top: 2px; color: var(--tx3); }
+.cal-detail__notes { white-space: pre-wrap; color: var(--tx); line-height: 1.45; }
+.cal-detail__muted { font-size: 12px; color: var(--tx3); }
+.cal-detail__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.cal-detail__actions .gal-delete { margin: 0; align-self: auto; padding: 7px 12px; font-size: 12px; border-radius: 9px; }
+.project__body { flex: 1; min-width: 0; }
+.project__meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--tx3);
+}
+/* Done projects sink and dim — still legible, clearly finished. */
+.project--done { opacity: 0.5; }
+.pdetail__head { padding: 2px 2px 10px; border-bottom: 1px solid var(--bd); }
+.pdetail__titlerow { display: flex; align-items: flex-start; gap: 10px; }
+.pdetail__titlerow .pill { margin-top: 3px; }
+.pdetail__head .project__meta { margin-top: 4px; }
+.pdetail__notes { margin-top: 6px; font-size: 13px; color: var(--tx2); line-height: 1.45; }
+.pdetail__edit {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  color: var(--teal-300);
+  font-family: var(--body);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.pdetail__empty { color: var(--tx3); font-size: 12.5px; }
+.pdetail__md { padding: 4px 2px 16px; font-size: 13.5px; line-height: 1.55; color: var(--tx); overflow-wrap: anywhere; }
+.pdetail__md > :first-child { margin-top: 0; }
+.pdetail__md > :last-child { margin-bottom: 0; }
+.pdetail__md p,
+.pdetail__md ul,
+.pdetail__md ol,
+.pdetail__md pre,
+.pdetail__md blockquote,
+.pdetail__md table { margin: 0.6em 0; }
+.pdetail__md ul,
+.pdetail__md ol { padding-left: 1.3em; }
+.pdetail__md li { margin: 0.15em 0; }
+.pdetail__md li > ul,
+.pdetail__md li > ol { margin: 0.15em 0; }
+.pdetail__md h1,
+.pdetail__md h2,
+.pdetail__md h3,
+.pdetail__md h4,
+.pdetail__md h5,
+.pdetail__md h6 {
+  font-family: var(--disp);
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 1em 0 0.35em;
+}
+.pdetail__md h1 { font-size: 1.3em; }
+.pdetail__md h2 { font-size: 1.18em; }
+.pdetail__md h3 { font-size: 1.06em; }
+.pdetail__md h4, .pdetail__md h5, .pdetail__md h6 { font-size: 1em; }
+.pdetail__md a { color: var(--teal-300); }
+.pdetail__md code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  background: var(--surface);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.pdetail__md pre {
+  background: var(--surface);
+  padding: 10px 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.pdetail__md pre code { background: none; padding: 0; }
+.pdetail__md blockquote {
+  padding: 2px 2px 2px 10px;
+  border-left: 2px solid var(--bronze);
+  color: var(--tx2);
+}
+.pdetail__md hr { border: none; border-top: 1px solid var(--bd); margin: 0.9em 0; }
+.pdetail__md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.pdetail__md th,
+.pdetail__md td { border: 1px solid var(--bd); padding: 3px 8px; text-align: left; }
+.pdetail__md input[type='checkbox'] { margin: 0 6px 0 0; accent-color: var(--teal); }
+.pdetail__md li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.2em; }
+/* ---- Tasks tool (5 Oct 2026) ----
+   Elle's own list, in Projects' chrome: tab chips, a quick-add line, then
+   rows of tick circle + title + a quiet meta line (when — red once overdue —
+   the repeat mark, the place, tag chips). Done rows dim, like Done projects.
+   Theme tokens only, so both modes read. */
+.tasks__tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 8px; }
+.tasks__done { margin-left: auto; }
+.tasks__note { font-size: 12px; color: var(--tx3); padding: 2px 2px 4px; }
+.task--done { opacity: 0.5; }
+.task--done .project__name { text-decoration: line-through; }
+.task__tick {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--teal-300);
+  background: none;
+  color: var(--tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.task__tick:disabled { opacity: 0.5; cursor: default; }
+.task__tick--on { background: var(--teal); border-color: var(--teal); }
+.task__tick i { font-size: 13px; }
+.task__due--overdue { color: var(--red); font-weight: 500; }
+.task__tag {
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  color: var(--tx2);
+}
+.tdetail { display: flex; flex-direction: column; gap: 6px; }
+.tdetail .pdetail__titlerow { align-items: center; }
+.tdetail__tick { width: 22px; height: 22px; margin-top: 0; }
+.tdetail__when { font-size: 13px; color: var(--tx2); }
+.tdetail__line { font-size: 12.5px; color: var(--tx2); }
+.tdetail__when i,
+.tdetail__line i { font-size: 14px; color: var(--tx3); vertical-align: -2px; margin-right: 2px; }
+.tdetail__when.task__due--overdue,
+.tdetail__when.task__due--overdue i { color: var(--red); }
+.tdetail__mail { color: var(--teal-300); text-decoration: none; }
+.tdetail__mail i { color: var(--teal-300); }
+.tdetail .pdetail__edit { align-self: flex-start; margin-top: 2px; }
+.tform__suggest { align-self: flex-start; margin-top: -4px; }
+.tform__pick { display: flex; align-items: center; gap: 4px; }
+.tform__pick input { flex: 1; min-width: 0; }
+.tform__clear {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--tx3);
+  padding: 4px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.tform__modes { align-self: flex-start; }
+.tform__every { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--tx2); }
+.gal-edit__field .tform__every input { width: 64px; }
+.tform__hint { margin-top: 4px; font-size: 11.5px; color: var(--tx3); line-height: 1.4; }
+.journal__quiet { padding: 16px 2px; font-size: 12.5px; color: var(--tx3); line-height: 1.5; }
+.journal__quiet p { margin: 0 0 8px; }
+.journal__quiet .lr-retry { margin-left: 0; }
+/* Where an entry was written — the Markdown|Preview toggle's shape, filling the width. */
+.journal__filter {
+  display: flex; gap: 2px; margin: 4px 0 2px;
+  background: var(--surface); border: 1px solid var(--bd); border-radius: 8px; padding: 2px;
+}
+.journal__filter button {
+  flex: 1; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; background: none; color: var(--tx3);
+  font-family: var(--body); font-size: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer;
+}
+.journal__filter button.on { background: var(--surface-2); color: var(--tx); }
+/* The author marker: a dot and a label. */
+.jmark { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+.jmark__dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.jmark--chat { color: var(--teal-300); }
+.jmark--vale-os { color: var(--bronze-100); }
+.jmark--chat .jmark__dot, .jmark__dot--chat { background: var(--teal-300); }
+.jmark--vale-os .jmark__dot, .jmark__dot--vale-os { background: var(--bronze); }
+.jday { font-family: var(--mono); font-size: 10.5px; color: var(--tx3); white-space: nowrap; }
+/* A row: icon, title, a quiet meta line, an excerpt (desktop). */
+.jrow {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 9px 0 9px 10px; margin-bottom: 4px;
+  background: none; border: none; border-left: 2px solid var(--bd);
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.jrow:hover { background: var(--surface); }
+.jrow--chat { border-left-color: var(--teal-300); }
+.jrow--vale-os { border-left-color: var(--bronze); }
+.jrow__icon { flex: none; width: 20px; font-size: 15px; line-height: 1.3; text-align: center; }
+.jrow__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.jrow__title { font-size: 13px; font-weight: 500; color: var(--tx); overflow-wrap: anywhere; }
+.jrow__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; color: var(--tx3); }
+.jrow__mood { color: var(--tx2); }
+.jrow__excerpt {
+  font-size: 12px; color: var(--tx3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .jrow__excerpt { display: none; } }
+/* One entry. */
+.jentry { gap: 6px; }
+.jentry__head { padding: 2px 2px 10px 10px; border-bottom: 1px solid var(--bd); border-left: 2px solid var(--bd); }
+.jentry__head--chat { border-left-color: var(--teal-300); }
+.jentry__head--vale-os { border-left-color: var(--bronze); }
+.jentry__title { font-size: 16px; font-weight: 600; color: var(--tx); line-height: 1.3; overflow-wrap: anywhere; }
+.jentry__icon { margin-right: 6px; }
+.jentry__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 5px; font-size: 12px; color: var(--tx2); }
+.jentry__chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.jchip {
+  border: 1px solid var(--bd); border-radius: 999px; padding: 2px 9px;
+  font-size: 11px; color: var(--tx2); background: var(--surface);
+}
+.jchip--tag { color: var(--tx3); }
+.jentry__md { font-size: 14px; line-height: 1.6; }
+.jentry__image { color: var(--tx3); font-style: italic; }
+/* Previous / Next by date, across both authors. */
+.jentry__pagers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 16px; border-top: 1px solid var(--bd); }
+.jpager {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  border: 1px solid var(--bd); background: var(--surface); border-radius: 8px; padding: 8px 10px;
+  font-family: var(--body); text-align: left; color: inherit; cursor: pointer;
+}
+.jpager:hover { border-color: var(--teal-300); }
+.jpager--next { text-align: right; }
+.jpager__dir { font-size: 11px; color: var(--teal-300); }
+.jpager__title { font-size: 12.5px; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jpager__date { font-size: 11px; color: var(--tx3); }
+.jpager--none { cursor: default; color: var(--tx3); font-size: 11.5px; justify-content: center; background: none; border-style: dashed; }
+.pform__cats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gal-edit__field .pform__newcat { width: 90px; padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+.pform__bodyhead { display: flex; align-items: center; justify-content: space-between; }
+.pform__toggle { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--bd); border-radius: 8px; padding: 2px; }
+.pform__toggle button {
+  border: none;
+  background: none;
+  color: var(--tx3);
+  font-family: var(--body);
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pform__toggle button.on { background: var(--surface-2); color: var(--tx); }
+.pform__preview { border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; min-height: 220px; }
+.pill--bronze { color: var(--bronze); }
+.pill--teal { color: var(--teal-300); }
+.pill--red { color: var(--red); }
+.pill--muted { color: var(--tx3); }
+.pill--sage { color: var(--sage); }
+@media (min-width: 1600px) {
+  /* An open project: tasks on the left, the write-up beside them. */
+  .pdetail--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: 40px;
+    row-gap: 6px;
+    align-content: start;
+    align-items: start;
+  }
+  .pdetail--split > * { grid-column: 1 / -1; }
+  .pdetail--split > .ptasks { grid-column: 1; grid-row: 3; }
+  .pdetail--split > .pnotes { grid-column: 1; grid-row: 4; }
+  .pdetail--split > .pdetail__md { grid-column: 2; grid-row: 3 / span 2; padding-top: 10px; }
+  .workshop .pdetail__md { max-width: 120ch; } }
+/* ---- A project's tasks (2 Nov 2026) ----
+   Its own list on its page, between the header and the write-up: the task
+   rows from Tasks, a New task button, and the form in place. */
+.ptasks { padding: 10px 2px 8px; border-bottom: 1px solid var(--bd); }
+.ptasks__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.ptasks__add { margin: 0; flex-shrink: 0; }
+.ptasks .pdetail__empty { padding: 6px 0; }
+.ptasks__hint { display: block; margin-top: 4px; font-size: 11px; color: var(--tx3); line-height: 1.35; }
+.task__project { color: var(--tx2); }
+/* ---- The Workshop's Notes (1 Dec 2026) ----
+   WorkshopNotes.tsx. Rows ride the task rows' rhythm; a title and preview
+   are drawn in the note owner's hand (data-writer, hands.css), at a size
+   the handwriting can breathe in. The same list sits on a project's page
+   in the tasks' frame (.ptasks.pnotes). */
+.nrow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 0;
+  border: none;
+  border-bottom: 1px solid var(--bd);
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nrow:last-of-type { border-bottom: 0; }
+.nrow__title { font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+.nrow__pin { font-size: 14px; color: var(--teal-300); margin-right: 6px; vertical-align: 1px; font-family: var(--body); }
+.nrow__preview {
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--tx2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.nnotes__archived { align-self: flex-start; margin-top: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.nnotes__open { display: flex; flex-direction: column; gap: 4px; }
+.nread { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 12px; }
+.nread__title { font-size: 28px; line-height: 1.15; color: var(--tx); overflow-wrap: anywhere; }
+.nread__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--tx3); padding-bottom: 6px; border-bottom: 1px solid var(--bd); }
+.nread__meta i { font-size: 12px; vertical-align: -1px; }
+.nread__edit { align-self: flex-start; }
+.nform__title {
+  border: none;
+  border-bottom: 1px solid var(--bd);
+  background: none;
+  color: var(--tx);
+  padding: 4px 2px 6px;
+  font-size: 28px;
+  line-height: 1.2;
+  outline: none;
+}
+.nform__title:focus { border-bottom-color: var(--teal-300); }
+.nform__title::placeholder { color: var(--tx3); }
+.nform__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
+.nform__project { flex: 1; min-width: 180px; }
+.nform__pin { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx2); cursor: pointer; padding-bottom: 8px; }
+.nform__pin input { accent-color: var(--teal); }
+.nform__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--tx2); }
+.nform__tidy { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--bd); }
+.nform__tidy .gal-clear { display: inline-flex; align-items: center; gap: 4px; }
+.pnotes .nrow__title { font-size: 19px; }
+.pnotes .nread__title { font-size: 24px; }

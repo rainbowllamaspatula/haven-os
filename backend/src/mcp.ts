@@ -1,5 +1,5 @@
 /**
- * Vale OS — the MCP attach rail.
+ * The MCP attach rail.
  *
  * The generic client that lets an external MCP server's tools ride the tool
  * registry as ordinary non-resident entries. Server-agnostic: given a server
@@ -12,8 +12,8 @@
  * warranted) passenger; its curated entries live in tools.ts. Attaching
  * another server later is a new config + curated entries — never a new client.
  *
- * Error contract — this module NEVER throws (unlike the native modules, whose
- * throws runTool nets): transport failures, auth rejections, JSON-RPC errors and MCP
+ * Error contract — this module NEVER throws (unlike navidrome.ts, whose throws
+ * runTool nets): transport failures, auth rejections, JSON-RPC errors and MCP
  * tool errors all fold into { content, is_error: true }, so a dead endpoint or
  * a bad token can't cost Jay a reply.
  *
@@ -69,8 +69,8 @@ type Session = {
 	toolNames?: Promise<string[] | null>;
 };
 
-// Handshake cache, keyed by server URL, per isolate — lives as long as the
-// isolate does.
+// Handshake cache, keyed by server URL, per isolate — same lifetime and
+// pattern as the other per-isolate upstream caches.
 const sessions = new Map<string, Session>();
 // Single-flight for the handshake: concurrent cold calls share one initialize
 // rather than each running its own.

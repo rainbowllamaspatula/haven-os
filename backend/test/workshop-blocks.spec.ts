@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { extractProp, buildTile, mergeAndSort, sortKey } from "../src/workshop-blocks";
-import type { NotionPage } from "../src/projects";
+import type { NotionPage } from "../src/notion-reader";
 
 // Pages shaped like the live 2025-09-03 query payload (types + option colours
 // verified against the API reference, 18 Jul). Two "databases" with different
@@ -44,7 +44,7 @@ describe("extractProp — five types render, the rest dash", () => {
 		});
 	});
 
-	it("an unsupported type is an honest dash — never a guess (Asher-proofing)", () => {
+	it("an unsupported type is an honest dash — never a guess (Kit-proofing)", () => {
 		expect(extractProp("Owner", props["Owner"])).toEqual({ name: "Owner", kind: "dash" });
 	});
 

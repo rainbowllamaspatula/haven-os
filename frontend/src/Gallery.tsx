@@ -13,208 +13,96 @@
  * rows as retry/dismiss tiles, so any door's generation shows up mid-flight on
  * any device. Pending rows poll fast (2.5s, Thu's cadence); the room idles at
  * a gentle poll otherwise.
+ *
+ * This file is the grid and which picture is open. The rest is in gallery/: the
+ * composer, the toolbar, one tile, and the open picture.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, apiUrl } from './api';
-import { useVisiblePoll, agoLabel } from './hooks';
+import { createPortal } from 'react-dom';
+import { api } from './api';
+import { useRun, useVisiblePoll } from './hooks';
+import { StaleRibbon } from './StaleRibbon';
 import { useIdentity } from './identity';
-
-// ── The images row (mirrors backend/src/gallery.ts ImageRow) ─────────────────
-type ImageRow = {
-  id: string;
-  source: 'elle' | 'vosjay' | 'chatjay';
-  status: 'pending' | 'complete' | 'error';
-  path: 'verbatim' | 'authored';
-  error: string | null;
-  prompt_raw: string;
-  prompt_rendered: string | null;
-  model: string;
-  aspect_ratio: string | null;
-  resolution: string | null;
-  storage_path: string | null;
-  thumbnail_path: string | null;
-  width: number | null;
-  height: number | null;
-  cost: number | null;
-  reference_images: { slug: string; role: string }[] | null;
-  favourite: boolean;
-  created_at: string;
-  completed_at: string | null;
-};
-
-type Reference = { slug: string; kind: 'character' | 'location'; display_name: string };
-type ModelSpec = {
-  id: string;
-  label: string;
-  aspectRatios: string[];
-  resolutions: string[];
-  maxRefs: number;
-};
+import { Composer } from './gallery/Composer';
+import { ImageDetail } from './gallery/ImageDetail';
+import { Tile } from './gallery/Tile';
+import { Toolbar } from './gallery/Toolbar';
+import { dayFmtFor, dayKeyFmtFor, fileUrl, madeAt, sourceLabels, type ImageRow, type ModelSpec, type Reference } from './gallery/rows';
+import { useComposer } from './gallery/useComposer';
+import { useNoPicker, type OneoffPicker } from './gallery/picker';
+import { useImageEdit } from './gallery/useImageEdit';
+import { PAGE_SIZE, useToolbar } from './gallery/useToolbar';
 
 const POLL_MS = 30_000; // idle grid poll; pending rows get their own 2.5s loop
 const PENDING_POLL_MS = 2_500;
 const STALE_MS = 60_000;
-const PAGE_SIZE = 100;
-const ARM_MS = 3_000; // delete two-tap, same rhythm as the Hearth's Everything off
-const SEARCH_DEBOUNCE_MS = 350;
-const COMPOSER_FOLDED_KEY = 'vale-gallery-composer-folded';
 
-type SortKey = 'created_at' | 'cost' | 'resolution';
-const SORT_LABEL: Record<SortKey, string> = {
-  created_at: 'Date',
-  cost: 'Cost',
-  resolution: 'Size',
-};
-
-// Door labels resolve from Identity (Haven fork): the source slugs are stable
-// identifiers in live rows (the Décor slot-key ruling), the names shown are
-// this house's. 'chatjay' is the external-connector door.
-const sourceLabels = (
-  userName: string,
-  companionName: string,
-): Record<ImageRow['source'], string> => ({
-  elle: userName,
-  vosjay: companionName,
-  chatjay: 'Connector',
-});
-
-// crypto.randomUUID with the getRandomValues fallback (Thu's iOS/HTTP lesson).
-function uuid(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+// Each open image has its own address: ?room=gallery&image=<id>. Refresh or a
+// pasted link reopens it; the phone's Back button closes the overlay.
+const IMAGE_PARAM = 'image';
+function urlForImage(id: string | null): string {
+  const u = new URL(window.location.href);
+  if (id) {
+    u.searchParams.set('room', 'gallery');
+    u.searchParams.set(IMAGE_PARAM, id);
+  } else {
+    u.searchParams.delete(IMAGE_PARAM);
+  }
+  return u.pathname + u.search + u.hash;
 }
+const imageFromUrl = () => new URLSearchParams(window.location.search).get(IMAGE_PARAM);
 
-// "THURSDAY 17 JULY 2026" — grid group headers, dated in the install's own
-// timezone (Identity config; Perth on ours).
-const dayFmtFor = (tz: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: tz,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-const dayKeyFmtFor = (tz: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
+const PRELOAD_PAGE_WITHIN = 3; // fetch the next page this close to the loaded end
 
-function fileUrl(path: string): string {
-  return apiUrl(`/gallery/file/${path}`);
-}
-
-export function Gallery({ active }: { active: boolean }) {
+/** `usePicker`: another room's pictures as the one-off (rooms.tsx). */
+export function Gallery({ active, usePicker = useNoPicker }: { active: boolean; usePicker?: OneoffPicker }) {
   const identity = useIdentity();
   const SOURCE_LABEL = sourceLabels(identity.user_name, identity.companion_name);
   const dayFmt = useMemo(() => dayFmtFor(identity.timezone), [identity.timezone]);
   const dayKeyFmt = useMemo(() => dayKeyFmtFor(identity.timezone), [identity.timezone]);
   // ── Server-owned grid state ────────────────────────────────────────────────
   const [images, setImages] = useState<ImageRow[] | null>(null);
+  const imagesRef = useRef<ImageRow[] | null>(null);
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-
-  // ── The composer ───────────────────────────────────────────────────────────
-  const [prompt, setPrompt] = useState('');
-  const [polish, setPolish] = useState(false); // OFF by default — verbatim is the fence
-  const [aspect, setAspect] = useState('1:1');
-  const [resolution, setResolution] = useState('1K');
-  const [selRefs, setSelRefs] = useState<string[]>([]);
-  const [composeError, setComposeError] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
 
   // ── The reference picker + model catalog (loaded on first activation) ─────
   const [references, setReferences] = useState<Reference[]>([]);
   const [models, setModels] = useState<ModelSpec[]>([]);
-  // The picker: catalog order is the server's (NB2 first — the house default).
-  const [modelId, setModelId] = useState<string | null>(null);
-  const model = models.find((m) => m.id === modelId) ?? models[0] ?? null;
 
-  // Switching models re-validates every dependent option (Thu's pattern):
-  // anything the new model can't do falls back to its first allowed value,
-  // and picked refs clamp to its cap.
-  function pickModel(m: ModelSpec) {
-    setModelId(m.id);
-    setAspect((a) => (m.aspectRatios.includes(a) ? a : m.aspectRatios[0]));
-    setResolution((r) => (m.resolutions.includes(r) ? r : m.resolutions[0]));
-    setSelRefs((sel) => sel.slice(0, m.maxRefs));
-  }
+  // ── The composer and the toolbar ───────────────────────────────────────────
+  // Prepend regardless of view — she just made it; she should see it.
+  const composer = useComposer(models, references, (made) => setImages((prev) => [made, ...(prev ?? []).filter((i) => i.id !== made.id)]));
+  const toolbar = useToolbar();
+  const { sort, toolbarActive, filterKey, listPath } = toolbar;
 
-  // ── Detail view + delete arm ───────────────────────────────────────────────
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [armedDelete, setArmedDelete] = useState(false);
-  const armTimer = useRef<number | null>(null);
-  const [copied, setCopied] = useState<string | null>(null); // which copy button just fired
-
-  // ── Composer fold (remembered, Hearth-style) ───────────────────────────────
-  const [composerFolded, setComposerFolded] = useState(
-    () => localStorage.getItem(COMPOSER_FOLDED_KEY) === '1',
-  );
-  function toggleComposer() {
-    setComposerFolded((f) => {
-      try {
-        localStorage.setItem(COMPOSER_FOLDED_KEY, f ? '' : '1');
-      } catch {
-        /* storage unavailable — fold still works for the session */
-      }
-      return !f;
-    });
-  }
-
-  // ── The toolbar: search + sort + filters, all SERVER-side ─────────────────
-  // (Thu's own known limitation was client-side filtering over loaded rows —
-  // her handover says move it into the query; we start there.)
-  const [qInput, setQInput] = useState('');
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState<SortKey>('created_at');
-  const [dirAsc, setDirAsc] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [fSource, setFSource] = useState<string | null>(null);
-  const [fModel, setFModel] = useState<string | null>(null);
-  const [fRatio, setFRatio] = useState<string | null>(null);
-  const [fRef, setFRef] = useState<string | null>(null);
-  const [fFav, setFFav] = useState(false);
-
-  useEffect(() => {
-    const t = window.setTimeout(() => setQ(qInput.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [qInput]);
-
-  const toolbarActive =
-    !!q || sort !== 'created_at' || dirAsc || !!fSource || !!fModel || !!fRatio || !!fRef || fFav;
-  // One string capturing the whole toolbar state — refresh keys off it.
-  const filterKey = [q, sort, dirAsc ? 'asc' : 'desc', fSource, fModel, fRatio, fRef, fFav]
-    .map((v) => String(v ?? ''))
-    .join('|');
-
-  const listPath = useCallback(
-    (offset: number) => {
-      const p = new URLSearchParams({ limit: String(PAGE_SIZE) });
-      if (offset) p.set('offset', String(offset));
-      if (q) p.set('q', q);
-      if (sort !== 'created_at') p.set('sort', sort);
-      if (dirAsc) p.set('dir', 'asc');
-      if (fSource) p.set('source', fSource);
-      if (fModel) p.set('model', fModel);
-      if (fRatio) p.set('aspect_ratio', fRatio);
-      if (fRef) p.set('ref', fRef);
-      if (fFav) p.set('favourite', 'true');
-      return `/gallery/images?${p.toString()}`;
-    },
-    [q, sort, dirAsc, fSource, fModel, fRatio, fRef, fFav],
-  );
+  // ── Detail overlay ─────────────────────────────────────────────────────────
+  // The detail opens OVER the grid, never instead of it: the grid stays
+  // mounted underneath, so search, filters, loaded pages and the scroll
+  // position are exactly where she left them when it closes.
+  // A URL naming an image (refresh, or a pasted link) opens it from the start.
+  const [detailId, setDetailId] = useState<string | null>(imageFromUrl);
+  // The open image, held by the overlay itself: the grid's list can change
+  // under it (a refresh, a delete) and the overlay must never go blank. A
+  // cold link or an image outside the loaded grid is fetched into it too, and
+  // shown on its own without prev/next.
+  const [heldRow, setHeldRow] = useState<ImageRow | null>(null);
+  const fetchingRef = useRef<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [awaitNext, setAwaitNext] = useState(false);
+  const pushedRef = useRef(false); // did opening push a history entry Back should pop?
+  const openedIdRef = useRef<string | null>(detailId);
 
   const merge = useCallback((prev: ImageRow[] | null, incoming: ImageRow[]): ImageRow[] => {
     const byId = new Map((prev ?? []).map((i) => [i.id, i]));
     for (const row of incoming) byId.set(row.id, row);
-    return [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    // When it was MADE — imports sit in their real place in time. (Stamps
+    // compare as strings only while formats agree; Date math is the safe way.)
+    return [...byId.values()].sort((a, b) => Date.parse(madeAt(b)) - Date.parse(madeAt(a)));
   }, []);
 
   // Update rows in place by id WITHOUT re-sorting — the server owns the order
@@ -231,8 +119,18 @@ export function Gallery({ active }: { active: boolean }) {
       if (data.ok) {
         // Toolbar views REPLACE (server order + server filter are the truth);
         // the default view merges so load-more pages survive the idle poll.
-        setImages((prev) => (toolbarActive ? data.images : merge(prev, data.images)));
-        setHasMore(data.images.length === PAGE_SIZE);
+        // A refresh only ever re-reads page one. Toolbar views take the
+        // server's order for it but KEEP every page loaded beyond it — the
+        // replace-everything poll used to drop them every 30s, and with the
+        // overlay open deep in a filtered list the open image vanished.
+        const deep = (imagesRef.current?.length ?? 0) > PAGE_SIZE;
+        setImages((prev) => {
+          if (!toolbarActive) return merge(prev, data.images);
+          const fresh = new Set((data.images as ImageRow[]).map((r) => r.id));
+          return [...data.images, ...(prev ?? []).slice(PAGE_SIZE).filter((r) => !fresh.has(r.id))];
+        });
+        // Only page one's length speaks for hasMore when page one is all there is.
+        if (!deep) setHasMore(data.images.length === PAGE_SIZE);
         setLoadFailed(false);
         return true;
       }
@@ -250,7 +148,7 @@ export function Gallery({ active }: { active: boolean }) {
   // A toolbar change is a new view: show the loading state once and refetch
   // now rather than waiting for the poll's next tick.
   const firstFilterRun = useRef(true);
-  useEffect(() => {
+  useRun(() => {
     if (firstFilterRun.current) {
       firstFilterRun.current = false;
       return;
@@ -258,14 +156,13 @@ export function Gallery({ active }: { active: boolean }) {
     if (!active) return;
     setImages(null);
     void refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey, active]);
+  }, `${active}|${filterKey}`);
 
-  // References + catalog, once per session (they change by migration, not by minute).
-  const refsLoaded = useRef(false);
+  // References + model chips, re-read each time the room opens: both are
+  // Fuse Box edits now (the model picks since 24 Oct), so a session-long
+  // cache would hide a change until a reload.
   useEffect(() => {
-    if (!active || refsLoaded.current) return;
-    refsLoaded.current = true;
+    if (!active) return;
     void (async () => {
       try {
         const res = await api(`/gallery/references`);
@@ -276,7 +173,6 @@ export function Gallery({ active }: { active: boolean }) {
         }
       } catch (err) {
         console.error('Failed to load references:', err);
-        refsLoaded.current = false; // retry on next activation
       }
     })();
   }, [active]);
@@ -310,39 +206,6 @@ export function Gallery({ active }: { active: boolean }) {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  async function generate() {
-    const text = prompt.trim();
-    if (!text || generating || !model) return;
-    setComposeError(null);
-    setGenerating(true);
-    try {
-      const res = await api(`/gallery/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: uuid(),
-          prompt: text,
-          path: polish ? 'authored' : 'verbatim',
-          model: model.id,
-          aspect_ratio: aspect,
-          resolution,
-          reference_slugs: selRefs,
-        }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        setComposeError(data.error ?? 'generation failed to start');
-        return;
-      }
-      // Prepend regardless of view — she just made it; she should see it.
-      setImages((prev) => [data.image, ...(prev ?? []).filter((i) => i.id !== data.image.id)]);
-    } catch (err) {
-      setComposeError((err as Error).message);
-    } finally {
-      setGenerating(false);
-    }
-  }
-
   async function retry(id: string) {
     try {
       const res = await api(`/gallery/retry`, {
@@ -361,7 +224,7 @@ export function Gallery({ active }: { active: boolean }) {
     // Optimistic removal with rollback — the row is small, the regret is smaller.
     const prev = images;
     setImages((p) => (p ?? []).filter((i) => i.id !== id));
-    setDetailId((d) => (d === id ? null : d));
+    if (detailId === id) closeDetail();
     try {
       const res = await api(`/gallery/delete`, {
         method: 'POST',
@@ -377,7 +240,11 @@ export function Gallery({ active }: { active: boolean }) {
 
   async function toggleFavourite(row: ImageRow) {
     const next = !row.favourite;
-    setImages((p) => (p ?? []).map((i) => (i.id === row.id ? { ...i, favourite: next } : i)));
+    const mark = (fav: boolean) => {
+      setImages((p) => (p ?? []).map((i) => (i.id === row.id ? { ...i, favourite: fav } : i)));
+      setHeldRow((h) => (h?.id === row.id ? { ...h, favourite: fav } : h));
+    };
+    mark(next);
     try {
       const res = await api(`/gallery/favourite`, {
         method: 'POST',
@@ -387,11 +254,13 @@ export function Gallery({ active }: { active: boolean }) {
       const data = await res.json();
       if (!data.ok) throw new Error(data.error);
     } catch {
-      setImages((p) => (p ?? []).map((i) => (i.id === row.id ? { ...i, favourite: row.favourite } : i)));
+      mark(row.favourite);
     }
   }
 
   async function loadMore() {
+    if (loadingMore) return;
+    setLoadingMore(true);
     try {
       const res = await api(listPath((images ?? []).length));
       const data = await res.json();
@@ -406,81 +275,25 @@ export function Gallery({ active }: { active: boolean }) {
       }
     } catch (err) {
       console.error('Load more failed:', err);
+      setAwaitNext(false);
+    } finally {
+      setLoadingMore(false);
     }
   }
 
-  function clearComposer() {
-    setPrompt('');
-    setSelRefs([]);
-    setPolish(false);
-    setComposeError(null);
-  }
-
-  // Copy with a per-button "copied" flash; execCommand fallback for older iOS.
-  function copyText(key: string, text: string) {
-    void (async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
-      setCopied(key);
-      window.setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
-    })();
-  }
-
-  function toggleRef(slug: string) {
-    setSelRefs((sel) => {
-      if (sel.includes(slug)) return sel.filter((s) => s !== slug);
-      if (model && sel.length >= model.maxRefs) return sel; // cap, silently firm
-      return [...sel, slug];
-    });
-  }
-
-  // Thu's pair, both halves: "use prompt" reloads the words; this reloads the
-  // knobs — model, ratio, size, refs, and the Polish state the row was made
-  // with — each clamped to what the (possibly different) current catalog
-  // still allows.
-  function usePromptSettings(row: ImageRow) {
-    const m = models.find((x) => x.id === row.model);
-    if (m) {
-      setModelId(m.id);
-      setAspect(row.aspect_ratio && m.aspectRatios.includes(row.aspect_ratio) ? row.aspect_ratio : m.aspectRatios[0]);
-      setResolution(row.resolution && m.resolutions.includes(row.resolution) ? row.resolution : m.resolutions[0]);
-      const known = new Set(references.map((r) => r.slug));
-      setSelRefs((row.reference_images ?? []).map((r) => r.slug).filter((s) => known.has(s)).slice(0, m.maxRefs));
-    }
-    setPolish(row.path === 'authored');
-    setDetailId(null);
-  }
-
-  function armDelete(id: string) {
-    if (!armedDelete) {
-      setArmedDelete(true);
-      if (armTimer.current) clearTimeout(armTimer.current);
-      armTimer.current = window.setTimeout(() => setArmedDelete(false), ARM_MS);
-      return;
-    }
-    if (armTimer.current) clearTimeout(armTimer.current);
-    setArmedDelete(false);
-    void remove(id);
-  }
-
-  // Detail closes → the delete arm resets with it.
-  useEffect(() => {
-    if (detailId === null) setArmedDelete(false);
-  }, [detailId]);
+  const edit = useImageEdit(detailId, {
+    onSaved: (row) => {
+      setImages((prev) => updateById(prev, [row]));
+      setHeldRow((h) => (h?.id === row.id ? row : h));
+    },
+    onDelete: (id) => void remove(id),
+  });
 
   // ── Derived grid: date groups, newest first ────────────────────────────────
   const groups = useMemo(() => {
     const map = new Map<string, { label: string; rows: ImageRow[] }>();
     for (const row of images ?? []) {
-      const d = new Date(row.created_at);
+      const d = new Date(madeAt(row));
       const key = dayKeyFmt.format(d);
       if (!map.has(key)) map.set(key, { label: dayFmt.format(d).toUpperCase(), rows: [] });
       map.get(key)!.rows.push(row);
@@ -488,408 +301,209 @@ export function Gallery({ active }: { active: boolean }) {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([, g]) => g);
   }, [images, dayFmt, dayKeyFmt]);
 
-  const detail = detailId ? (images ?? []).find((i) => i.id === detailId) ?? null : null;
-  const characters = references.filter((r) => r.kind === 'character');
-  const locations = references.filter((r) => r.kind === 'location');
+  // ── The overlay's list: exactly what the grid shows, in its order ─────────
+  // (the default view's day groups flatten back to this same sort_at order).
+  const navList = useMemo(() => (images ?? []).filter((r) => r.status === 'complete'), [images]);
+  const navIndex = detailId ? navList.findIndex((r) => r.id === detailId) : -1;
+  const detail =
+    (detailId && ((images ?? []).find((i) => i.id === detailId) ?? (heldRow?.id === detailId ? heldRow : null))) ||
+    null;
+  const prevRow = navIndex > 0 ? navList[navIndex - 1] : null;
+  const nextRow = navIndex >= 0 && navIndex < navList.length - 1 ? navList[navIndex + 1] : null;
+  const canNext = !!nextRow || (navIndex >= 0 && hasMore);
 
-  // ── Tiles ──────────────────────────────────────────────────────────────────
-
-  function tile(row: ImageRow) {
-    if (row.status === 'pending') {
-      return (
-        <div key={row.id} className="gal-tile gal-tile--skeleton" title={row.prompt_raw}>
-          <i className="ti ti-photo" aria-hidden="true" />
-        </div>
-      );
+  function openDetail(row: ImageRow) {
+    const id = row.id;
+    openedIdRef.current = id;
+    setHeldRow(row);
+    setDetailId(id);
+    if (!pushedRef.current) {
+      window.history.pushState({ ...window.history.state, galleryImage: id }, '', urlForImage(id));
+      pushedRef.current = true;
+    } else {
+      window.history.replaceState({ ...window.history.state, galleryImage: id }, '', urlForImage(id));
     }
-    if (row.status === 'error') {
-      return (
-        <div key={row.id} className="gal-tile gal-tile--error" title={row.error ?? 'failed'}>
-          <i className="ti ti-photo-x" aria-hidden="true" />
-          <div className="gal-tile__err">{row.error ?? 'failed'}</div>
-          <div className="gal-tile__acts">
-            <button onClick={() => void retry(row.id)} aria-label="Retry">
-              <i className="ti ti-refresh" aria-hidden="true" />
-            </button>
-            <button onClick={() => void remove(row.id)} aria-label="Dismiss">
-              <i className="ti ti-x" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      );
-    }
-    const src = row.thumbnail_path ?? row.storage_path;
-    return (
-      <button key={row.id} className="gal-tile" onClick={() => setDetailId(row.id)}>
-        {src && <img src={fileUrl(src)} alt={row.prompt_raw.slice(0, 80)} loading="lazy" />}
-        {row.favourite && <i className="ti ti-heart gal-tile__fav" aria-hidden="true" />}
-      </button>
-    );
   }
 
-  // ── Detail view ────────────────────────────────────────────────────────────
-
-  function detailView(row: ImageRow) {
-    const refs = (row.reference_images ?? []).map((r) => r.slug);
-    const made = new Date(row.created_at);
-    return (
-      <div className="gal-detail">
-        <button className="gal-detail__back" onClick={() => setDetailId(null)}>
-          <i className="ti ti-arrow-left" aria-hidden="true" /> Gallery
-        </button>
-
-        <div className="gal-detail__imgwrap">
-          {row.storage_path && (
-            <img src={fileUrl(row.storage_path)} alt={row.prompt_raw.slice(0, 80)} />
-          )}
-        </div>
-
-        <div className="gal-detail__actions">
-          <button onClick={() => void toggleFavourite(row)}>
-            <i
-              className={`ti ti-heart ${row.favourite ? 'gal-fav--on' : ''}`}
-              aria-hidden="true"
-            />
-            {row.favourite ? 'Loved' : 'Love it'}
-          </button>
-          {row.storage_path && (
-            <a href={fileUrl(row.storage_path)} download={`${row.id}.png`}>
-              <i className="ti ti-download" aria-hidden="true" /> Download
-            </a>
-          )}
-          <button
-            onClick={() => {
-              setPrompt(row.prompt_raw);
-              setDetailId(null);
-            }}
-          >
-            <i className="ti ti-pencil" aria-hidden="true" /> Use prompt
-          </button>
-          <button onClick={() => usePromptSettings(row)}>
-            <i className="ti ti-adjustments" aria-hidden="true" /> Use settings
-          </button>
-        </div>
-
-        <div className="gal-card">
-          <div className="gal-card__head">
-            <div className="gal-card__label">Prompt{row.path === 'authored' ? ' (before Polish)' : ''}</div>
-            <button
-              className="gal-copy"
-              aria-label="Copy prompt"
-              onClick={() => copyText('raw', row.prompt_raw)}
-            >
-              <i className={`ti ${copied === 'raw' ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" />
-              {copied === 'raw' ? 'copied' : 'copy'}
-            </button>
-          </div>
-          <div className="gal-card__body">{row.prompt_raw}</div>
-          {row.prompt_rendered && (
-            <>
-              <div className="gal-card__head">
-                <div className="gal-card__label">Polished — what getimg received</div>
-                <button
-                  className="gal-copy"
-                  aria-label="Copy polished prompt"
-                  onClick={() => copyText('rendered', row.prompt_rendered!)}
-                >
-                  <i className={`ti ${copied === 'rendered' ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" />
-                  {copied === 'rendered' ? 'copied' : 'copy'}
-                </button>
-              </div>
-              <div className="gal-card__body gal-card__body--muted">{row.prompt_rendered}</div>
-            </>
-          )}
-        </div>
-
-        <div className="gal-card">
-          <div className="gal-card__label">Details</div>
-          <div className="gal-meta">
-            <span>by {SOURCE_LABEL[row.source]}</span>
-            <span>{models.find((m) => m.id === row.model)?.label ?? row.model}</span>
-            {row.aspect_ratio && <span>{row.aspect_ratio}</span>}
-            {row.resolution && <span>{row.resolution}</span>}
-            {row.width && row.height && <span>{row.width}×{row.height}</span>}
-            {row.cost !== null && <span>${Number(row.cost).toFixed(3)}</span>}
-            <span>{dayFmt.format(made)}</span>
-            {refs.length > 0 && <span>refs: {refs.join(', ')}</span>}
-          </div>
-        </div>
-
-        <button
-          className={`gal-delete ${armedDelete ? 'gal-delete--armed' : ''}`}
-          onClick={() => armDelete(row.id)}
-        >
-          <i className="ti ti-trash" aria-hidden="true" />
-          {armedDelete ? 'Sure? Gone for good' : 'Delete'}
-        </button>
-      </div>
-    );
+  // Stepping REPLACES the entry: Back goes to the grid, not through every image.
+  function stepTo(row: ImageRow) {
+    const id = row.id;
+    setHeldRow(row);
+    setDetailId(id);
+    window.history.replaceState({ ...window.history.state, galleryImage: id }, '', urlForImage(id));
   }
+
+  function goPrev() {
+    if (prevRow) stepTo(prevRow);
+  }
+  function goNext() {
+    if (nextRow) stepTo(nextRow);
+    else if (navIndex >= 0 && hasMore) {
+      setAwaitNext(true); // step as soon as the next page lands
+      void loadMore();
+    }
+  }
+
+  // Closing clears state and brings the last-viewed tile into view if she
+  // stepped away from where she opened (block 'nearest': no jump if visible).
+  function finishClose(lastId: string | null) {
+    setDetailId(null);
+    setHeldRow(null);
+    setAwaitNext(false);
+    if (lastId && lastId !== openedIdRef.current) {
+      requestAnimationFrame(() =>
+        document.querySelector(`[data-gal-id="${lastId}"]`)?.scrollIntoView({ block: 'nearest' }),
+      );
+    }
+  }
+  function closeDetail() {
+    if (pushedRef.current) {
+      pushedRef.current = false;
+      window.history.back(); // the popstate below finishes the close
+    } else {
+      window.history.replaceState(window.history.state, '', urlForImage(null));
+      finishClose(detailId);
+    }
+  }
+
+  // Back/forward: an image in the URL opens it, none closes the overlay.
+  const detailIdRef = useRef(detailId);
+  useEffect(() => {
+    detailIdRef.current = detailId;
+  }, [detailId]);
+  useEffect(() => {
+    const onPop = () => {
+      const id = imageFromUrl();
+      if (id) {
+        pushedRef.current = true;
+        openedIdRef.current = id;
+        setDetailId(id);
+      } else {
+        pushedRef.current = false;
+        finishClose(detailIdRef.current);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Whenever the overlay names an image nobody holds — a cold link, a
+  // refresh, Back/Forward to one — fetch it by id rather than waiting forever.
+  useEffect(() => {
+    if (!active || !detailId || detail || fetchingRef.current === detailId) return;
+    const id = detailId;
+    fetchingRef.current = id;
+    void (async () => {
+      try {
+        const res = await api(`/gallery/images?ids=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        const row = data.ok ? (data.images as ImageRow[])[0] : undefined;
+        if (row) setHeldRow(row);
+        else if (detailIdRef.current === id) closeDetail(); // deleted, or a bad link — back to the grid
+      } catch {
+        /* offline: the overlay shows its loading state; Back still closes */
+      } finally {
+        if (fetchingRef.current === id) fetchingRef.current = null;
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, detailId, detail]);
+
+  // Past the loaded end: step the moment the next page arrives.
+  useRun(
+    () => {
+      setAwaitNext(false);
+      if (nextRow) stepTo(nextRow);
+    },
+    awaitNext && !loadingMore ? 'landed' : null,
+  );
+
+  // Near the loaded end, fetch the next page ahead of her so stepping on
+  // never waits.
+  // (loadMore turns a second ask away while one is running. A page that failed
+  // is asked for again when she moves, not over and over.)
+  const nearEnd = navIndex >= 0 && hasMore && navIndex >= navList.length - PRELOAD_PAGE_WITHIN;
+  useRun(() => void loadMore(), nearEnd ? `${navIndex}|${navList.length}` : null);
+
+  // Preload the neighbours' full images so a step is instant.
+  useEffect(() => {
+    for (const r of [nextRow, prevRow]) {
+      if (r?.storage_path) new Image().src = fileUrl(r.storage_path);
+    }
+  }, [nextRow, prevRow]);
+
+  // Keys: ← → step, Esc closes — never while she's typing in the edit form.
+  useEffect(() => {
+    if (!detailId || !active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === 'ArrowRight') goNext();
+      else if (e.key === 'Escape') closeDetail();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const tile = (row: ImageRow) => (
+    <Tile key={row.id} row={row} onOpen={() => openDetail(row)} onRetry={() => void retry(row.id)} onDismiss={() => void remove(row.id)} />
+  );
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  if (detail) return <div className="gallery">{detailView(detail)}</div>;
+  // The overlay: portalled to <body> so no room transition can trap it, and
+  // the grid below keeps its scroll untouched.
+  const overlay =
+    detailId && active
+      ? createPortal(
+          <div className="gal-overlay" role="dialog" aria-modal="true" aria-label="Image">
+            <div className="gal-overlay__inner">
+              {detail ? (
+                <ImageDetail
+                  row={detail}
+                  nav={{ index: navIndex, total: navList.length, hasMore, hasPrev: !!prevRow, hasNext: !!nextRow, canNext, loadingMore }}
+                  edit={edit}
+                  models={models}
+                  references={references}
+                  sourceLabel={SOURCE_LABEL}
+                  dayFmt={dayFmt}
+                  onClose={closeDetail}
+                  onPrev={goPrev}
+                  onNext={goNext}
+                  onFavourite={() => void toggleFavourite(detail)}
+                  onUsePrompt={() => {
+                    composer.applyPrompt(detail);
+                    closeDetail();
+                  }}
+                  onUseSettings={() => {
+                    composer.applyPromptSettings(detail);
+                    closeDetail();
+                  }}
+                />
+              ) : (
+                <div className="gal-state">
+                  <button className="gal-detail__back" onClick={closeDetail}>
+                    <i className="ti ti-arrow-left" aria-hidden="true" /> Gallery
+                  </button>
+                  Opening the image…
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div className="gallery">
-      {lastSuccessAt !== null && (failing || Date.now() - lastSuccessAt > STALE_MS) && (
-        <div className="room-stale">
-          <i className="ti ti-cloud-off" aria-hidden="true" /> updated {agoLabel(lastSuccessAt)}
-        </div>
-      )}
+      <StaleRibbon lastSuccessAt={lastSuccessAt} failing={failing} staleMs={STALE_MS} />
 
-      {/* ── Composer — collapsible, so the grid gets the room when she's browsing ── */}
-      <div className="gal-composer">
-        <button
-          className="gal-fold"
-          aria-expanded={!composerFolded}
-          onClick={toggleComposer}
-        >
-          <span className="gal-fold__name">
-            <i className="ti ti-brush" aria-hidden="true" /> Composer
-          </span>
-          <span className="gal-fold__meta">
-            {composerFolded && model
-              ? `${model.label} · ${aspect} · ${resolution} · Polish ${polish ? 'on' : 'off'}`
-              : ''}
-            <i
-              className={`ti ${composerFolded ? 'ti-chevron-right' : 'ti-chevron-down'}`}
-              aria-hidden="true"
-            />
-          </span>
-        </button>
-        {!composerFolded && (
-        <>
-        <textarea
-          className="gal-composer__text"
-          placeholder="What shall we make?"
-          value={prompt}
-          rows={3}
-          maxLength={4096}
-          onChange={(e) => setPrompt(e.target.value)}
-        />
+      <Composer composer={composer} models={models} references={references} usePicker={usePicker} />
 
-        {models.length > 1 && (
-          <div className="gal-opt">
-            <span className="gal-opt__label">Model</span>
-            <div className="gal-chips">
-              {models.map((m) => (
-                <button
-                  key={m.id}
-                  className={`gal-chip ${model?.id === m.id ? 'gal-chip--on' : ''}`}
-                  onClick={() => pickModel(m)}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {model && (
-          <>
-            <div className="gal-opt">
-              <span className="gal-opt__label">Ratio</span>
-              <div className="gal-chips">
-                {model.aspectRatios.map((a) => (
-                  <button
-                    key={a}
-                    className={`gal-chip ${aspect === a ? 'gal-chip--on' : ''}`}
-                    onClick={() => setAspect(a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="gal-opt">
-              <span className="gal-opt__label">Size</span>
-              <div className="gal-chips">
-                {model.resolutions.map((r) => (
-                  <button
-                    key={r}
-                    className={`gal-chip ${resolution === r ? 'gal-chip--on' : ''}`}
-                    onClick={() => setResolution(r)}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {references.length > 0 && model && model.maxRefs > 0 && (
-          <div className="gal-opt">
-            <span className="gal-opt__label">Refs</span>
-            <div className="gal-chips">
-              {[...characters, ...locations].map((r) => (
-                <button
-                  key={r.slug}
-                  className={`gal-chip ${selRefs.includes(r.slug) ? 'gal-chip--on' : ''}`}
-                  onClick={() => toggleRef(r.slug)}
-                >
-                  <i
-                    className={`ti ${r.kind === 'character' ? 'ti-user' : 'ti-home'}`}
-                    aria-hidden="true"
-                  />{' '}
-                  {r.display_name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="gal-composer__row">
-          <button
-            className="gal-clear"
-            aria-label="Clear the composer"
-            disabled={!prompt && selRefs.length === 0 && !polish}
-            onClick={clearComposer}
-          >
-            <i className="ti ti-eraser" aria-hidden="true" />
-            Clear
-          </button>
-          {/* Polish — the fence, visible. Off = your words verbatim. */}
-          <button
-            className={`gal-polish ${polish ? 'gal-polish--on' : ''}`}
-            aria-pressed={polish}
-            onClick={() => setPolish((p) => !p)}
-          >
-            <i className="ti ti-wand" aria-hidden="true" />
-            Polish {polish ? 'on' : 'off'}
-          </button>
-          <button
-            className="gal-generate"
-            disabled={generating || !prompt.trim()}
-            onClick={() => void generate()}
-          >
-            {generating ? 'Starting…' : 'Generate'}
-          </button>
-        </div>
-        {polish && (
-          <div className="gal-composer__hint">
-            Polish rewrites your prompt through the render pass — refs picked above ride along.
-          </div>
-        )}
-        {composeError && <div className="gal-composer__err">{composeError}</div>}
-        </>
-        )}
-      </div>
-
-      {/* ── Toolbar: search, sort, filters — the query does the work ── */}
-      <div className="gal-toolbar">
-        <div className="gal-search">
-          <i className="ti ti-search" aria-hidden="true" />
-          <input
-            value={qInput}
-            placeholder="Search prompts"
-            onChange={(e) => setQInput(e.target.value)}
-          />
-          {qInput && (
-            <button aria-label="Clear search" onClick={() => setQInput('')}>
-              <i className="ti ti-x" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        <div className="gal-sortrow">
-          {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-            <button
-              key={k}
-              className={`gal-chip ${sort === k ? 'gal-chip--on' : ''}`}
-              onClick={() => {
-                if (sort === k) setDirAsc((d) => !d);
-                else {
-                  setSort(k);
-                  setDirAsc(false);
-                }
-              }}
-            >
-              {SORT_LABEL[k]}
-              {sort === k && (
-                <i className={`ti ${dirAsc ? 'ti-arrow-up' : 'ti-arrow-down'}`} aria-hidden="true" />
-              )}
-            </button>
-          ))}
-          <button
-            className={`gal-chip gal-chip--filters ${filtersOpen || fSource || fModel || fRatio || fRef || fFav ? 'gal-chip--on' : ''}`}
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((o) => !o)}
-          >
-            <i className="ti ti-filter" aria-hidden="true" /> Filters
-          </button>
-        </div>
-        {filtersOpen && (
-          <div className="gal-filters">
-            <div className="gal-opt">
-              <span className="gal-opt__label">By</span>
-              <div className="gal-chips">
-                {(['elle', 'vosjay', 'chatjay'] as const).map((s) => (
-                  <button
-                    key={s}
-                    className={`gal-chip ${fSource === s ? 'gal-chip--on' : ''}`}
-                    onClick={() => setFSource((v) => (v === s ? null : s))}
-                  >
-                    {SOURCE_LABEL[s]}
-                  </button>
-                ))}
-                <button
-                  className={`gal-chip ${fFav ? 'gal-chip--on' : ''}`}
-                  onClick={() => setFFav((v) => !v)}
-                >
-                  <i className="ti ti-heart" aria-hidden="true" /> Loved
-                </button>
-              </div>
-            </div>
-            {models.length > 1 && (
-              <div className="gal-opt">
-                <span className="gal-opt__label">Model</span>
-                <div className="gal-chips">
-                  {models.map((m) => (
-                    <button
-                      key={m.id}
-                      className={`gal-chip ${fModel === m.id ? 'gal-chip--on' : ''}`}
-                      onClick={() => setFModel((v) => (v === m.id ? null : m.id))}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="gal-opt">
-              <span className="gal-opt__label">Ratio</span>
-              <div className="gal-chips">
-                {[...new Set(models.flatMap((m) => m.aspectRatios))].map((a) => (
-                  <button
-                    key={a}
-                    className={`gal-chip ${fRatio === a ? 'gal-chip--on' : ''}`}
-                    onClick={() => setFRatio((v) => (v === a ? null : a))}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {references.length > 0 && (
-              <div className="gal-opt">
-                <span className="gal-opt__label">Refs</span>
-                <div className="gal-chips">
-                  {references.map((r) => (
-                    <button
-                      key={r.slug}
-                      className={`gal-chip ${fRef === r.slug ? 'gal-chip--on' : ''}`}
-                      onClick={() => setFRef((v) => (v === r.slug ? null : r.slug))}
-                    >
-                      {r.display_name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      <Toolbar toolbar={toolbar} models={models} references={references} sourceLabel={SOURCE_LABEL} />
 
       {/* ── Grid — date-grouped on the default sort, flat when the server
              ordering is by anything else (cost/size groups by date lie) ── */}
@@ -914,11 +528,12 @@ export function Gallery({ active }: { active: boolean }) {
           )}
           {hasMore && (
             <button className="gal-more" onClick={() => void loadMore()}>
-              Load more
+              {loadingMore ? 'Loading…' : 'Load more'}
             </button>
           )}
         </>
       )}
+      {overlay}
     </div>
   );
 }

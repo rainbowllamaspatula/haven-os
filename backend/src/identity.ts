@@ -3,10 +3,11 @@
  *
  * Who lives in this house. The `identity.profile` preferences row holds the
  * house name, the companion's display name, the user's display name, the one
- * relationship word, and the install's timezone. Every surface that used to
- * say "Jay", "Elle", "Vale OS" or "Perth" resolves through here — exactly the
- * way Décor tokens resolve — so Asher's house says Asher with a row, not a
- * deploy.
+ * relationship word, and where the install is: its timezone, locale and
+ * currency (shared/place.ts). Every surface that used to
+ * have a name or a town written into it resolves through here — exactly the
+ * way Décor tokens resolve — so another house says its own names with a row,
+ * not a deploy.
  *
  * Unlike the Hearth/Workshop loaders this one does NOT fail loud on a missing
  * row: names must never brick a room, and a missing row is a real state (a
@@ -14,14 +15,14 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { NEUTRAL_PLACE, offsetWords, placeOf, type Place } from "../../shared/place";
 
 export type IdentityProfile = {
 	house_name: string;
 	companion_name: string;
 	user_name: string;
 	companion_role: string;
-	timezone: string;
-};
+} & Place;
 
 /** What an undecorated house answers to. Deliberately nobody's. */
 export const NEUTRAL_PROFILE: IdentityProfile = {
@@ -29,10 +30,11 @@ export const NEUTRAL_PROFILE: IdentityProfile = {
 	companion_name: "your companion",
 	user_name: "you",
 	companion_role: "companion",
-	timezone: "UTC",
+	...NEUTRAL_PLACE,
 };
 
 const NAME_MAX = 40;
+const ZONE_EXAMPLE = "Europe/London";
 const TZ_SHAPE = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/;
 
 /** Validate a candidate profile. Exported for the PUT/setup routes + tests. */
@@ -60,7 +62,7 @@ export function validateIdentityProfile(
 	const tzRaw = typeof v.timezone === "string" ? v.timezone.trim() : "";
 	const timezone = tzRaw || NEUTRAL_PROFILE.timezone;
 	if (!TZ_SHAPE.test(timezone)) {
-		return { ok: false, error: "timezone must be an IANA zone like Australia/Perth" };
+		return { ok: false, error: `timezone must be an IANA zone like ${ZONE_EXAMPLE}` };
 	}
 	// Refuse a zone Intl can't format with — a bad zone here would throw on
 	// every prompt assembly, which is exactly the brick this guard prevents.
@@ -69,7 +71,18 @@ export function validateIdentityProfile(
 	} catch {
 		return { ok: false, error: `"${timezone}" is not a recognised IANA timezone` };
 	}
-	return { ok: true, profile: { house_name, companion_name, user_name, companion_role, timezone } };
+	// How dates and money are written. A profile saved before these existed has
+	// neither, and gets its timezone's own (placeOf).
+	const locale = typeof v.locale === "string" ? v.locale.trim() : "";
+	const currency = typeof v.currency === "string" ? v.currency.trim().toUpperCase() : "";
+	if (currency && !/^[A-Z]{3}$/.test(currency)) return { ok: false, error: `currency must be a three-letter code like ${NEUTRAL_PLACE.currency}` };
+	const place = placeOf({ timezone, locale, currency });
+	try {
+		new Intl.NumberFormat(place.locale, { style: "currency", currency: place.currency }).format(0);
+	} catch {
+		return { ok: false, error: `"${locale}" is not a recognised locale (one looks like ${NEUTRAL_PLACE.locale})` };
+	}
+	return { ok: true, profile: { house_name, companion_name, user_name, companion_role, ...place } };
 }
 
 function db(env: Env): SupabaseClient {
@@ -101,7 +114,8 @@ export async function loadIdentityProfile(
 }
 
 /**
- * Resolve {user} / {companion} / {companion_role} / {house} tokens in a text.
+ * Resolve {user} / {companion} / {companion_role} / {house} tokens in a text,
+ * and {utc_offset} ("+02:00", the house's own).
  * The template vocabulary for every name-bearing string in shared code — tool
  * descriptions, prompt blocks, panel labels.
  */
@@ -110,13 +124,22 @@ export function resolveIdentityText(text: string, profile: IdentityProfile): str
 		.replaceAll("{user}", profile.user_name)
 		.replaceAll("{companion}", profile.companion_name)
 		.replaceAll("{companion_role}", profile.companion_role)
-		.replaceAll("{house}", profile.house_name);
+		.replaceAll("{house}", profile.house_name)
+		.replaceAll("{utc_offset}", () => offsetWords(Date.now(), profile.timezone));
+}
+
+/** The same, for every string inside a tool's input_schema. */
+export function resolveIdentityDeep<T>(value: T, profile: IdentityProfile): T {
+	if (typeof value === "string") return resolveIdentityText(value, profile) as T;
+	if (Array.isArray(value)) return value.map((v) => resolveIdentityDeep(v, profile)) as T;
+	if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveIdentityDeep(v, profile)])) as T;
+	return value;
 }
 
 /**
- * A human place word from an IANA zone: "Australia/Perth" → "Perth",
+ * A human place word from an IANA zone: "Europe/London" → "London",
  * "America/New_York" → "New York", "UTC" → "UTC". The today-block's
- * "in Perth, where Elle is" resolves through this.
+ * "in London, where {user} is" resolves through this.
  */
 export function tzPlace(timezone: string): string {
 	const last = timezone.split("/").pop() ?? timezone;

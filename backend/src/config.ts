@@ -5,7 +5,7 @@
  * goodnight ritual) and the Workshop's mappings (where in Notion everything
  * points) live in the `preferences` bag under namespaced keys, edited by the
  * Fuse Box, seeded by migration with the values that used to be hardcoded.
- * This is what makes both subsystems portable: Haven points them at Asher's
+ * This is what makes both subsystems portable: another house points them at its own
  * house with rows, not code.
  *
  * House rules, same as every config read since the cutover:
@@ -14,21 +14,18 @@
  *  - Fail LOUD naming the key and the fix; a missing row is a real error,
  *    never a silent fallback to stale constants (the constants are gone).
  *
- * Scenes are FULLY config since the same-day amendment (Elle, 18 Jul): an
- * ordered array of {name, icon, values} — name is the chip label AND the
- * API identifier, icon is a Tabler class, values are arity-locked to the
- * light count. Add a scene in the panel, get a chip in the Hearth. (The
- * original fixed-four ruling lasted about two hours, which is the panel
- * working as intended.)
+ * Scenes WERE config here (18 Jul to 7 Nov 2026): rows of brightness
+ * numbers per light. The Home Assistant overhaul's phase 4 retired them
+ * (Elle, 7 Nov: HA's own scenes and scripts are the truth, picked in the
+ * Fuse Box's Hearth house page). The registry keeps Goodnight only; an old
+ * row's scene_lights / scenes are read past and dropped on the next save,
+ * so no migration is needed.
  */
 
+import { EMPTY_HOUSE, validateHearthHouse, type HearthHouse } from "./hearth-house";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-export type SceneDef = { name: string; icon: string; values: number[] };
-
 export type HearthRegistry = {
-	scene_lights: string[];
-	scenes: SceneDef[];
 	goodnight: { light: string; brightness: number };
 };
 
@@ -57,7 +54,7 @@ export type AudioRoster = { everywhere: string | null; areas: AudioAreaDef[] };
  * Generic parent blocks (18 Jul brief) — the Workshop's composable tier.
  * A block is DATA: one or more Notion sources merged into one sorted list,
  * each source wearing a VDS accent colour, properties chosen PER SOURCE
- * (two databases rarely share field names; Steff's never will). Bespoke
+ * (two databases rarely share field names). Bespoke
  * blocks (Projects, Notion finder, Calendar) are code and stay code.
  */
 export const VDS_ACCENTS = ["teal", "bronze", "sage", "amber", "red", "muted"] as const;
@@ -106,46 +103,7 @@ export function validateHearthRegistry(
 ): { ok: true; registry: HearthRegistry } | { ok: false; error: string } {
 	const v = value as Partial<HearthRegistry> | null;
 	if (!v || typeof v !== "object") return { ok: false, error: "registry must be an object" };
-	const lights = Array.isArray(v.scene_lights)
-		? v.scene_lights.map((l) => String(l).trim()).filter(Boolean)
-		: [];
-	if (lights.length === 0 || lights.length > 10) {
-		return { ok: false, error: "scene_lights needs 1-10 light names" };
-	}
-	if (new Set(lights).size !== lights.length) {
-		return { ok: false, error: "scene_lights has a duplicate name" };
-	}
-	if (!Array.isArray(v.scenes) || v.scenes.length === 0 || v.scenes.length > 12) {
-		return { ok: false, error: "scenes needs 1-12 entries" };
-	}
-	const scenes: SceneDef[] = [];
-	const seenNames = new Set<string>();
-	for (const raw of v.scenes as Array<Partial<SceneDef>>) {
-		const name = typeof raw?.name === "string" ? raw.name.trim() : "";
-		if (!name || name.length > 24) {
-			return { ok: false, error: "every scene needs a name (1-24 chars)" };
-		}
-		if (seenNames.has(name.toLowerCase())) {
-			return { ok: false, error: `scene name "${name}" appears twice` };
-		}
-		seenNames.add(name.toLowerCase());
-		const icon =
-			typeof raw?.icon === "string" && /^ti-[a-z0-9-]+$/.test(raw.icon.trim())
-				? raw.icon.trim()
-				: "ti-bulb";
-		const vals = raw?.values;
-		if (!Array.isArray(vals) || vals.length !== lights.length) {
-			return {
-				ok: false,
-				error: `scene "${name}" needs exactly ${lights.length} values — one per scene light, in order`,
-			};
-		}
-		const nums = vals.map(Number);
-		if (nums.some((n) => !Number.isFinite(n) || n < 0 || n > 100)) {
-			return { ok: false, error: `scene "${name}" values must be 0-100` };
-		}
-		scenes.push({ name, icon, values: nums });
-	}
+	// scene_lights / scenes retired in phase 4 (7 Nov 2026): ignored, never stored.
 	const gLight = typeof v.goodnight?.light === "string" ? v.goodnight.light.trim() : "";
 	const gPct = Number(v.goodnight?.brightness);
 	if (!gLight) return { ok: false, error: "goodnight.light is required" };
@@ -154,7 +112,7 @@ export function validateHearthRegistry(
 	}
 	return {
 		ok: true,
-		registry: { scene_lights: lights, scenes, goodnight: { light: gLight, brightness: gPct } },
+		registry: { goodnight: { light: gLight, brightness: gPct } },
 	};
 }
 
@@ -255,6 +213,7 @@ export function validateAudioRoster(
 	return { ok: true, audio: { everywhere, areas } };
 }
 
+// ── listening.device — the remembered playback target (Device Picker brief) ──
 /** Validate a candidate workshop.blocks array. Exported for the PUT route + tests. */
 export function validateWorkshopBlocks(
 	value: unknown,
@@ -348,13 +307,14 @@ export function validateWorkshopMappings(
 	return { ok: true, mappings: out };
 }
 
-function db(env: Env): SupabaseClient {
+export function db(env: Env): SupabaseClient {
 	return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
 		auth: { persistSession: false, autoRefreshToken: false },
 	});
 }
 
-async function loadPreference(env: Env, key: string): Promise<unknown> {
+/** One setting, or a loud error naming it. For a room that keeps its own settings too. */
+export async function loadPreference(env: Env, key: string): Promise<unknown> {
 	const { data, error } = await db(env)
 		.from("preferences")
 		.select("value")
@@ -379,6 +339,28 @@ export async function loadVacuumRoster(env: Env): Promise<VacuumDef[]> {
 	const valid = validateVacuumRoster(raw);
 	if (!valid.ok) throw new Error(`hearth.vacuums is invalid: ${valid.error}`);
 	return valid.vacuums;
+}
+
+/**
+ * The Hearth's house curation (HA overhaul phase 1, 7 Nov 2026): Elle's
+ * overrides only. Absent is a REAL state (every default — no migration
+ * seeds it), and a malformed row degrades to the defaults with a loud log
+ * rather than blanking the room (it's validated on the way in anyway).
+ */
+export async function loadHearthHouse(env: Env): Promise<HearthHouse> {
+	const { data, error } = await db(env)
+		.from("preferences")
+		.select("value")
+		.eq("key", "hearth.house")
+		.maybeSingle();
+	if (error) throw new Error(`hearth.house load failed: ${error.message}`);
+	if (!data?.value) return EMPTY_HOUSE;
+	const valid = validateHearthHouse(data.value);
+	if (!valid.ok) {
+		console.error(`hearth.house is invalid (${valid.error}) — using the defaults`);
+		return EMPTY_HOUSE;
+	}
+	return valid.house;
 }
 
 export async function loadAudioRoster(env: Env): Promise<AudioRoster> {

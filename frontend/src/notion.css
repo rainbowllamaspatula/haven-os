@@ -1,0 +1,114 @@
+/* The Workshop's tools that read Notion. The list itself is the shared one (index.css). */
+.project__body { flex: 1; min-width: 0; }
+.project__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+}
+.project__meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--tx3);
+}
+/* Done projects sink and dim — still legible, clearly finished. */
+.project--done { opacity: 0.5; }
+
+/* ---- The Notion finder ----
+   A search box up top, then a recently-edited (or search-result) list. Each row
+   spined by the area it lives in, tapping opens it in Notion. */
+.notion {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notion__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  padding: 7px 12px;
+  margin-bottom: 10px;
+}
+.notion__search:focus-within { border-color: var(--teal-300); }
+.notion__search-icon { font-size: 14px; color: var(--tx3); }
+.notion__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font-family: var(--body);
+  font-size: 12px;
+  outline: none;
+}
+.notion__input::placeholder { color: var(--tx3); }
+.notion__clear {
+  border: 0;
+  background: transparent;
+  color: var(--tx3);
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+  display: flex;
+}
+.notion__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.notion__state {
+  padding: 16px 2px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+/* Rows are links — they deep-link out to Notion. Strip the anchor styling. */
+.notion__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bd);
+  text-decoration: none;
+  color: inherit;
+}
+.notion__row:last-child { border-bottom: 0; }
+.notion__spine {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--tx3);
+}
+.notion__spine--teal { background: var(--teal-300); }
+.notion__spine--bronze { background: var(--bronze); }
+.notion__spine--sage { background: var(--sage); }
+.notion__spine--amber { background: var(--amber); }
+.notion__spine--muted { background: var(--bd); }
+.notion__body { flex: 1; min-width: 0; }
+.notion__title {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notion__crumb {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--tx3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notion__time {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--tx3);
+  font-family: var(--mono);
+}

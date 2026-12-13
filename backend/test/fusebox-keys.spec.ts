@@ -43,16 +43,8 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the registry", () => {
-	it("holds exactly the seven managed outbound keys — no locks, no inbound credentials", () => {
-		expect(KEY_REGISTRY.map((k) => k.name)).toEqual([
-			"ANTHROPIC_API_KEY",
-			"ELEVENLABS_API_KEY",
-			"GETIMG_API_KEY",
-			"HA_MCP_URL",
-			"HA_TOKEN",
-			"NOTION_TOKEN",
-			"OPENROUTER_API_KEY",
-		]);
+	it("holds exactly the managed outbound keys — no locks, no inbound credentials", () => {
+		expect(KEY_REGISTRY.map((k) => k.name)).toEqual(["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "GETIMG_API_KEY", "HA_MCP_URL", "HA_TOKEN", "NOTION_TOKEN", "OPENROUTER_API_KEY"]);
 		// The inbound-credential rule, as a test: these names must never appear.
 		for (const forbidden of ["VALE_PASSWORD", "SESSION_SECRET", "GALLERY_MCP_TOKEN"]) {
 			expect(KEY_REGISTRY.some((k) => k.name === forbidden)).toBe(false);

@@ -17,7 +17,7 @@
  * prompt assembly uses (fetchAlwaysOnMemories + formatMemoryBlock), so the
  * number on the panel and the tokens Jay actually carries cannot drift.
  *
- * Import is the same path Steff uses to bring Asher's history into Haven:
+ * Import is also how a new house brings a companion's history in:
  * same validation, same embed-first rule, per-row failure reporting — a
  * malformed row is reported, never fatal to the batch.
  */
@@ -107,6 +107,9 @@ export function needsReembed(
 	return title !== existing.title || content !== existing.content;
 }
 
+const IMPORT_MAX_ROWS = 200;
+const IMPORT_CONCURRENCY = 5;
+
 const LIST_COLUMNS = "id, type, category, title, content, tags, core, active, entry_date, created_at, updated_at";
 
 export type MemoryFilters = {
@@ -132,11 +135,89 @@ export async function listMemories(supabase: SupabaseClient, filters: MemoryFilt
 		const safe = filters.q.replace(/[,()%*]/g, " ").trim();
 		if (safe) query = query.or(`title.ilike.*${safe}*,content.ilike.*${safe}*`);
 	}
-	const { data, error } = await query
-		.order("updated_at", { ascending: false, nullsFirst: false })
-		.limit(Math.min(filters.limit ?? 200, 500));
-	if (error) return { ok: false as const, error: error.message };
-	return { ok: true as const, memories: data ?? [] };
+	const [listed, missing] = await Promise.all([
+		query.order("updated_at", { ascending: false, nullsFirst: false }).limit(Math.min(filters.limit ?? 200, 500)),
+		idsWithoutEmbedding(supabase),
+	]);
+	if (listed.error) return { ok: false as const, error: listed.error.message };
+	// The vector itself never leaves the database (1,536 numbers a row); the
+	// panel only needs to know whether there is one. A failed check says
+	// "unknown" (null) rather than guessing either way.
+	const without = missing.ok ? new Set(missing.ids) : null;
+	const memories = (listed.data ?? []).map((m) => ({
+		...m,
+		has_embedding: without ? !without.has((m as { id: string }).id) : null,
+	}));
+	return { ok: true as const, memories, missing_embeddings: missing.ok ? missing.ids.length : null };
+}
+
+/**
+ * Every memory with no embedding — active or archived, whatever the list is
+ * filtered to. A non-core memory is only ever found by similarity to its
+ * vector, so one without a vector can't be recalled: it sits in the table and
+ * Jay never sees it unless he lists the whole category. Nothing errors.
+ * (Audit 3.13, 10 Nov 2026: thirteen of them.)
+ */
+export async function idsWithoutEmbedding(
+	supabase: SupabaseClient,
+): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
+	const { data, error } = await supabase.from("memories").select("id").is("embedding", null).limit(1000);
+	if (error) return { ok: false, error: error.message };
+	return { ok: true, ids: ((data ?? []) as { id: string }[]).map((r) => r.id) };
+}
+
+const EMBED_MISSING_MAX = 50;
+
+export type EmbedMissingReport = {
+	embedded: number;
+	failed: Array<{ id: string; title: string; error: string }>;
+	/** Still without one after this run (failures, or more than one run's worth). */
+	remaining: number;
+};
+
+/**
+ * Give every memory that has no embedding one, over the same `title\ncontent`
+ * text every other path embeds. Only the vector is written: the words, the
+ * flags and updated_at are untouched, so nothing reorders and nothing reads
+ * as edited. The write is guarded on the embedding STILL being null, so a row
+ * that was edited (and embedded) in the meantime keeps its newer vector. A row
+ * that fails is reported and left as it was; the rest carry on.
+ */
+export async function embedMissing(
+	env: Env,
+	supabase: SupabaseClient,
+): Promise<{ ok: true; report: EmbedMissingReport } | { ok: false; error: string }> {
+	const { data, error } = await supabase
+		.from("memories")
+		.select("id, title, content")
+		.is("embedding", null)
+		.order("created_at", { ascending: true })
+		.limit(EMBED_MISSING_MAX);
+	if (error) return { ok: false, error: error.message };
+	const rows = (data ?? []) as { id: string; title: string; content: string }[];
+
+	const report: EmbedMissingReport = { embedded: 0, failed: [], remaining: 0 };
+	const embedOne = async (row: { id: string; title: string; content: string }): Promise<void> => {
+		try {
+			const embedding = await embedText(env, `${row.title}\n${row.content}`.trim());
+			const up = await supabase
+				.from("memories")
+				.update({ embedding: JSON.stringify(embedding) })
+				.eq("id", row.id)
+				.is("embedding", null);
+			if (up.error) throw new Error(up.error.message);
+			report.embedded += 1;
+		} catch (e) {
+			report.failed.push({ id: row.id, title: row.title, error: e instanceof Error ? e.message : String(e) });
+		}
+	};
+	for (let i = 0; i < rows.length; i += IMPORT_CONCURRENCY) {
+		await Promise.all(rows.slice(i, i + IMPORT_CONCURRENCY).map(embedOne));
+	}
+
+	const left = await idsWithoutEmbedding(supabase);
+	report.remaining = left.ok ? left.ids.length : report.failed.length;
+	return { ok: true, report };
 }
 
 /**
@@ -258,8 +339,6 @@ export async function deleteMemory(
 	return { ok: true };
 }
 
-const IMPORT_MAX_ROWS = 200;
-const IMPORT_CONCURRENCY = 5;
 
 export type ImportReport = {
 	inserted: number;

@@ -31,6 +31,12 @@ interface Env {
 	 */
 	NOTION_VERSION: string;
 	/**
+	 * Music Assistant's provider instance, for a Home Assistant that has it: the
+	 * prefix of its track ids, so a song plays by its exact id instead of a
+	 * search. Not a secret, and not needed: empty means search.
+	 */
+	MA_PROVIDER?: string;
+	/**
 	 * Voice-note audio bucket (see wrangler.jsonc r2_buckets). Declared here so
 	 * the type exists before the next `wrangler types` regen; the generated
 	 * declaration is identical, so the merge stays clean.

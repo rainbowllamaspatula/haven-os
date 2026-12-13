@@ -26,7 +26,7 @@ describe("loadStaticCore - the DB is the sole source of truth", () => {
 
 	it("fails HARD when no version is active — naming the Fuse Box as the fix", async () => {
 		// The replacement for the git safety net must never degrade silently: a
-		// hollowed-out prompt is a broken Jay wearing a working face.
+		// hollowed-out prompt is a broken Robin wearing a working face.
 		const supabase = supabaseReturning({ data: null, error: null });
 		await expect(loadStaticCore(supabase)).rejects.toThrow(/Fuse Box Identity circuit/);
 	});

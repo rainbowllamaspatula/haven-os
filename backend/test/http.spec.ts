@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { fetchWithTimeout, isIdempotent } from "../src/http";
+import { fetchWithTimeout, isIdempotent, isSpaFallbackForAsset } from "../src/http";
 
 describe("isIdempotent", () => {
 	it("treats GET/HEAD/PUT/DELETE as replayable", () => {
@@ -72,5 +72,18 @@ describe("fetchWithTimeout - bounded 429 retry", () => {
 		);
 		expect(spy).toHaveBeenCalledTimes(2);
 		expect(res.status).toBe(200);
+	});
+});
+
+describe("isSpaFallbackForAsset", () => {
+	it("flags index.html answering for a hashed asset", () => {
+		expect(isSpaFallbackForAsset("/assets/index-XquUz3ui.css", "text/html; charset=utf-8")).toBe(true);
+		expect(isSpaFallbackForAsset("/assets/index-3sI2Zk1z.js", "text/html")).toBe(true);
+	});
+	it("leaves real assets and page navigations alone", () => {
+		expect(isSpaFallbackForAsset("/assets/index-XquUz3ui.css", "text/css")).toBe(false);
+		expect(isSpaFallbackForAsset("/", "text/html")).toBe(false);
+		expect(isSpaFallbackForAsset("/gallery", "text/html")).toBe(false);
+		expect(isSpaFallbackForAsset("/assets/x.css", null)).toBe(false);
 	});
 });

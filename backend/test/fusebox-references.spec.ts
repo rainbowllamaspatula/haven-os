@@ -39,7 +39,7 @@ const png = (size: number) => ({ bytes: new ArrayBuffer(8), size, type: "image/p
 
 describe("validateSlug", () => {
 	it("normalises case and accepts the house shape", () => {
-		expect(validateSlug("Elle-Wrist_Tattoo")).toEqual({ ok: true, slug: "elle-wrist_tattoo" });
+		expect(validateSlug("Alex-Wrist_Tattoo")).toEqual({ ok: true, slug: "alex-wrist_tattoo" });
 	});
 	it("rejects spaces, empties, and leading punctuation", () => {
 		for (const bad of ["", "two words", "-leading", "sneaky/slash"]) {

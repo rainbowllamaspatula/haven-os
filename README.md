@@ -58,9 +58,9 @@ step illustrated, about an hour, no terminal required.
 - **Memory writes without the OpenRouter key are refused, not degraded** — the
   house never stores a memory it can't embed (retrieval integrity beats
   convenience).
-- **Future rooms** arrive as pull requests you merge; merging deploys. Only
-  rooms that actually exist in Haven ship — nothing sits in the drawer as an
-  empty promise.
+- **Updates and future rooms** arrive as pull requests you merge; merging
+  deploys. Only rooms that actually exist in Haven ship — nothing sits in the
+  drawer as an empty promise.
 - **Internal identifiers:** a few database enums use the slugs `elle`/`jay`
   (user/companion roles) and `vosjay`/`chatjay` (image-door sources). They are
   stable internal identifiers from the source house — every visible surface
@@ -70,12 +70,28 @@ step illustrated, about an hour, no terminal required.
   a known v1 limitation.
 - The admin panel (Fuse Box) is **desktop-only**, deliberately.
 
+## Updating a house you already have
+
+When an update changes `supabase/setup.sql`, do the database first:
+
+1. In Supabase's SQL Editor, paste the whole of the new `supabase/setup.sql`
+   and Run. Supabase warns that it changes things; that's expected. It adds
+   what's missing and leaves every message, memory, picture and setting as it is.
+2. Then take the new code.
+
+The version you're on keeps working in between. The other way round, the Gallery
+says it can't load until the paste is done.
+
 ## Layout
 
 - `backend/` — the Cloudflare Worker: API, auth gate, the companion's brain,
   every room's server half. `backend/AGENTS.md` lists the guardrails.
 - `frontend/` — the Vite + React PWA the Worker serves.
-- `supabase/setup.sql` — the one-paste database setup.
+- `shared/` — what both halves need to agree on: the rooms, and the house's
+  timezone, locale and currency.
+- `supabase/setup.sql` — the one-paste database setup, made from
+  `supabase/rooms`.
+- `npm run check` — every check there is, the same ones GitHub runs.
 
 ## Security posture
 

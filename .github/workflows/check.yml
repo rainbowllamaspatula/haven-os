@@ -1,0 +1,59 @@
+# Every check the repo has, run by GitHub instead of by memory. It runs
+# `npm run check`, the same command as on your own machine, on every pull
+# request and on every push to main.
+#
+# It holds no secrets and needs none: every suite runs offline, and the
+# database tests bring their own Postgres (PGlite). If a check ever needs a
+# key, that check is wrong for this file. Fix the check.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read the code, nothing else.
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress, so free
+# minutes aren't spent on code that has already moved on. Runs on main finish.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: npm run check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+
+      # check.mjs never installs. Each folder with its own lockfile is its own
+      # package, so ask git which those are: a new one is picked up by itself.
+      - name: Install packages in every folder that has them
+        run: |
+          git ls-files '*package-lock.json' | while read -r lock; do
+            dir=$(dirname "$lock")
+            echo "::group::npm ci in $dir"
+            npm ci --prefix "$dir" --no-audit --no-fund
+            echo "::endgroup::"
+          done
+
+      # The backend's tests start the Worker, and the Worker serves the built
+      # app, so a fresh checkout has to build it first. It also proves the app
+      # builds, which no check step does.
+      - name: Build the app
+        run: npm run build --prefix frontend
+
+      - name: Every check
+        run: npm run check

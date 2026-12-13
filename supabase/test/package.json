@@ -1,0 +1,18 @@
+{
+  "name": "supabase-test",
+  "private": true,
+  "description": "Tests for the database: the one paste builds a working house, and an older house can take it without losing anything. Each runs in an in-process Postgres (PGlite): no network, no real data.",
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test *.test.ts",
+    "typecheck": "tsc --noEmit",
+    "setup-file": "tsx setup-file.ts"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite-pgvector": "^0.0.17",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.5.2"
+  }
+}
