@@ -238,7 +238,7 @@
 		},
 		{
 			"name": "generate_image",
-			"description": "Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and Alex's canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly.",
+			"description": "Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and Alex's canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): 'latest_photo' for the newest photo Alex sent you in this thread, 'latest_upload' for the newest image Alex added in the Gallery composer, a Gallery image id, or an https image URL. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -257,6 +257,25 @@
 					"aspect_ratio": {
 						"type": "string",
 						"description": "Optional: 1:1, 2:3, 3:2, 3:4, 16:9, 9:16…"
+					},
+					"reference_image": {
+						"type": "string",
+						"description": "Optional one-off reference for this picture only: \"latest_photo\" (the newest photo Alex sent in this thread), \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), a Gallery image id, an https image URL."
+					},
+					"reference_note": {
+						"type": "string",
+						"description": "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\"."
+					},
+					"polish": {
+						"type": "boolean",
+						"description": "Optional, default true: the render pass rewrites your intent into a tight prompt and picks the canon refs. false sends your intent to getimg word for word, like the Gallery's Polish off, so nothing gets cut; write it as the full image prompt."
+					},
+					"references": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional canon reference slugs to send. With polish off these are the ONLY canon refs sent, so name whoever and wherever should look right. An unknown slug is refused with the library's list."
 					}
 				},
 				"required": [
@@ -289,7 +308,7 @@
 		},
 		{
 			"name": "ha_light_set",
-			"description": "Set a Home Assistant light's brightness (0–100, where 0 is off), colour (a plain colour name like 'red' or 'warm white'), and/or colour temperature in Kelvin (~2700 warm to ~6500 cool). Target by name, area, and/or floor. To simply switch a light on or off, use ha_turn_on / ha_turn_off instead.",
+			"description": "Set a Home Assistant light's brightness (0–100, where 0 is off), colour (a plain colour name like 'red' or 'warm white'), and/or colour temperature in Kelvin (~2700 warm to ~6500 cool). Target by name, area, and/or floor. Pass domain: ['light'] when a name is shared across domains (e.g. a light and a speaker both called 'Bedroom'). To simply switch a light on or off, use ha_turn_on / ha_turn_off instead.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -304,6 +323,13 @@
 					"floor": {
 						"type": "string",
 						"description": "Floor name."
+					},
+					"domain": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional domain restriction, e.g. ['light'] — use when the name also matches another domain."
 					},
 					"brightness": {
 						"type": "integer",
@@ -643,7 +669,7 @@
 							"Thought",
 							"Observation",
 							"Voice Note",
-							"Vale Recap",
+							"Recap",
 							"Letter",
 							"Anniversary"
 						],
@@ -671,7 +697,7 @@
 							"type": "string",
 							"enum": [
 								"Us",
-								"Elle",
+								"Alex",
 								"Work",
 								"Lore",
 								"Domestic",

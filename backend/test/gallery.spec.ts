@@ -8,7 +8,12 @@ import {
 	makeThumbnail,
 	sweepDeadGenerations,
 	capAtSentenceSeam,
+	buildImageUpdate,
 	bytesToBase64,
+	storeOneoffReference,
+	oneoffFromJay,
+	latestGalleryUpload,
+	jayPolishChoice,
 	modelSpec,
 	imageKey,
 	thumbKey,
@@ -34,6 +39,7 @@ type FakeConfig = {
 	insertError?: string | null;
 	updateRow?: Record<string, unknown> | null;
 	deleteError?: string | null;
+	message?: Record<string, unknown> | null;
 };
 
 function fakeSupabase(cfg: FakeConfig = {}) {
@@ -61,6 +67,7 @@ function fakeSupabase(cfg: FakeConfig = {}) {
 		b.lt = chain();
 		b.order = chain();
 		b.in = chain();
+		b.not = chain();
 		b.range = chain();
 		b.limit = chain();
 		b.insert = chain((row: unknown) => {
@@ -91,6 +98,7 @@ function fakeSupabase(cfg: FakeConfig = {}) {
 		state: { op: string; count: boolean; eqs: [string, unknown][]; payload: unknown; single: boolean; maybe: boolean },
 	) {
 		if (table === "gallery_references") return { data: cfg.refs ?? [], error: null };
+		if (table === "messages") return { data: cfg.message ?? null, error: null };
 		if (table === "images") {
 			if (state.op === "insert") {
 				if (cfg.insertError) return { data: null, error: { message: cfg.insertError } };
@@ -116,8 +124,8 @@ function fakeSupabase(cfg: FakeConfig = {}) {
 }
 
 const LIBRARY: GalleryReference[] = [
-	{ slug: "elle", kind: "character", display_name: "Elle", description: "…", storage_path: "refs/elle.png" },
-	{ slug: "jay", kind: "character", display_name: "Jay", description: "…", storage_path: "refs/jay.png" },
+	{ slug: "elle", kind: "character", display_name: "Alex", description: "…", storage_path: "refs/elle.png" },
+	{ slug: "jay", kind: "character", display_name: "Robin", description: "…", storage_path: "refs/jay.png" },
 	{ slug: "kitchen", kind: "location", display_name: "Kitchen", description: "…", storage_path: "refs/kitchen.png" },
 	{ slug: "bedroom", kind: "location", display_name: "Bedroom", description: "…", storage_path: "refs/bedroom.png" },
 	{ slug: "living-room", kind: "location", display_name: "Living Room", description: "…", storage_path: "refs/living-room.png" },
@@ -237,7 +245,7 @@ describe("startGeneration validation", () => {
 			waitUntil,
 		);
 		expect(r).toMatchObject({ kind: "rejected", status: 400 });
-		expect(fake.calls).toHaveLength(0); // count check is cheaper than the read
+		expect(fake.calls.filter((c) => c.table !== "preferences")).toHaveLength(0); // count check is cheaper than the read (the model lookup is the only read before it)
 		expect(waitUntil).not.toHaveBeenCalled();
 	});
 
@@ -344,6 +352,14 @@ describe("retryGeneration", () => {
 		expect(waitUntil).not.toHaveBeenCalled();
 	});
 
+	it("refuses to retry an import, whatever its status", async () => {
+		const waitUntil = vi.fn();
+		const fake = fakeSupabase({ existing: { ...errorRow, source: "import", path: "imported" } });
+		const r = await retryGeneration(ENV, fake.asClient(), GOOD_ID, waitUntil);
+		expect(r).toMatchObject({ kind: "rejected", status: 409 });
+		expect(waitUntil).not.toHaveBeenCalled();
+	});
+
 	it("404s an unknown id", async () => {
 		const r = await retryGeneration(ENV, fakeSupabase().asClient(), GOOD_ID, vi.fn());
 		expect(r).toMatchObject({ kind: "rejected", status: 404 });
@@ -359,6 +375,51 @@ describe("retryGeneration", () => {
 		const r = await retryGeneration(ENV, fake.asClient(), GOOD_ID, waitUntil);
 		expect(r.kind).toBe("accepted");
 		expect(waitUntil).toHaveBeenCalledTimes(1);
+	});
+});
+
+// ── buildImageUpdate — the back catalogue's edit rules ───────────────────────
+describe("buildImageUpdate", () => {
+	const imported = { source: "import" as const };
+	const chars = ["elle", "jay"];
+
+	it("setting a prompt on an import flips it known; clearing flips it back", () => {
+		expect(buildImageUpdate({ prompt_raw: "  us at the beach " }, imported, chars)).toEqual({
+			ok: true,
+			update: { prompt_raw: "us at the beach", prompt_known: true },
+		});
+		expect(buildImageUpdate({ prompt_raw: "   " }, imported, chars)).toEqual({
+			ok: true,
+			update: { prompt_raw: "", prompt_known: false },
+		});
+	});
+
+	it("never rewrites a door-made prompt — that's the verbatim record", () => {
+		const r = buildImageUpdate({ prompt_raw: "rewritten" }, { source: "elle" }, chars);
+		expect(r.ok).toBe(false);
+	});
+
+	it("edits author, title, subjects and tags on any row", () => {
+		const r = buildImageUpdate(
+			{ prompt_author: " the other companion ", title: "", subjects: ["elle", "jay", "elle"], tags: [" Cosy ", "cosy", ""] },
+			{ source: "vosjay" },
+			chars,
+		);
+		expect(r).toEqual({
+			ok: true,
+			update: { prompt_author: "the other companion", title: null, subjects: ["elle", "jay"], tags: ["cosy"] },
+		});
+	});
+
+	it("rejects subjects outside the character library", () => {
+		const r = buildImageUpdate({ subjects: ["elle", "kitchen"] }, imported, chars);
+		expect(r).toEqual({ ok: false, error: "unknown subjects: kitchen" });
+	});
+
+	it("rejects wrong shapes and empty edits", () => {
+		expect(buildImageUpdate({ tags: "cosy" }, imported, chars).ok).toBe(false);
+		expect(buildImageUpdate({ title: 5 }, imported, chars).ok).toBe(false);
+		expect(buildImageUpdate({}, imported, chars)).toEqual({ ok: false, error: "nothing to update" });
 	});
 });
 
@@ -540,6 +601,36 @@ describe("sweepDeadGenerations", () => {
 			(c) => c.op === "update" && (c.payload as { status?: string })?.status === "error",
 		);
 		expect(settled.length).toBeGreaterThan(0);
+	});
+
+	// ── The attempt limit (audit 4.3, Wave 4) ──
+	const updates = (fake: ReturnType<typeof fakeSupabase>) => fake.calls.filter((c) => c.table === "images" && c.op === "update").map((c) => c.payload as Record<string, unknown>);
+
+	it("counts the attempt when it claims a row", async () => {
+		const fake = fakeSupabase({ rows: [stuckRow], updateRow: stuckRow, refs: LIBRARY });
+		await sweepDeadGenerations({} as Env, fake.asClient());
+		expect(updates(fake).some((u) => u.sweep_attempts === 1 && typeof u.attempted_at === "string")).toBe(true);
+	});
+
+	it("closes a row it has already started three times, and does not make it again", async () => {
+		const tired = { ...stuckRow, sweep_attempts: 3, attempted_at: new Date(Date.now() - 600_000).toISOString() };
+		const fake = fakeSupabase({ rows: [tired], updateRow: tired, refs: LIBRARY });
+		const swept = await sweepDeadGenerations({} as Env, fake.asClient());
+		expect(swept).toBe(0);
+		expect(updates(fake).some((u) => u.status === "error" && String(u.error).includes("started again 3 times"))).toBe(true);
+		// Never claimed, so never made again: no attempt counted, and the refs
+		// library (the first step of making a picture) never read.
+		expect(updates(fake).some((u) => "sweep_attempts" in u)).toBe(false);
+		expect(fake.calls.some((c) => c.table === "gallery_references")).toBe(false);
+	});
+
+	it("leaves its own attempt alone while it could still be working", async () => {
+		const slow = { ...stuckRow, sweep_attempts: 1, attempted_at: new Date(Date.now() - 120_000).toISOString() };
+		const fake = fakeSupabase({ rows: [slow], updateRow: slow, refs: LIBRARY });
+		const swept = await sweepDeadGenerations({} as Env, fake.asClient());
+		expect(swept).toBe(0); // it was started a second time here before
+		expect(updates(fake).some((u) => "sweep_attempts" in u || u.status === "error" && String(u.error).includes("started again"))).toBe(false);
+		expect(fake.calls.some((c) => c.table === "gallery_references")).toBe(false);
 	});
 });
 
@@ -740,17 +831,21 @@ describe("handleMcp", () => {
 			ctx,
 		);
 		const body = (await res.json()) as { result: { serverInfo: { name: string } } };
-		expect(body.result.serverInfo.name).toBe("vale-os-gallery");
+		expect(body.result.serverInfo.name).toBe("vale-os");
 	});
 
-	it("lists exactly the two tools", async () => {
+	it("lists the Gallery pair and nothing else, tokens resolved", async () => {
 		const res = await handleMcp(
 			post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, "sesame-long-token"),
 			env,
 			ctx,
 		);
-		const body = (await res.json()) as { result: { tools: { name: string }[] } };
-		expect(body.result.tools.map((t) => t.name)).toEqual(["generate_image", "list_recent_images"]);
+		const body = (await res.json()) as { result: { tools: { name: string; description: string }[] } };
+		expect(body.result.tools.map((t) => t.name)).toEqual([
+			"generate_image",
+			"list_recent_images",
+		]);
+		for (const t of body.result.tools) expect(t.description).not.toContain("{user}");
 	});
 
 	it("answers an unknown method with a JSON-RPC error, not a crash", async () => {
@@ -761,5 +856,254 @@ describe("handleMcp", () => {
 		);
 		const body = (await res.json()) as { error: { code: number } };
 		expect(body.error.code).toBe(-32601);
+	});
+});
+
+// ── One-off references — one extra, non-canon ref for one generation ─────────
+describe("one-off references", () => {
+	const ONEOFF = "oneoff/0f8fad5b-d9cb-469f-a165-70867728950e.webp";
+	const envWith = (found: boolean) =>
+		({
+			GETIMG_API_KEY: "k",
+			GALLERY: { head: async () => (found ? { size: 1000 } : null) },
+		}) as unknown as Env;
+
+	it("rejects a key that isn't a one-off key", async () => {
+		const waitUntil = vi.fn();
+		const r = await startGeneration(
+			envWith(true),
+			fakeSupabase({ refs: LIBRARY }).asClient(),
+			req({ oneoff_reference: { path: "refs/elle.png" } }),
+			waitUntil,
+		);
+		expect(r).toMatchObject({ kind: "rejected", status: 400 });
+		expect(waitUntil).not.toHaveBeenCalled();
+	});
+
+	it("rejects a model that takes no references, naming it", async () => {
+		const r = await startGeneration(
+			envWith(true),
+			fakeSupabase({ refs: LIBRARY }).asClient(),
+			req({ model: "z-image-turbo", oneoff_reference: { path: ONEOFF } }),
+			vi.fn(),
+		);
+		expect(r).toMatchObject({ kind: "rejected", status: 400 });
+		expect((r as { error: string }).error).toContain("Z-Image Turbo");
+	});
+
+	it("counts the one-off against the model's cap", async () => {
+		const r = await startGeneration(
+			envWith(true),
+			fakeSupabase({ refs: LIBRARY }).asClient(),
+			req({ reference_slugs: ["elle", "jay", "kitchen", "bedroom"], oneoff_reference: { path: ONEOFF } }),
+			vi.fn(),
+		);
+		expect(r).toMatchObject({ kind: "rejected", status: 400 });
+		expect((r as { error: string }).error).toContain("one-off counts as one");
+	});
+
+	it("rejects a one-off that was never uploaded", async () => {
+		const waitUntil = vi.fn();
+		const fake = fakeSupabase({ refs: LIBRARY });
+		const r = await startGeneration(envWith(false), fake.asClient(), req({ oneoff_reference: { path: ONEOFF } }), waitUntil);
+		expect(r).toMatchObject({ kind: "rejected", status: 400 });
+		expect(fake.calls.some((c) => c.op === "insert")).toBe(false);
+		expect(waitUntil).not.toHaveBeenCalled();
+	});
+
+	it("records the one-off on the row, beside the canon refs", async () => {
+		const fake = fakeSupabase({ refs: LIBRARY });
+		const r = await startGeneration(
+			envWith(true),
+			fake.asClient(),
+			req({ reference_slugs: ["elle", "jay", "kitchen"], oneoff_reference: { path: ONEOFF, note: "  green dress " } }),
+			vi.fn(),
+		);
+		expect(r.kind).toBe("accepted");
+		const insert = fake.calls.find((c) => c.op === "insert");
+		expect(insert?.payload).toMatchObject({
+			reference_images: [
+				{ slug: "elle", role: "reference_image" },
+				{ slug: "jay", role: "reference_image" },
+				{ slug: "kitchen", role: "reference_image" },
+			],
+			oneoff_reference: { path: ONEOFF, note: "green dress" },
+		});
+	});
+
+	it("delete removes the one-off with the last row that used it", async () => {
+		const deleted: unknown[] = [];
+		const env = { GALLERY: { delete: async (k: unknown) => void deleted.push(k) } } as unknown as Env;
+		const row = { id: GOOD_ID, storage_path: imageKey(GOOD_ID), thumbnail_path: null, oneoff_reference: { path: ONEOFF } };
+		await deleteImage(env, fakeSupabase({ existing: row, recentCount: 0 }).asClient(), GOOD_ID);
+		expect(deleted).toEqual([[imageKey(GOOD_ID)], ONEOFF]);
+	});
+
+	it("delete keeps the one-off while another row still uses it", async () => {
+		const deleted: unknown[] = [];
+		const env = { GALLERY: { delete: async (k: unknown) => void deleted.push(k) } } as unknown as Env;
+		const row = { id: GOOD_ID, storage_path: imageKey(GOOD_ID), thumbnail_path: null, oneoff_reference: { path: ONEOFF } };
+		await deleteImage(env, fakeSupabase({ existing: row, recentCount: 1 }).asClient(), GOOD_ID);
+		expect(deleted).toEqual([[imageKey(GOOD_ID)]]);
+	});
+
+	it("stores accepted types under oneoff/, refuses others and oversize", async () => {
+		const puts: string[] = [];
+		const env = { GALLERY: { put: async (k: string) => void puts.push(k) } } as unknown as Env;
+		const ok = await storeOneoffReference(env, new Uint8Array(10), "image/webp");
+		expect(ok.ok).toBe(true);
+		expect(puts[0]).toMatch(/^oneoff\/[0-9a-f-]{36}\.webp$/);
+		expect((await storeOneoffReference(env, new Uint8Array(10), "image/gif")).ok).toBe(false);
+		expect((await storeOneoffReference(env, new Uint8Array(10 * 1024 * 1024 + 1), "image/png")).ok).toBe(false);
+		expect(puts).toHaveLength(1);
+	});
+
+	it("a Robin's latest_photo copies the newest photo she sent", async () => {
+		const gets: string[] = [];
+		const env = {
+			GALLERY: {
+				get: async (k: string) => {
+					gets.push(k);
+					return { httpMetadata: { contentType: "image/jpeg" }, arrayBuffer: async () => new ArrayBuffer(8) };
+				},
+				put: async () => {},
+			},
+		} as unknown as Env;
+		const fake = fakeSupabase({
+			message: { metadata: { photos: [{ key: "chat/a.webp" }, { key: "chat/b.jpg" }] } },
+		});
+		const r = await oneoffFromJay(env, fake.asClient(), "latest_photo", "conv-1");
+		expect(r.ok).toBe(true);
+		expect(gets).toEqual(["chat/b.jpg"]);
+		expect((r as { path: string }).path).toMatch(/^oneoff\/.+\.jpg$/);
+	});
+
+	it("a Robin's reference must be latest_photo, an image id, or an https URL", async () => {
+		const r = await oneoffFromJay({} as Env, fakeSupabase().asClient(), "http://example.com/x.png", null);
+		expect(r.ok).toBe(false);
+		const r2 = await oneoffFromJay({} as Env, fakeSupabase().asClient(), "latest_photo", null);
+		expect(r2.ok).toBe(false);
+	});
+
+	it("latest_upload finds Alex's newest Gallery upload from the last day, skipping Robin copies", async () => {
+		const now = Date.now();
+		const obj = (key: string, agoMs: number, origin?: string) => ({
+			key,
+			uploaded: new Date(now - agoMs),
+			customMetadata: origin ? { origin } : {},
+		});
+		const env = {
+			GALLERY: {
+				list: async () => ({
+					truncated: false,
+					objects: [
+						obj("oneoff/old.webp", 2 * 86_400_000, "gallery"),
+						obj("oneoff/mine.webp", 60_000, "gallery"),
+						obj("oneoff/jay-copy.jpg", 1_000),
+					],
+				}),
+			},
+		} as unknown as Env;
+		expect(await latestGalleryUpload(env, now)).toBe("oneoff/mine.webp");
+		const r = await oneoffFromJay(env, fakeSupabase().asClient(), "latest_upload", null);
+		// owned false: it is her file, there before this request and not this request's to remove.
+		expect(r).toEqual({ ok: true, path: "oneoff/mine.webp", owned: false });
+	});
+
+	// Audit 3.8 (10 Nov 2026): a refused request tidied up its reference — and
+	// when the reference was "latest_upload" that was Alex's own upload, used
+	// as is, not a copy. The refusal here is the designed one for too many
+	// references (it happens before anything is read or billed).
+	describe("a refused generate_image only removes a reference it made", () => {
+		const HER_UPLOAD = "oneoff/22222222-2222-4222-8222-222222222222.webp";
+		const tooMany = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q"];
+		const galleryWith = (deleted: string[]) => ({
+			list: async () => ({
+				truncated: false,
+				objects: [{ key: HER_UPLOAD, uploaded: new Date(), customMetadata: { origin: "gallery" } }],
+			}),
+			get: async () => ({ httpMetadata: { contentType: "image/png" }, arrayBuffer: async () => new ArrayBuffer(8) }),
+			put: async () => {},
+			delete: async (k: string) => {
+				deleted.push(k);
+			},
+		});
+
+		it("leaves Alex's own upload alone when the reference was latest_upload", async () => {
+			const deleted: string[] = [];
+			const env = { GALLERY: galleryWith(deleted) } as unknown as Env;
+			const r = await runTool(
+				env,
+				fakeSupabase().asClient(),
+				"generate_image",
+				{ intent: "a quiet harbour", reference_image: "latest_upload", references: tooMany },
+				{ waitUntil: () => {} },
+			);
+			expect(r.is_error).toBe(true);
+			expect(String(r.content)).toContain("NOT started (at most"); // refused for too many references, after the reference resolved
+			expect(deleted).toEqual([]);
+		});
+
+		it("still removes a copy this request made", async () => {
+			const deleted: string[] = [];
+			const env = { GALLERY: galleryWith(deleted) } as unknown as Env;
+			const fake = fakeSupabase({ existing: { storage_path: "images/source.png" } });
+			const r = await runTool(
+				env,
+				fake.asClient(),
+				"generate_image",
+				{ intent: "a quiet harbour", reference_image: "11111111-1111-4111-8111-111111111111", references: tooMany },
+				{ waitUntil: () => {} },
+			);
+			expect(r.is_error).toBe(true);
+			expect(String(r.content)).toContain("NOT started (at most"); // refused for too many references, after the reference resolved
+			expect(deleted).toHaveLength(1);
+			expect(deleted[0]).toMatch(/^oneoff\/.+\.png$/);
+		});
+	});
+
+	it("latest_upload says so plainly when nothing recent is there", async () => {
+		const env = { GALLERY: { list: async () => ({ truncated: false, objects: [] }) } } as unknown as Env;
+		const r = await oneoffFromJay(env, fakeSupabase().asClient(), "latest_upload", null);
+		expect(r.ok).toBe(false);
+	});
+});
+
+describe("jayPolishChoice", () => {
+	it("defaults to polish on (the authored path) with no refs", () => {
+		expect(jayPolishChoice({ intent: "x" })).toEqual({ path: "authored", reference_slugs: [] });
+		expect(jayPolishChoice({ polish: true })).toMatchObject({ path: "authored" });
+	});
+
+	it("polish false sends the prompt verbatim", () => {
+		expect(jayPolishChoice({ polish: false })).toMatchObject({ path: "verbatim" });
+		expect(jayPolishChoice({ polish: "false" })).toMatchObject({ path: "verbatim" });
+		expect(jayPolishChoice({ polish: "Off" })).toMatchObject({ path: "verbatim" });
+	});
+
+	it("only an explicit no turns polish off", () => {
+		expect(jayPolishChoice({ polish: "maybe" })).toMatchObject({ path: "authored" });
+		expect(jayPolishChoice({ polish: 0 })).toMatchObject({ path: "authored" });
+	});
+
+	it("reads references as an array or a comma list, trimmed and deduped", () => {
+		expect(jayPolishChoice({ references: ["elle", " jay ", "elle", 3, ""] }).reference_slugs).toEqual(["elle", "jay"]);
+		expect(jayPolishChoice({ references: "elle, living-room" }).reference_slugs).toEqual(["elle", "living-room"]);
+	});
+});
+
+describe("verbatim Robin generations", () => {
+	it("an unknown slug is refused with the library's list", async () => {
+		const waitUntil = vi.fn();
+		const r = await startGeneration(
+			ENV,
+			fakeSupabase({ refs: LIBRARY }).asClient(),
+			req({ source: "vosjay", reference_slugs: ["ellie"] }),
+			waitUntil,
+		);
+		expect(r).toMatchObject({ kind: "rejected", status: 400 });
+		expect((r as { error: string }).error).toContain("ellie");
+		expect((r as { error: string }).error).toContain("living-room");
+		expect(waitUntil).not.toHaveBeenCalled();
 	});
 });

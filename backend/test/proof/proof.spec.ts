@@ -7,12 +7,13 @@
  * differently. If that was the point, say so in the pull request.
  */
 import { createClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import worker from "../../src/index";
 import { buildToolContext, residentDefinitions, resolveDefinitions, runTool, searchTools } from "../../src/tools";
 import { buildSystemPrompt } from "../../src/prompt";
+import { settleHere } from "../../src/house-place";
 import { PATHS } from "./routes";
-import { MCP_TOKEN, UUID, cookies, ctx, houseEnv, letGo, standStill } from "./house";
+import { MCP_TOKEN, PROFILE, UUID, cookies, ctx, houseEnv, letGo, standStill } from "./house";
 
 let house: ReturnType<typeof standStill>;
 let cookie: Awaited<ReturnType<typeof cookies>>;
@@ -21,6 +22,8 @@ beforeAll(async () => {
 	cookie = await cookies();
 });
 afterAll(letGo);
+// at-home.ts settles a house for every test; this one reads its own from the database.
+beforeEach(() => settleHere(PROFILE, Infinity));
 
 const photo = (name: string) => `./snapshots/${name}`;
 const pretty = (v: unknown) => `${JSON.stringify(v, null, "\t")}\n`;
@@ -38,7 +41,8 @@ const ask = (method: string, path: string, headers: Record<string, string> = {},
 		ctx,
 	);
 const read = async (res: Response) => {
-	const text = await res.text();
+	// The connector's client_id is a name inside a protocol, and no news here.
+	const text = (await res.text()).replace(/("client_id":)"[^"]+"/, '$1"the connector"');
 	try {
 		return JSON.parse(text) as Record<string, unknown>;
 	} catch {

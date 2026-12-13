@@ -5,6 +5,8 @@ import {
 	updateMemory,
 	createMemory,
 	importMemories,
+	listMemories,
+	embedMissing,
 } from "../src/fusebox-memories";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -180,5 +182,108 @@ describe("importMemories - per-row failures, never fatal", () => {
 		const { db } = memoriesDb(null);
 		const result = await importMemories(ENV, db, { not: "an array" });
 		expect(result.ok).toBe(false);
+	});
+});
+
+// ── Memories with no embedding (audit 3.13, 10 Nov 2026) ─────────────────────
+// A non-core memory is only ever found by similarity to its vector, so a row
+// with no vector can never be recalled — and nothing errors. Thirteen live rows
+// were like that. The list now says so, and embedMissing gives them one.
+
+type Row = Record<string, unknown>;
+
+/** A small in-memory memories table: select / update with eq, is, order, limit. */
+function memoryTable(rows: Row[]) {
+	const from = () => {
+		const filters: Array<(r: Row) => boolean> = [];
+		let patch: Row | null = null;
+		let cap = Infinity;
+		const run = () => {
+			const hit = rows.filter((r) => filters.every((f) => f(r)));
+			if (patch) for (const r of hit) Object.assign(r, patch);
+			return { data: hit.slice(0, cap).map((r) => ({ ...r })), error: null };
+		};
+		const b: Record<string, unknown> = {
+			select: () => b,
+			update: (p: Row) => ((patch = p), b),
+			eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
+			is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),
+			or: () => b,
+			order: () => b,
+			limit: (n: number) => ((cap = n), b),
+			then: (resolve: (v: unknown) => unknown) => Promise.resolve(resolve(run())),
+		};
+		return b;
+	};
+	return { from } as unknown as SupabaseClient;
+}
+
+const mem = (id: string, over: Row = {}): Row => ({
+	id,
+	title: `Title ${id}`,
+	content: `Content ${id}`,
+	type: "canon",
+	category: "lore",
+	tags: [],
+	core: false,
+	active: true,
+	entry_date: null,
+	created_at: "2026-06-01T00:00:00Z",
+	updated_at: "2026-06-01T00:00:00Z",
+	embedding: null,
+	...over,
+});
+
+describe("memories with no embedding", () => {
+	it("the list marks each row and counts every missing one, whatever the filter", async () => {
+		const rows = [mem("a", { embedding: "[0.1]" }), mem("b"), mem("c", { active: false })];
+		const out = await listMemories(memoryTable(rows), { active: "active" });
+		expect(out.ok).toBe(true);
+		if (!out.ok) return;
+		expect(out.memories.map((m) => [(m as Row).id, (m as Row).has_embedding])).toEqual([
+			["a", true],
+			["b", false],
+		]);
+		expect(out.missing_embeddings).toBe(2); // b, and archived c — not in this list, still unfindable
+		// The vector itself is never sent to the panel.
+		expect(Object.keys(out.memories[0])).toContain("has_embedding");
+	});
+
+	it("embedMissing embeds title + content and writes ONLY the vector", async () => {
+		const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ embedding: [0.1, 0.2] }), { status: 200 }));
+		vi.stubGlobal("fetch", fetchSpy);
+		const rows = [mem("a", { embedding: "[0.9]" }), mem("b"), mem("c", { active: false })];
+		const out = await embedMissing(ENV, memoryTable(rows));
+		expect(out).toEqual({ ok: true, report: { embedded: 2, failed: [], remaining: 0 } });
+		expect(rows.map((r) => r.embedding)).toEqual(["[0.9]", "[0.1,0.2]", "[0.1,0.2]"]); // a kept its own
+		expect(rows[1]).toMatchObject({ title: "Title b", content: "Content b", updated_at: "2026-06-01T00:00:00Z" });
+		// The same text every other path embeds: title, newline, content.
+		const sent = fetchSpy.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).text);
+		expect(sent.sort()).toEqual(["Title b\nContent b", "Title c\nContent c"]);
+	});
+
+	it("a row that fails is reported and left alone; the rest still get theirs", async () => {
+		let n = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => (++n === 1 ? new Response("embedder on fire", { status: 500 }) : new Response(JSON.stringify({ embedding: [0.3] }), { status: 200 }))),
+		);
+		const rows = [mem("a"), mem("b")];
+		const out = await embedMissing(ENV, memoryTable(rows));
+		expect(out.ok).toBe(true);
+		if (!out.ok) return;
+		expect(out.report.embedded).toBe(1);
+		expect(out.report.failed).toHaveLength(1);
+		expect(out.report.failed[0].error).toContain("embed 500");
+		expect(out.report.remaining).toBe(1);
+		expect(rows.filter((r) => r.embedding === null)).toHaveLength(1);
+	});
+
+	it("does nothing, and says so, when every memory already has one", async () => {
+		const fetchSpy = vi.fn();
+		vi.stubGlobal("fetch", fetchSpy);
+		const out = await embedMissing(ENV, memoryTable([mem("a", { embedding: "[0.1]" })]));
+		expect(out).toEqual({ ok: true, report: { embedded: 0, failed: [], remaining: 0 } });
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });

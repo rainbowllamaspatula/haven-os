@@ -8,7 +8,7 @@ import {
 } from "../src/config";
 
 const GOOD_REGISTRY = {
-	scene_lights: ["Living Room Light Bar", "Bookcase", "TV Strip"],
+	scene_lights: ["Lamp", "Shelf Lamp", "Window"],
 	scenes: [
 		{ name: "Off", icon: "ti-bulb-off", values: [0, 0, 0] },
 		{ name: "Movie", icon: "ti-movie", values: [30, 15, 0] },
@@ -28,69 +28,17 @@ const GOOD_MAPPINGS = {
 };
 
 describe("validateHearthRegistry", () => {
-	it("accepts the seeded shape", () => {
+	it("accepts a well-formed registry and keeps Goodnight only", () => {
 		const v = validateHearthRegistry(GOOD_REGISTRY);
 		expect(v.ok).toBe(true);
+		// Phase 4 (7 Nov 2026): the brightness-row scenes retired; an old row's
+		// scene_lights / scenes are read past and dropped on the next save.
+		if (v.ok) expect(v.registry).toEqual({ goodnight: { light: "Bedroom", brightness: 20 } });
 	});
 
-	it("ties scene arity to the light count — the invariant that keeps setScene sane", () => {
-		const v = validateHearthRegistry({
-			...GOOD_REGISTRY,
-			scenes: [{ name: "Movie", icon: "ti-movie", values: [30, 15] }], // 2 values, 3 lights
-		});
-		expect(v.ok).toBe(false);
-		if (!v.ok) expect(v.error).toContain('"Movie"');
-	});
-
-	it("rejects out-of-range brightness values", () => {
-		const v = validateHearthRegistry({
-			...GOOD_REGISTRY,
-			scenes: [{ name: "Ambient", icon: "ti-flame", values: [45, 60, 120] }],
-		});
-		expect(v.ok).toBe(false);
-	});
-
-	it("scenes are fully config: arbitrary names welcome, duplicates and blanks refused", () => {
-		const reading = validateHearthRegistry({
-			...GOOD_REGISTRY,
-			scenes: [...GOOD_REGISTRY.scenes, { name: "Reading", icon: "ti-book", values: [10, 80, 0] }],
-		});
-		expect(reading.ok).toBe(true);
-		if (reading.ok) expect(reading.registry.scenes.map((s) => s.name)).toContain("Reading");
-		expect(
-			validateHearthRegistry({
-				...GOOD_REGISTRY,
-				scenes: [
-					{ name: "Movie", icon: "ti-movie", values: [1, 1, 1] },
-					{ name: "movie", icon: "ti-movie", values: [2, 2, 2] }, // case-insensitive dupe
-				],
-			}).ok,
-		).toBe(false);
-		expect(
-			validateHearthRegistry({
-				...GOOD_REGISTRY,
-				scenes: [{ name: "  ", icon: "ti-bulb", values: [0, 0, 0] }],
-			}).ok,
-		).toBe(false);
-	});
-
-	it("a dodgy icon falls back to ti-bulb instead of failing the save", () => {
-		const v = validateHearthRegistry({
-			...GOOD_REGISTRY,
-			scenes: [{ name: "Weird", icon: "javascript:alert(1)", values: [0, 0, 0] }],
-		});
+	it("needs no scenes any more", () => {
+		const v = validateHearthRegistry({ goodnight: { light: "Bedroom", brightness: 20 } });
 		expect(v.ok).toBe(true);
-		if (v.ok) expect(v.registry.scenes[0].icon).toBe("ti-bulb");
-	});
-
-	it("rejects duplicate and empty light names", () => {
-		expect(
-			validateHearthRegistry({
-				...GOOD_REGISTRY,
-				scene_lights: ["Bookcase", "Bookcase", "TV Strip"],
-			}).ok,
-		).toBe(false);
-		expect(validateHearthRegistry({ ...GOOD_REGISTRY, scene_lights: [] }).ok).toBe(false);
 	});
 
 	it("requires a goodnight light and a sane brightness", () => {
@@ -175,7 +123,7 @@ describe("validateAudioRoster", () => {
 	it("holds the two-level shape: several speakers nest under one area (the VHS proof)", () => {
 		const v = validateAudioRoster({
 			...GOOD_AUDIO,
-			areas: [...GOOD_AUDIO.areas, { area: "Studio", speakers: ["Left Sonos", "Right Sonos"] }],
+			areas: [...GOOD_AUDIO.areas, { area: "Studio", speakers: ["Left speaker", "Right speaker"] }],
 		});
 		expect(v.ok).toBe(true);
 		if (v.ok) expect(v.audio.areas.find((a) => a.area === "Studio")?.speakers).toHaveLength(2);
