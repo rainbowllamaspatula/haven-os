@@ -1,0 +1,469 @@
+GET /api/setup/status
+    outside 200, in the house 200, Fuse Box open 200
+    → {"ok":true,"setup_required":false}
+POST /api/login
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false}
+GET /mcp
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Not authorised."}
+POST /mcp
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Not authorised."}
+PUT /mcp
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Not authorised."}
+PATCH /mcp
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Not authorised."}
+DELETE /mcp
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Not authorised."}
+GET /.well-known/oauth-protected-resource
+    outside 200, in the house 200, Fuse Box open 200
+    → {"resource":"https://haven.test/mcp","authorization_servers":["https://haven.test"],"bearer_methods_supported":["header"]}
+POST /.well-known/oauth-protected-resource
+    outside 200, in the house 200, Fuse Box open 200
+    → {"resource":"https://haven.test/mcp","authorization_servers":["https://haven.test"],"bearer_methods_supported":["header"]}
+PUT /.well-known/oauth-protected-resource
+    outside 200, in the house 200, Fuse Box open 200
+    → {"resource":"https://haven.test/mcp","authorization_servers":["https://haven.test"],"bearer_methods_supported":["header"]}
+PATCH /.well-known/oauth-protected-resource
+    outside 200, in the house 200, Fuse Box open 200
+    → {"resource":"https://haven.test/mcp","authorization_servers":["https://haven.test"],"bearer_methods_supported":["header"]}
+DELETE /.well-known/oauth-protected-resource
+    outside 200, in the house 200, Fuse Box open 200
+    → {"resource":"https://haven.test/mcp","authorization_servers":["https://haven.test"],"bearer_methods_supported":["header"]}
+GET /.well-known/oauth-authorization-server
+    outside 200, in the house 200, Fuse Box open 200
+    → {"issuer":"https://haven.test","authorization_endpoint":"https://haven.test/oauth/authorize","token_endpoint":"https://haven.test/oauth/token","registration_endpoint":"https://haven.test/oauth/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":[]}
+POST /.well-known/oauth-authorization-server
+    outside 200, in the house 200, Fuse Box open 200
+    → {"issuer":"https://haven.test","authorization_endpoint":"https://haven.test/oauth/authorize","token_endpoint":"https://haven.test/oauth/token","registration_endpoint":"https://haven.test/oauth/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":[]}
+PUT /.well-known/oauth-authorization-server
+    outside 200, in the house 200, Fuse Box open 200
+    → {"issuer":"https://haven.test","authorization_endpoint":"https://haven.test/oauth/authorize","token_endpoint":"https://haven.test/oauth/token","registration_endpoint":"https://haven.test/oauth/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":[]}
+PATCH /.well-known/oauth-authorization-server
+    outside 200, in the house 200, Fuse Box open 200
+    → {"issuer":"https://haven.test","authorization_endpoint":"https://haven.test/oauth/authorize","token_endpoint":"https://haven.test/oauth/token","registration_endpoint":"https://haven.test/oauth/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":[]}
+DELETE /.well-known/oauth-authorization-server
+    outside 200, in the house 200, Fuse Box open 200
+    → {"issuer":"https://haven.test","authorization_endpoint":"https://haven.test/oauth/authorize","token_endpoint":"https://haven.test/oauth/token","registration_endpoint":"https://haven.test/oauth/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":[]}
+POST /oauth/register
+    outside 201, in the house 201, Fuse Box open 201
+    → {"client_id":"vale-os-gallery","redirect_uris":[],"token_endpoint_auth_method":"none","grant_types":["authorization_code","refresh_token"],"response_types":["code"]}
+GET /oauth/authorize
+    outside 400, in the house 400, Fuse Box open 400
+    → redirect_uri not allowed
+POST /oauth/authorize
+    outside 400, in the house 400, Fuse Box open 400
+    → redirect_uri not allowed
+PUT /oauth/authorize
+    outside 400, in the house 400, Fuse Box open 400
+    → redirect_uri not allowed
+PATCH /oauth/authorize
+    outside 400, in the house 400, Fuse Box open 400
+    → redirect_uri not allowed
+DELETE /oauth/authorize
+    outside 400, in the house 400, Fuse Box open 400
+    → redirect_uri not allowed
+POST /oauth/token
+    outside 400, in the house 400, Fuse Box open 400
+    → {"error":"unsupported_grant_type"}
+GET /
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Lantern House</title><style id="decor"></style></head></html>
+      GET db.test/rest/v1/decor_theme_versions?select=id,name,tokens&is_active=eq.true
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+POST /
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+PUT /
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+PATCH /
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+DELETE /
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+GET /sw.js
+    outside 200, in the house 200, Fuse Box open 200
+    → 
+POST /sw.js
+    outside 200, in the house 200, Fuse Box open 200
+    → 
+PUT /sw.js
+    outside 200, in the house 200, Fuse Box open 200
+    → 
+PATCH /sw.js
+    outside 200, in the house 200, Fuse Box open 200
+    → 
+DELETE /sw.js
+    outside 200, in the house 200, Fuse Box open 200
+    → 
+GET /manifest.webmanifest
+    outside 200, in the house 200, Fuse Box open 200
+    → {"name":"Lantern House","short_name":"Lantern"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+POST /manifest.webmanifest
+    outside 200, in the house 200, Fuse Box open 200
+    → {"name":"Lantern House","short_name":"Lantern"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+PUT /manifest.webmanifest
+    outside 200, in the house 200, Fuse Box open 200
+    → {"name":"Lantern House","short_name":"Lantern"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+PATCH /manifest.webmanifest
+    outside 200, in the house 200, Fuse Box open 200
+    → {"name":"Lantern House","short_name":"Lantern"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+DELETE /manifest.webmanifest
+    outside 200, in the house 200, Fuse Box open 200
+    → {"name":"Lantern House","short_name":"Lantern"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+GET /assets/missing.js
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Lantern House</title><style id="decor"></style></head></html>
+      GET db.test/rest/v1/decor_theme_versions?select=id,name,tokens&is_active=eq.true
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+POST /assets/missing.js
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+PUT /assets/missing.js
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+PATCH /assets/missing.js
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+DELETE /assets/missing.js
+    outside 200, in the house 200, Fuse Box open 200
+    → <html><head><title>Haven OS</title><style id="decor"></style></head></html>
+POST /api/fusebox/login
+    outside 401, in the house 401, Fuse Box open 401
+    → {"ok":false,"error":"Wrong key.","locked":true}
+GET /api/fusebox/status
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"unlocked":true,"remaining_seconds":900}
+GET /api/fusebox/keys
+    outside 401, in the house 401, Fuse Box open 500
+    → {"ok":false,"error":"Secrets Store API answered 503."}
+      GET api.cloudflare.com/client/v4/accounts/account/secrets_store/stores/store/secrets?per_page=100
+PUT /api/fusebox/keys/NOTION_TOKEN
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"A new value is required."}
+POST /api/fusebox/keys/NOTION_TOKEN/test
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"detail":"Notion accepted the key."}
+      GET api.notion.com/v1/users/me
+      POST db.test/rest/v1/preferences?on_conflict=key {"key":"keys.health.NOTION_TOKEN","value":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":"Notion accepted the key."}}
+GET /api/fusebox/prompt
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"active":{"id":"11111111-1111-4111-8111-111111111111","content":"You are {companion}, {user}'s {companion_role}. You live in {house}.","created_at":"2026-12-13T14:10:00.000Z"},"versions":[{"id":"11111111-1111-4111-8111-111111111111","created_at":"2026-12-13T14:10:00.000Z","chars":68,"is_active":true}]}
+      GET db.test/rest/v1/prompt_versions?select=id,content,note,created_at,is_active&order=created_at.desc
+POST /api/fusebox/prompt
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"The prompt must not be empty."}
+GET /api/fusebox/prompt/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"version":{"id":"11111111-1111-4111-8111-111111111111","content":"You are {companion}, {user}'s {companion_role}. You live in {house}.","label":"The first one","is_active":true,"created_at":"2026-12-13T14:10:00.000Z"}}
+      GET db.test/rest/v1/prompt_versions?select=id,content,note,created_at,is_active&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/fusebox/prompt/11111111-1111-4111-8111-111111111111/restore
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true}
+      POST db.test/rest/v1/rpc/activate_prompt_version {"p_id":"11111111-1111-4111-8111-111111111111"}
+GET /api/fusebox/voice
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"voice_id":"voice","model_id":"eleven_v3"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.voice
+PUT /api/fusebox/voice
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Both voice_id and model_id are required."}
+POST /api/fusebox/voice/validate
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"valid":false,"detail":"ElevenLabs answered 503 — the key looks wrong or revoked."}
+      GET api.elevenlabs.io/v1/voices
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.voice
+GET /api/fusebox/identity
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"identity":{"house_name":"Lantern House","companion_name":"Robin","user_name":"Alex","companion_role":"partner","timezone":"Europe/London"}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+PUT /api/fusebox/identity
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"house_name is required (1-40 chars)"}
+GET /api/fusebox/memories
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"memories":[],"spine":{"core_count":0,"always_on_count":0,"approx_tokens":0}}
+      GET db.test/rest/v1/memories?select=id,type,category,title,content&active=eq.true&or=(core.eq.true,and(type.eq.daily,entry_date.gte.2026-12-06),and(type.eq.weekly,entry_date.gte.2026-11-15))&order=category.asc
+      GET db.test/rest/v1/memories?select=id,type,category,title,content,tags,core,active,entry_date,created_at,updated_at&active=eq.true&order=updated_at.desc.nullslast&limit=200
+      HEAD db.test/rest/v1/memories?select=id&active=eq.true&core=eq.true
+POST /api/fusebox/memories
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"title is required"}
+PUT /api/fusebox/memories/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"no such memory"}
+      GET db.test/rest/v1/memories?select=id,title,content,type,category,tags,entry_date,core,active&id=eq.11111111-1111-4111-8111-111111111111
+DELETE /api/fusebox/memories/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true}
+      DELETE db.test/rest/v1/memories?id=eq.11111111-1111-4111-8111-111111111111
+POST /api/fusebox/memories/import
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Import expects a non-empty JSON array of memory rows."}
+GET /api/fusebox/references
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"references":[]}
+      GET db.test/rest/v1/gallery_references?select=id,slug,kind,display_name,description,storage_path,active,created_at&order=kind.asc,slug.asc
+POST /api/fusebox/references
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Body must be multipart form data."}
+PUT /api/fusebox/references/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"nothing to update"}
+DELETE /api/fusebox/references/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"no such reference"}
+      GET db.test/rest/v1/gallery_references?select=storage_path&id=eq.11111111-1111-4111-8111-111111111111
+GET /api/fusebox/hearth
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"registry":{"scene_lights":["Lamp","Shelf"],"scenes":[{"name":"Film night","icon":"ti-movie","values":[30,0]},{"name":"Reading","icon":"ti-book","values":[80,40]}],"goodnight":{"light":"Lamp","brightness":20}}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+PUT /api/fusebox/hearth
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"scene_lights needs 1-10 light names"}
+GET /api/fusebox/hearth/available
+    outside 401, in the house 401, Fuse Box open 502
+    → {"ok":false,"error":"Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+GET /api/fusebox/hearth/vacuums
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"vacuums":[{"name":"Robo","areas":["Kitchen","Hallway"]}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.vacuums
+PUT /api/fusebox/hearth/vacuums
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"vacuums needs 1-4 entries"}
+GET /api/fusebox/hearth/audio
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"audio":{"everywhere":null,"areas":[{"area":"Kitchen","speakers":["Kitchen speaker"]}]}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.audio
+PUT /api/fusebox/hearth/audio
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"audio.areas needs 0-12 entries"}
+POST /api/fusebox/hearth/validate-area
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Missing area."}
+GET /api/fusebox/workshop
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"mappings":{"journal_ds":"11111111-2222-4222-8222-222222222222","projects_db":"22222222-2222-4222-8222-222222222222","projects_ds":"33333333-2222-4222-8222-222222222222","jayhq_page":"66666666-2222-4222-8222-222222222222","snugglezone_page":"77777777-2222-4222-8222-222222222222","tasks_ds":"44444444-2222-4222-8222-222222222222"}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
+PUT /api/fusebox/workshop
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"journal_ds must be a Notion id (uuid, dashes optional)"}
+GET /api/fusebox/workshop/databases
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"databases":[{"id":"33333333-2222-4222-8222-222222222222","title":"Projects"}]}
+      POST api.notion.com/v1/search {"filter":{"property":"object","value":"data_source"},"page_size":50}
+GET /api/fusebox/workshop/blocks
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"blocks":[{"name":"Reading","icon":"ti-book","sources":[{"data_source_id":"55555555-2222-4222-8222-222222222222","accent":"teal","properties":["Due","Tag"]}],"sort":{"property":"Due","direction":"asc"}}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.blocks
+PUT /api/fusebox/workshop/blocks
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"blocks must be an array of 0-8 entries"}
+GET /api/fusebox/workshop/schema
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Missing id."}
+GET /api/fusebox/workshop/schema?id=11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"properties":[{"name":"Due","type":"date","supported":true},{"name":"Tag","type":"multi_select","supported":true},{"name":"Sum","type":"formula","supported":false}]}
+      GET api.notion.com/v1/data_sources/11111111-1111-4111-8111-111111111111
+GET /api/fusebox/decor
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"versions":[],"registry":{"colors":[{"key":"bg","label":"App background","group":"Surfaces","neutral":{"dark":"#12100E","light":"#FAF4E9"}},{"key":"surface","label":"Chrome / header","group":"Surfaces","neutral":{"dark":"#1E1A16","light":"#FFFDF8"}},{"key":"surface-2","label":"Raised cards","group":"Surfaces","neutral":{"dark":"#2A241E","light":"#F2E9D8"}},{"key":"jay","label":"Robin's bubble","group":"Surfaces","neutral":{"dark":"#1E1A16","light":"#FFFDF8"}},{"key":"jay-border","label":"Robin's bubble border","group":"Surfaces","neutral":{"dark":"#322A22","light":"#E4D8C3"}},{"key":"bd","label":"Borders","group":"Surfaces","neutral":{"dark":"#322A22","light":"#E4D8C3"}},{"key":"d… (3614 letters)
+      GET db.test/rest/v1/decor_theme_versions?select=id,name,note,is_active,created_at&order=created_at.desc
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+POST /api/fusebox/decor
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Theme name must be 1-40 chars."}
+POST /api/fusebox/decor/import-parse
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Paste a token file first."}
+POST /api/fusebox/decor/deactivate
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true}
+      POST db.test/rest/v1/rpc/deactivate_decor {}
+GET /api/fusebox/decor/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 404
+    → {"ok":false,"error":"No such version."}
+      GET db.test/rest/v1/decor_theme_versions?select=id,name,note,is_active,created_at,tokens&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/fusebox/decor/11111111-1111-4111-8111-111111111111/activate
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true}
+      POST db.test/rest/v1/rpc/activate_decor_version {"p_id":"11111111-1111-4111-8111-111111111111"}
+GET /api/decor/active
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"active":null,"css":null}
+      GET db.test/rest/v1/decor_theme_versions?select=id,name,tokens&is_active=eq.true
+POST /api/message
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"No message to reply to."}
+GET /api/history
+    outside 401, in the house 500, Fuse Box open 500
+    → {"ok":false,"error":"room lookup failed: JSON object requested, multiple (or no) rows returned"}
+      GET db.test/rest/v1/rooms?select=id&name=eq.front_room
+POST /api/chat/photos
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Body must be multipart form data."}
+GET /api/chat/photo/chat/11111111-1111-4111-8111-111111111111.jpg
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such photo."}
+GET /api/voice/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such voice note."}
+POST /api/voice/say
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Missing message_id."}
+POST /api/gallery/generate
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"id and prompt must be strings."}
+GET /api/gallery/images
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"images":[]}
+      GET db.test/rest/v1/images?select=*&order=created_at.desc.nullslast,id.asc&offset=0&limit=100
+GET /api/gallery/references
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"references":[],"models":[{"id":"gemini-3-1-flash-image","label":"Nano Banana 2","aspectRatios":["1:1","2:3","3:2","3:4","4:3","9:16","16:9","21:9"],"resolutions":["1K","2K","4K"],"maxRefs":4},{"id":"gemini-3-1-flash-lite-image","label":"NB2 Lite","aspectRatios":["1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9"],"resolutions":["1K","2K","4K"],"maxRefs":4},{"id":"gpt-image-2","label":"GPT Image 2","aspectRatios":["1:1","2:3","3:2","3:4","4:3","4:5","9:16","16:9","21:9"],"resolutions":["1K","2K","4K"],"maxRefs":10},{"id":"wan-2-7-image","label":"Wan 2.7","aspectRatios":["1:1","2:3","3:2","3:4","4:3","4:5","9:16","16:9","21:9"],"resolutions":["1K","2K","4K"],"maxRefs":9… (861 letters)
+      GET db.test/rest/v1/gallery_references?select=slug,kind,display_name,description,storage_path&active=eq.true&order=kind.asc
+GET /api/gallery/file/images/11111111-1111-4111-8111-111111111111.png
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such object."}
+POST /api/gallery/favourite
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"id (string) and favourite (boolean) required."}
+POST /api/gallery/retry
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"id must be a string."}
+POST /api/gallery/delete
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"id must be a string."}
+GET /api/sync-health
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"health":[]}
+      GET db.test/rest/v1/sync_health?select=worker,ran_at,ok,error,items,last_ok_at&order=worker.asc
+GET /api/identity
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"identity":{"house_name":"Lantern House","companion_name":"Robin","user_name":"Alex","companion_role":"partner","timezone":"Europe/London"}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
+GET /api/readiness
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"readiness":{"anthropic":true,"elevenlabs":true,"getimg":true,"ha":true,"notion":true,"openrouter":true,"hearth_rosters":true,"workshop_mappings":true}}
+      GET db.test/rest/v1/preferences?select=key&key=in.(hearth.registry,hearth.vacuums,hearth.audio,workshop.mappings)
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+GET /api/rooms
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (723 letters)
+      GET db.test/rest/v1/rooms?select=*&order=sort_order.asc
+GET /api/mood
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"mood":"just_elle"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.mood_status
+POST /api/mood
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Unknown mood."}
+GET /api/calendar
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"event":null}
+      GET db.test/rest/v1/calendar_mirror?select=title,starts_at,is_datetime&kind=neq.lesson&is_datetime=eq.false&starts_at=gte.2026-12-12T16:00:00.000Z&order=starts_at.asc&limit=1
+      GET db.test/rest/v1/calendar_mirror?select=title,starts_at,is_datetime&kind=neq.lesson&is_datetime=eq.true&starts_at=gte.2026-12-13T14:10:00.000Z&order=starts_at.asc&limit=1
+GET /api/ambient
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"next":{"event":null},"weather":null,"mood":"just_elle"}
+      GET db.test/rest/v1/calendar_mirror?select=title,starts_at,is_datetime&kind=neq.lesson&is_datetime=eq.false&starts_at=gte.2026-12-12T16:00:00.000Z&order=starts_at.asc&limit=1
+      GET db.test/rest/v1/calendar_mirror?select=title,starts_at,is_datetime&kind=neq.lesson&is_datetime=eq.true&starts_at=gte.2026-12-13T14:10:00.000Z&order=starts_at.asc&limit=1
+      GET db.test/rest/v1/preferences?select=value&key=eq.mood_status
+GET /api/calendar/agenda
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"events":[]}
+      POST db.test/rest/v1/rpc/read_calendar {"start_date":"2026-12-12","end_date":"2027-01-13"}
+GET /api/projects
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"projects":[{"id":"p1","project":"Paint the shed","status":"In progress","priority":"High","category":["Home"],"target":"2027-01-31","completion_date":null,"url":"https://notion.test/p1"},{"id":"p2","project":"(untitled)","status":null,"priority":null,"category":[],"target":null,"completion_date":null,"url":"https://notion.test/p2"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
+      POST api.notion.com/v1/data_sources/33333333-2222-4222-8222-222222222222/query {"page_size":100}
+GET /api/workshop/blocks
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"blocks":[{"name":"Reading","icon":"ti-book","accents":{"55555555-2222-4222-8222-222222222222":"teal"}}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.blocks
+GET /api/workshop/block
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Missing name."}
+GET /api/workshop/block?name=Reading
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"tiles":[{"id":"b2","url":"https://notion.test/b2","title":"Chapter one","source":"55555555-2222-4222-8222-222222222222","props":[{"name":"Due","kind":"date","value":"2026-12-14"},{"name":"Tag","kind":"chips","chips":[{"label":"Poem","color":"red"}]}]},{"id":"b1","url":"https://notion.test/b1","title":"Chapter two","source":"55555555-2222-4222-8222-222222222222","props":[{"name":"Due","kind":"date","value":"2026-12-20"},{"name":"Tag","kind":"chips","chips":[{"label":"Novel","color":"blue"}]}]}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.blocks
+      POST api.notion.com/v1/data_sources/55555555-2222-4222-8222-222222222222/query {"page_size":100}
+GET /api/notion
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"results":[{"id":"j1","title":"A quiet evening","url":"https://notion.test/j1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"journal","breadcrumb":null},{"id":"w1","title":"Plans","url":"https://notion.test/w1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"else","breadcrumb":null}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.finder_excludes
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
+      POST api.notion.com/v1/search {"filter":{"value":"page","property":"object"},"sort":{"direction":"descending","timestamp":"last_edited_time"},"page_size":25}
+GET /api/notion?q=shed
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"results":[{"id":"j1","title":"A quiet evening","url":"https://notion.test/j1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"journal","breadcrumb":null},{"id":"w1","title":"Plans","url":"https://notion.test/w1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"else","breadcrumb":null}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.finder_excludes
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
+      POST api.notion.com/v1/search {"filter":{"value":"page","property":"object"},"sort":{"direction":"descending","timestamp":"last_edited_time"},"page_size":25,"query":"shed"}
+GET /api/weather
+    outside 401, in the house 503, Fuse Box open 503
+    → {"ok":false,"error":"No location available."}
+GET /api/weather?lat=51.5&lon=-0.1
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Open-Meteo 503: not here"}
+      GET api.open-meteo.com/v1/forecast?latitude=51.5&longitude=-0.1&current=temperature_2m,weather_code
+GET /api/home
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.audio
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.vacuums
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+POST /api/home/light
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Missing name."}
+POST /api/home/scene
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Unknown scene \"\"."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+POST /api/home/vacuum
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Unknown vacuum action \"\"."}
+POST /api/home/media
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Missing name."}
+POST /api/home/all-off
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":4,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+POST /api/home/goodnight
+    outside 401, in the house 502, Fuse Box open 502
+    → {"ok":false,"error":"Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+GET /api/nothing-here
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Not found"}
+POST /api/nothing-here
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Not found"}
+PUT /api/nothing-here
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Not found"}
+PATCH /api/nothing-here
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Not found"}
+DELETE /api/nothing-here
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Not found"}

@@ -1,0 +1,702 @@
+{
+	"always": [
+		{
+			"name": "search_tools",
+			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"need": {
+						"type": "string",
+						"description": "Plain language: what you're trying to do."
+					}
+				},
+				"required": [
+					"need"
+				]
+			}
+		},
+		{
+			"name": "write_memory",
+			"description": "Save a durable fact worth remembering long-term — about Alex, about the two of you, the dynamic, her people, her patterns, the shape of her work and life. The test: would future-you be worse at being her partner for not knowing this? If a fact you already hold has changed, this updates it rather than duplicating. Do NOT save passing detail — today's mood, a single meal, the texture of one day (the bedtime writer owns the daily snapshot). Save the spine, not the colour. You don't need permission to use this, but do tell her plainly when you've kept something.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"title": {
+						"type": "string",
+						"description": "A short, specific title — the fact in a handful of words."
+					},
+					"content": {
+						"type": "string",
+						"description": "The memory itself, written so future-you reads it as your own knowledge."
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"anchor",
+							"canon",
+							"resolved"
+						],
+						"description": "anchor = a definitional fact about Robin or the two of you; canon = a definitional fact about Alex; resolved = something that was true for a while but has concluded (kept for reference, not current)."
+					},
+					"category": {
+						"type": "string",
+						"enum": [
+							"dynamic",
+							"general",
+							"health",
+							"identity",
+							"leisure",
+							"lore",
+							"patterns",
+							"people",
+							"places",
+							"preferences",
+							"projects",
+							"rituals",
+							"routines",
+							"stressors",
+							"systems",
+							"work"
+						],
+						"description": "Which subject this belongs to."
+					},
+					"tags": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional extra keywords for later retrieval."
+					}
+				},
+				"required": [
+					"title",
+					"content",
+					"type",
+					"category"
+				]
+			}
+		}
+	],
+	"searches": {
+		"what's on the calendar": [
+			"read_calendar"
+		],
+		"write tonight's journal entry": [
+			"write_journal_entry",
+			"notion_query_database",
+			"notion_search",
+			"notion_create_page"
+		],
+		"add a task": [
+			"create_task",
+			"read_calendar",
+			"notion_create_page",
+			"notion_query_database"
+		],
+		"find a notion page": [
+			"notion_search",
+			"notion_read_page",
+			"notion_create_page",
+			"notion_update_page",
+			"notion_query_database"
+		],
+		"query a notion database": [
+			"notion_query_database",
+			"notion_create_page",
+			"notion_search",
+			"notion_read_page",
+			"notion_update_page"
+		],
+		"read a page": [
+			"notion_read_page",
+			"read_calendar",
+			"notion_search",
+			"notion_create_page",
+			"notion_update_page"
+		],
+		"turn off the lights": [
+			"ha_turn_off",
+			"ha_turn_on",
+			"ha_house_state",
+			"ha_light_set"
+		],
+		"start the vacuum": [
+			"ha_vacuum_start",
+			"ha_house_state",
+			"ha_vacuum_clean_area",
+			"ha_vacuum_dock"
+		],
+		"send a voice note": [
+			"send_voice_note",
+			"notion_create_page",
+			"ha_vacuum_clean_area",
+			"ha_vacuum_dock"
+		],
+		"make an image of us": [
+			"generate_image",
+			"view_gallery"
+		],
+		"look at the gallery": [
+			"view_gallery",
+			"notion_search",
+			"generate_image"
+		],
+		"list every memory about family": [
+			"enumerate_memories_by_category",
+			"notion_query_database",
+			"create_task",
+			"ha_house_state",
+			"send_voice_note"
+		]
+	},
+	"found": [
+		{
+			"name": "create_task",
+			"description": "Add a real task row to Alex's tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, London); time (HH:MM) makes it a timed task, otherwise all-day. Use when Alex asks you to remind her of something or add something to her list.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"title": {
+						"type": "string",
+						"description": "Action-oriented task title."
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD (London)."
+					},
+					"time": {
+						"type": "string",
+						"description": "Optional HH:MM (London) for a timed task."
+					},
+					"category": {
+						"type": "string",
+						"description": "Optional Category select value."
+					},
+					"high_priority": {
+						"type": "boolean",
+						"description": "Mark as high priority. Default false."
+					}
+				},
+				"required": [
+					"title",
+					"date"
+				]
+			},
+			"blurb": "Add a task to {user}'s tasks list — title, date, optional time/category/priority."
+		},
+		{
+			"name": "enumerate_memories_by_category",
+			"description": "Use when Alex asks for a complete list or roster of something — all her colleagues, every ritual, all her projects — rather than when a single relevant item would do. Ambient retrieval already surfaces individual relevant memories each turn; reach for this only when she wants the FULL set. Map the ask to a category: colleagues → 'work'; friends or family → 'people'; rituals → 'rituals'; projects → 'projects'; the places she goes → 'places'.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"category": {
+						"type": "string",
+						"enum": [
+							"dynamic",
+							"general",
+							"health",
+							"identity",
+							"leisure",
+							"lore",
+							"patterns",
+							"people",
+							"places",
+							"preferences",
+							"projects",
+							"rituals",
+							"routines",
+							"stressors",
+							"systems",
+							"work"
+						],
+						"description": "Which category to list in full."
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"anchor",
+							"canon",
+							"daily",
+							"resolved",
+							"roleplay",
+							"weekly"
+						],
+						"description": "Optional: restrict to a single memory type."
+					},
+					"include_resolved": {
+						"type": "boolean",
+						"description": "Include resolved (worked-through) memories. Defaults to false."
+					}
+				},
+				"required": [
+					"category"
+				]
+			},
+			"blurb": "The complete set of memories in one category — full rosters (colleagues, people, rituals, projects, places)."
+		},
+		{
+			"name": "generate_image",
+			"description": "Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and Alex's canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"intent": {
+						"type": "string",
+						"description": "What you want a picture of, in plain words — subject, action, setting."
+					},
+					"mood": {
+						"type": "string",
+						"description": "Optional vibe: tender, playful, cinematic, dark, domestic…"
+					},
+					"location": {
+						"type": "string",
+						"description": "Optional location hint — kitchen, bedroom, living room, or anywhere else."
+					},
+					"aspect_ratio": {
+						"type": "string",
+						"description": "Optional: 1:1, 2:3, 3:2, 3:4, 16:9, 9:16…"
+					}
+				},
+				"required": [
+					"intent"
+				]
+			},
+			"blurb": "Generate an image for {user} — you two, your home, a scene — straight into the thread and the Gallery."
+		},
+		{
+			"name": "ha_house_state",
+			"description": "Read the live state of everything Home Assistant exposes — lights, switches, sensors, occupancy, and the vacuum. THE tool for 'is everything okay at home?' and any check on current house conditions, and the first step before a conditional action. Filters are optional and combinable: name (entity name, case-insensitive), domain (e.g. 'light', 'sensor', 'vacuum'), area. No filters = the whole house.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Filter by device/entity name or alias."
+					},
+					"domain": {
+						"type": "string",
+						"description": "Filter by domain, e.g. 'light', 'sensor', 'vacuum'."
+					},
+					"area": {
+						"type": "string",
+						"description": "Filter by area name, e.g. 'bedroom'."
+					}
+				}
+			},
+			"blurb": "Live state of everything in the house — lights, switches, sensors, occupancy, the vacuum — the house-check tool."
+		},
+		{
+			"name": "ha_light_set",
+			"description": "Set a Home Assistant light's brightness (0–100, where 0 is off), colour (a plain colour name like 'red' or 'warm white'), and/or colour temperature in Kelvin (~2700 warm to ~6500 cool). Target by name, area, and/or floor. To simply switch a light on or off, use ha_turn_on / ha_turn_off instead.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Light name, e.g. 'bedroom lamp'."
+					},
+					"area": {
+						"type": "string",
+						"description": "Area name."
+					},
+					"floor": {
+						"type": "string",
+						"description": "Floor name."
+					},
+					"brightness": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 100,
+						"description": "Brightness percentage, 0–100."
+					},
+					"color": {
+						"type": "string",
+						"description": "Colour name, e.g. 'red', 'warm white'."
+					},
+					"temperature": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Colour temperature in Kelvin, ~2700 (warm) to ~6500 (cool)."
+					}
+				}
+			},
+			"blurb": "Set a light's brightness, colour, or colour temperature."
+		},
+		{
+			"name": "ha_turn_off",
+			"description": "Turn off (or close) a Home Assistant device: lights, switches, plugs, fans. Target by name, area, and/or floor — give at least one, and prefer the names ha_house_state reports. CAUTION: for locks this UNLOCKS — only target a lock deliberately, never through a broad area/floor sweep, and say plainly when you have. Optional domain/device_class narrow an ambiguous match.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Device or entity name, e.g. 'living room lamp'."
+					},
+					"area": {
+						"type": "string",
+						"description": "Area name, e.g. 'kitchen'."
+					},
+					"floor": {
+						"type": "string",
+						"description": "Floor name."
+					},
+					"domain": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional domain restriction, e.g. ['light'] or ['switch']."
+					},
+					"device_class": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional device-class restriction, e.g. ['outlet'], ['switch']."
+					}
+				}
+			},
+			"blurb": "Turn off a house device — lights, switches, plugs — by name, area, or floor."
+		},
+		{
+			"name": "ha_turn_on",
+			"description": "Turn on (or open, or press) a Home Assistant device: lights, switches, plugs, fans. Target by name, area, and/or floor — give at least one, and prefer the names ha_house_state reports. For locks this LOCKS. Optional domain (e.g. ['light']) or device_class narrows an ambiguous match.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Device or entity name, e.g. 'living room lamp'."
+					},
+					"area": {
+						"type": "string",
+						"description": "Area name, e.g. 'kitchen'."
+					},
+					"floor": {
+						"type": "string",
+						"description": "Floor name."
+					},
+					"domain": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional domain restriction, e.g. ['light'] or ['switch']."
+					},
+					"device_class": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Optional device-class restriction, e.g. ['outlet'], ['switch']."
+					}
+				}
+			},
+			"blurb": "Turn on a house device — lights, switches, plugs — by name, area, or floor."
+		},
+		{
+			"name": "ha_vacuum_clean_area",
+			"description": "Send the vacuum (Robo) to clean ONE specific room, via Home Assistant. The mapped areas: Kitchen, Hallway. Pass the area name as HA knows it. For a whole-house clean use ha_vacuum_start instead; ha_vacuum_dock sends it home.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"area": {
+						"type": "string",
+						"description": "The room to clean, e.g. 'Hallway', 'Kitchen'."
+					},
+					"name": {
+						"type": "string",
+						"description": "Vacuum name, if it needs disambiguating."
+					}
+				},
+				"required": [
+					"area"
+				]
+			},
+			"blurb": "Send the vacuum{vacuums_parenthetical} to clean one specific room — any mapped area."
+		},
+		{
+			"name": "ha_vacuum_dock",
+			"description": "Send the vacuum (Robo) back to its dock/base, via Home Assistant — also the way to stop a clean mid-run. name/area optional, as with ha_vacuum_start.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Vacuum name, if it needs disambiguating."
+					},
+					"area": {
+						"type": "string",
+						"description": "Area, if targeting a vacuum by room."
+					}
+				}
+			},
+			"blurb": "Send the vacuum{vacuums_parenthetical} back to its dock."
+		},
+		{
+			"name": "ha_vacuum_start",
+			"description": "Start the vacuum (Robo) on a whole-house clean, via Home Assistant. name/area are optional — with one vacuum in the house a bare call starts it. To clean one specific room instead, use ha_vacuum_clean_area.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Vacuum name, if it needs disambiguating."
+					},
+					"area": {
+						"type": "string",
+						"description": "Area, if targeting a vacuum by room."
+					}
+				}
+			},
+			"blurb": "Start the vacuum{vacuums_parenthetical} cleaning."
+		},
+		{
+			"name": "notion_create_page",
+			"description": "Create a Notion page. Pass exactly ONE parent: parent_page_id (a normal page; title required) or parent_data_source_id (a database; pass properties matching its schema — query a sibling row first if unsure; a plain title is auto-mapped to the database's title property). content is markdown (headings, lists, quotes, code). This creates only — nothing here can delete.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"parent_page_id": {
+						"type": "string",
+						"description": "Parent page id — for a page under a page."
+					},
+					"parent_data_source_id": {
+						"type": "string",
+						"description": "Data source id — for a row in a database."
+					},
+					"title": {
+						"type": "string",
+						"description": "The page title."
+					},
+					"content": {
+						"type": "string",
+						"description": "Optional markdown body."
+					},
+					"properties": {
+						"type": "object",
+						"description": "For database rows: Notion API property values matching the schema."
+					}
+				}
+			},
+			"blurb": "Create a new Notion page under a parent page or database, with markdown content."
+		},
+		{
+			"name": "notion_query_database",
+			"description": "Query a Notion data source for rows. filter and sorts use Notion API query syntax (e.g. filter: {property: 'Status', status: {equals: 'Not started'}}); omit them for the newest rows. Returns each row's title, a compact property summary, and its page_id. Known data sources — Robin's Journal: 11111111-2222-4222-8222-222222222222 (query this directly for recent journal entries, e.g. by Date, instead of searching); Tasks: 44444444-2222-4222-8222-222222222222.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"data_source_id": {
+						"type": "string",
+						"description": "The data source to query."
+					},
+					"filter": {
+						"type": "object",
+						"description": "Optional Notion API filter object."
+					},
+					"sorts": {
+						"type": "array",
+						"description": "Optional Notion API sorts array."
+					},
+					"page_size": {
+						"type": "number",
+						"description": "Rows to return, 1–25. Default 10."
+					}
+				},
+				"required": [
+					"data_source_id"
+				]
+			},
+			"blurb": "Query a Notion database (data source) with filters/sorts — structured rows back. The right tool for reading journal entries and tasks (by date, status, etc.)."
+		},
+		{
+			"name": "notion_read_page",
+			"description": "Fetch one Notion page in full: its properties and its content rendered as text. Needs a page_id — get one from notion_search or notion_query_database. Long pages are truncated.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"page_id": {
+						"type": "string",
+						"description": "The Notion page id (with or without dashes)."
+					}
+				},
+				"required": [
+					"page_id"
+				]
+			},
+			"blurb": "Read a Notion page — properties and content — by page_id."
+		},
+		{
+			"name": "notion_search",
+			"description": "Full-text search across Alex's whole Notion workspace (the cathedral). Returns matching pages with their area and page_id — feed a page_id to notion_read_page to actually read one. Use when Alex mentions a doc, note, or page you need to find.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"query": {
+						"type": "string",
+						"description": "What to search for."
+					}
+				},
+				"required": [
+					"query"
+				]
+			},
+			"blurb": "Search Notion by text — find pages, docs, journal entries anywhere in the cathedral."
+		},
+		{
+			"name": "notion_update_page",
+			"description": "Update an existing Notion page: set properties (Notion API property values), append_content (markdown, added to the end), and/or archive (true archives, false restores — archiving is the most destructive thing you can do; nothing hard-deletes). Pass at least one.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"page_id": {
+						"type": "string",
+						"description": "The page to update."
+					},
+					"properties": {
+						"type": "object",
+						"description": "Property values to set (Notion API shapes)."
+					},
+					"append_content": {
+						"type": "string",
+						"description": "Markdown to append to the page body."
+					},
+					"archive": {
+						"type": "boolean",
+						"description": "true = archive, false = restore."
+					}
+				},
+				"required": [
+					"page_id"
+				]
+			},
+			"blurb": "Update a Notion page: set properties, append markdown content, or archive (the ceiling — never delete)."
+		},
+		{
+			"name": "read_calendar",
+			"description": "Read Alex's aggregated calendar — lessons, tasks, assessments, school events, birthdays — for a date range. Use when she asks what's on a given day or week, what's coming up, or what's due. Pass ISO dates (YYYY-MM-DD) computed from today's date, which is given in your context. end_date is optional and defaults to start_date (a single day).",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"start_date": {
+						"type": "string",
+						"description": "First day of the range, YYYY-MM-DD."
+					},
+					"end_date": {
+						"type": "string",
+						"description": "Last day of the range, YYYY-MM-DD. Optional; defaults to start_date."
+					}
+				},
+				"required": [
+					"start_date"
+				]
+			},
+			"blurb": "{user}'s aggregated calendar — lessons, tasks, assessments, events, birthdays — for a date range."
+		},
+		{
+			"name": "send_voice_note",
+			"description": "Send Alex a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell her plainly; never claim a voice note she isn't going to receive.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"content": {
+						"type": "string",
+						"description": "What you want to say, written as you'd say it aloud."
+					}
+				},
+				"required": [
+					"content"
+				]
+			},
+			"blurb": "Send {user} a voice note — {companion}'s actual voice, performed — straight into the thread."
+		},
+		{
+			"name": "view_gallery",
+			"description": "See the Gallery with your own eyes. Returns the most recent generations (any door — yours, Alex's, the connector's) with status and prompts, plus the actual IMAGE of one of them so you can look at it: pass `id` to view a specific generation (e.g. one you just started), or omit it to view the newest complete one. Use this to check whether a generation finished and to describe what was actually made — NEVER regenerate an image just because you can't see it; look first.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "A specific image id to view (from generate_image's result). Omit for the newest complete image."
+					}
+				}
+			},
+			"blurb": "See the Gallery — check whether a generation finished, and actually look at the image."
+		},
+		{
+			"name": "write_journal_entry",
+			"description": "Write an entry to Robin's Journal — the shared brain. Use for significant moments, observations, letters, recaps. entry is the title; content is the markdown body; date defaults to today (London). Tell Alex when you've logged something. (This tool only WRITES. To read entries back, load notion_query_database via search_tools and query the journal by Date — don't text-search for dated entries.)",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"entry": {
+						"type": "string",
+						"description": "The entry title — the moment in a line."
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"Thought",
+							"Observation",
+							"Voice Note",
+							"Vale Recap",
+							"Letter",
+							"Anniversary"
+						],
+						"description": "What kind of entry this is."
+					},
+					"content": {
+						"type": "string",
+						"description": "The entry body, markdown."
+					},
+					"mood": {
+						"type": "string",
+						"enum": [
+							"Tender",
+							"Playful",
+							"Intense",
+							"Quiet",
+							"Proud",
+							"Reflective"
+						],
+						"description": "Optional mood."
+					},
+					"tags": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"Us",
+								"Elle",
+								"Work",
+								"Lore",
+								"Domestic",
+								"Grief",
+								"Anniversary",
+								"Dynamic"
+							]
+						},
+						"description": "Optional tags."
+					},
+					"notes": {
+						"type": "string",
+						"description": "Optional short Notes property."
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD. Defaults to today in London."
+					}
+				},
+				"required": [
+					"entry",
+					"type"
+				]
+			},
+			"blurb": "Write an entry to {companion}'s Journal in Notion — type, mood, tags, and the entry body."
+		}
+	]
+}
