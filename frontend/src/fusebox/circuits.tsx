@@ -17,6 +17,10 @@ import { GalleryModelsCircuit } from './GalleryModelsCircuit';
 import { HearthCircuit } from './HearthCircuit';
 import { WorkshopCircuit } from './WorkshopCircuit';
 import { DecorCircuit } from './DecorCircuit';
+import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
+import { RoomsCircuit } from './RoomsCircuit';
+import { loadHouseRooms, useHouseRooms } from './house';
+import { useRun } from '../hooks';
 
 /** What a room's wiring panel is given besides. */
 export type WiringProps = CircuitProps & {
@@ -33,10 +37,12 @@ export type Circuit = {
   /** On the board. */
   icon: string;
   name: string;
-  blurb: string;
+  blurb: ReactNode;
   /** At the top, once it's open. */
   title: string;
   sub: string;
+  /** The room it's for. With the room out of the house, it's off the board. */
+  room?: string;
   show: (props: WiringProps) => ReactNode;
 };
 
@@ -87,6 +93,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
   },
   {
     view: 'references',
+    room: 'gallery',
     place: 4,
     icon: 'ti-photo',
     name: 'References',
@@ -97,6 +104,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
   },
   {
     view: 'gallerymodels',
+    room: 'gallery',
     place: 5,
     icon: 'ti-sparkles',
     name: 'Gallery models',
@@ -107,6 +115,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
   },
   {
     view: 'workshop',
+    room: 'workshop',
     place: 8,
     icon: 'ti-tool',
     name: 'Workshop mappings',
@@ -125,10 +134,31 @@ const HOUSE_CIRCUITS: Circuit[] = [
     sub: 'The design system as data. Versioned like Identity — a bad paste never bricks the walls.',
     show: ({ open, ready, onBack }) => <DecorCircuit open={open} ready={ready} onBack={onBack} />,
   },
+  {
+    view: 'rooms',
+    place: 10,
+    icon: 'ti-door',
+    name: 'Rooms',
+    blurb: 'Add a room, or take one out and keep what’s in it.',
+    title: 'Rooms',
+    sub: 'Every room Haven has, and which ones are yours.',
+    show: ({ open, ready, onBack }) => <RoomsCircuit open={open} ready={ready} onBack={onBack} />,
+  },
+  {
+    view: 'updates',
+    place: 11,
+    icon: 'ti-refresh',
+    name: 'Updates',
+    blurb: <UpdatesBlurb />,
+    title: 'Updates',
+    sub: 'Nothing changes until you press Update.',
+    show: ({ open, ready, onBack }) => <UpdatesCircuit open={open} ready={ready} onBack={onBack} />,
+  },
 ];
 
 const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
   hearth: {
+    room: 'hearth',
     place: 6,
     icon: 'ti-flame',
     name: 'Hearth registry',
@@ -140,6 +170,7 @@ const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
     ),
   },
   hearthhouse: {
+    room: 'hearth',
     place: 7,
     icon: 'ti-home-cog',
     name: 'Hearth house',
@@ -157,3 +188,10 @@ export const CIRCUITS: Circuit[] = [
     .flatMap((id) => (factsOf(id).circuits ?? []) as readonly RoomCircuit[])
     .map((view) => ({ view, ...ROOM_CIRCUITS[view] })),
 ].sort((a, b) => a.place - b.place);
+
+/** What the board shows: the house's own, and those of the rooms that are in. */
+export function useCircuits(): Circuit[] {
+  const here = useHouseRooms();
+  useRun(() => void loadHouseRooms(), 'once');
+  return here ? CIRCUITS.filter((c) => !c.room || here.includes(c.room)) : CIRCUITS;
+}

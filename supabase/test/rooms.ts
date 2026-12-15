@@ -1,6 +1,6 @@
 /**
- * The room files (supabase/rooms), the one paste they make (supabase/setup.sql),
- * and the shape a database has once it's in.
+ * The room files (supabase/rooms), the one paste (supabase/setup.sql), and the
+ * shape a database has once they're in.
  */
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import { vector } from "@electric-sql/pglite-pgvector";
 
 const ROOMS_DIR = new URL("../rooms/", import.meta.url);
 export const SETUP = new URL("../setup.sql", import.meta.url);
+const UPDATES = new URL("../updates.sql", import.meta.url);
 
 /** The order they go in: the house itself, then its rooms as they sit in the drawer. */
 const ORDER = ["core", "workshop", "hearth", "gallery"];
@@ -18,11 +19,11 @@ const ORDER = ["core", "workshop", "hearth", "gallery"];
 const text = async (url: URL) => (await readFile(fileURLToPath(url), "utf8")).replaceAll("\r\n", "\n");
 export const sqlOf = (name: string) => text(new URL(name, import.meta.url));
 
-/** Every room file there is. One that isn't in ORDER would never reach a new house. */
+/** Every room file there is, in order. */
 export async function roomFiles(): Promise<{ id: string; sql: string }[]> {
 	const there = (await readdir(fileURLToPath(ROOMS_DIR))).filter((f) => f.endsWith(".sql")).map((f) => f.slice(0, -4));
 	const missed = there.filter((id) => !ORDER.includes(id));
-	if (missed.length) throw new Error(`supabase/rooms/${missed[0]}.sql isn't in ORDER (supabase/test/rooms.ts), so setup.sql would leave it out`);
+	if (missed.length) throw new Error(`supabase/rooms/${missed[0]}.sql isn't in ORDER (supabase/test/rooms.ts)`);
 	return Promise.all(ORDER.map(async (id) => ({ id, sql: await text(new URL(`${id}.sql`, ROOMS_DIR)) })));
 }
 
@@ -35,33 +36,39 @@ const HEADER = `-- ============================================================
 -- that's already lived in: it adds what's missing, brings older
 -- tables up to date, and leaves everything anyone has put in.
 --
--- It makes every table, index and function the app uses, and
--- starts with exactly three things: the room catalogue, and the
--- memory type/category reference lists. No content ships here —
--- canon, memories, themes, keys and names are all born in the
--- app's own setup wizard and Fuse Box panels.
+-- It makes what every house has: the Front Room, the memories
+-- and the settings. The other rooms are yours to pick in the
+-- app, which makes what each one needs when you add it. No
+-- content ships here — canon, memories, themes, keys and names
+-- are all born in the app's own setup wizard and Fuse Box
+-- panels.
+--
+-- The last part is how the house takes updates, and adds rooms,
+-- with nothing more pasted after this.
 --
 -- The role values 'elle'/'jay' and the image-door values
 -- 'elle'/'vosjay'/'chatjay' are STABLE INTERNAL SLUGS meaning
 -- user/companion/connector. Every screen shows the names you
 -- choose; these strings never surface.
 --
--- Made from supabase/rooms by \`npm run setup-file\` in
--- supabase/test. Change those, not this.
+-- Made from supabase/rooms/core.sql and supabase/updates.sql by
+-- \`npm run setup-file\` in supabase/test. Change those, not this.
 -- ============================================================
 
 `;
 
-/** The one paste: the helpers once, then each file without its own copy of them. */
+/** The one paste: the house itself, then how it takes an update. */
 export async function setupFile(): Promise<string> {
-	const parts = (await roomFiles()).map(({ id, sql }) => {
+	const [core, ...rooms] = (await roomFiles()).map(({ id, sql }) => {
 		const from = sql.indexOf(HELPERS);
 		const to = sql.indexOf("\n-- ── ", from + 10);
 		if (from < 0 || to < 0) throw new Error(`supabase/rooms/${id}.sql has no helpers at the top`);
 		return { title: sql.slice(3, sql.indexOf("\n")), helpers: sql.slice(from, to).trimEnd(), body: sql.slice(to + 1).trimEnd() };
 	});
-	for (const p of parts) if (p.helpers !== parts[0].helpers) throw new Error(`"${p.title}" has different helpers from the others`);
-	return `${HEADER}${parts[0].helpers}\n${parts.map((p) => `\n-- ════════ ${p.title} ════════\n\n${p.body}\n`).join("")}`;
+	for (const p of rooms) if (p.helpers !== core.helpers) throw new Error(`"${p.title}" has different helpers from the others`);
+	const updates = await text(UPDATES);
+	const part = (title: string, body: string) => `\n-- ════════ ${title} ════════\n\n${body.trim()}\n`;
+	return `${HEADER}${core.helpers}\n${part(core.title, core.body)}${part(updates.slice(3, updates.indexOf("\n")), updates.slice(updates.indexOf("\n") + 1))}`;
 }
 
 /** A bare Supabase project: its roles and its extensions' schema, and nothing else. */
@@ -106,10 +113,25 @@ export async function shapeOf(db: PGlite): Promise<{ shape: string[]; names: str
 	return { shape, names, open };
 }
 
-/** A house set up from scratch, the way a new owner does it. */
-export async function newHouse(): Promise<PGlite> {
+/** Puts room files in the way the house does it: with its own key, through its one function. */
+export async function putIn(db: PGlite, rooms: string[]): Promise<void> {
+	const files = await roomFiles();
+	for (const id of rooms) {
+		const sql = files.find((f) => f.id === id)!.sql;
+		await db.exec("set role service_role");
+		try {
+			await db.query("select public.apply_room_file($1, $2, $3)", [id, Number(sql.match(/^-- version: (\d+)$/m)![1]), sql]);
+		} finally {
+			await db.exec("reset role");
+		}
+	}
+}
+
+/** A house set up from scratch, the way a new owner does it: the one paste, then the rooms they pick. Every room, unless it's told. */
+export async function newHouse(rooms: string[] = ORDER): Promise<PGlite> {
 	const db = await bareProject();
 	await db.exec(await text(SETUP));
+	await putIn(db, rooms);
 	await db.exec(`set time zone 'UTC'; set search_path = "$user", public, extensions;`);
 	return db;
 }

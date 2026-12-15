@@ -1,0 +1,91 @@
+/* The Fuse Box's Updates and Rooms pages, and the same list of rooms at setup. */
+.fusebox__house { max-width: 44rem; }
+.fusebox__house p { margin: 0; }
+.fusebox__waiting { color: var(--teal-300); font-weight: 600; }
+
+.fusebox__version {
+  margin-top: 14px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.fusebox__version span { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--tx2); }
+.fusebox__house .fusebox__housenote { margin-top: 10px; font-size: 13.5px; line-height: 1.5; color: var(--tx2); }
+.fusebox__news { margin: 0; padding-left: 1.1rem; font-size: 14px; line-height: 1.55; color: var(--tx); }
+.fusebox__news li + li { margin-top: 6px; }
+
+.fusebox__housebtn {
+  min-height: 40px;
+  padding: 8px 18px;
+  font: 600 13.5px var(--body);
+  color: var(--teal-300);
+  background: none;
+  border: 1px solid var(--teal);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fusebox__news + .fusebox__housebtn, section + .fusebox__housebtn { margin-top: 20px; }
+.fusebox__housebtn--quiet { font-weight: 400; color: var(--tx2); border-color: var(--bd); }
+.fusebox__housebtn:disabled { opacity: 0.5; cursor: default; }
+.fusebox__housebtn:focus-visible { outline: 2px solid var(--teal-300); outline-offset: 2px; }
+
+.fusebox__houserow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: var(--tx);
+  border: 1px solid var(--teal);
+  border-radius: 6px;
+}
+
+.fusebox__needs {
+  margin-top: 14px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--tx);
+  background: var(--surface);
+  border: 1px solid var(--bronze);
+  border-radius: 6px;
+}
+.fusebox__needs ol { margin: 8px 0 0; padding-left: 1.2rem; }
+.fusebox__needs li + li { margin-top: 6px; }
+.fusebox__needs a { color: var(--teal-300); }
+.fusebox__needs code { font-family: var(--mono); font-size: 0.92em; }
+
+.fusebox__rooms { margin: 14px 0 0; padding: 0; list-style: none; }
+.fusebox__room {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 2px;
+  border-top: 1px solid var(--bd);
+}
+.fusebox__room > i { font-size: 20px; color: var(--tx3); }
+.fusebox__room--in > i { color: var(--teal-300); }
+.fusebox__roomname { font-size: 14.5px; font-weight: 600; color: var(--tx); }
+.fusebox__room p { font-size: 13px; line-height: 1.5; color: var(--tx2); }
+.fusebox__room .fusebox__roomneeds { color: var(--tx3); }
+.fusebox__room .fusebox__housebtn { min-width: 98px; }
+
+/* The same rooms, the day someone moves in (SetupWizard.tsx). */
+.wizard__room {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--tx2);
+  border-top: 1px solid var(--bd);
+  cursor: pointer;
+}
+.wizard__room input { width: 1.15rem; height: 1.15rem; margin: 0.15rem 0 0; flex-shrink: 0; accent-color: var(--teal); }
+.wizard__room b { display: block; color: var(--tx); }
+.wizard__room small { display: block; font-size: 0.82rem; color: var(--tx3); }
+.wizard__room + .wizard__row { margin-top: 1rem; }

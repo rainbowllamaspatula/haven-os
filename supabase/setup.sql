@@ -6,19 +6,23 @@
 -- that's already lived in: it adds what's missing, brings older
 -- tables up to date, and leaves everything anyone has put in.
 --
--- It makes every table, index and function the app uses, and
--- starts with exactly three things: the room catalogue, and the
--- memory type/category reference lists. No content ships here —
--- canon, memories, themes, keys and names are all born in the
--- app's own setup wizard and Fuse Box panels.
+-- It makes what every house has: the Front Room, the memories
+-- and the settings. The other rooms are yours to pick in the
+-- app, which makes what each one needs when you add it. No
+-- content ships here — canon, memories, themes, keys and names
+-- are all born in the app's own setup wizard and Fuse Box
+-- panels.
+--
+-- The last part is how the house takes updates, and adds rooms,
+-- with nothing more pasted after this.
 --
 -- The role values 'elle'/'jay' and the image-door values
 -- 'elle'/'vosjay'/'chatjay' are STABLE INTERNAL SLUGS meaning
 -- user/companion/connector. Every screen shows the names you
 -- choose; these strings never surface.
 --
--- Made from supabase/rooms by `npm run setup-file` in
--- supabase/test. Change those, not this.
+-- Made from supabase/rooms/core.sql and supabase/updates.sql by
+-- `npm run setup-file` in supabase/test. Change those, not this.
 -- ============================================================
 
 -- ── For this run only: they go when the connection does ─────────────────────
@@ -559,119 +563,52 @@ insert into categories (name) values
   ('rituals'), ('routines'), ('stressors'), ('systems'), ('work')
 on conflict (name) do nothing;
 
--- ════════ The Workshop ════════
+-- ════════ How the house takes an update ════════
 
--- ── To start with ──────────────────────────────────────────────────────────
+--
+-- One function, for the house's own key and nobody else's. It runs a room's file
+-- (supabase/rooms), all of it or none of it, and writes down which version went
+-- in. With it a house can add a room, or bring one up to date, with nothing
+-- pasted. It goes in once, at setup, at the end of setup.sql.
 
-do $room$ begin
-  perform pg_temp.room_is('workshop', 'Workshop', 'ti-tools', 2);
-end $room$;
-
--- ════════ The Hearth ════════
-
--- ── To start with ──────────────────────────────────────────────────────────
-
-do $room$ begin
-  perform pg_temp.room_is('hearth', 'The Hearth', 'ti-home');
-end $room$;
-
--- ════════ The Gallery ════════
-
--- ── Tables ─────────────────────────────────────────────────────────────────
-
-create table if not exists images ();
-alter table images
-  add column if not exists id uuid not null,
-  add column if not exists source text not null,
-  add column if not exists status text default 'pending'::text not null,
-  add column if not exists error text,
-  add column if not exists prompt_raw text not null,
-  add column if not exists prompt_rendered text,
-  add column if not exists model text not null,
-  add column if not exists aspect_ratio text,
-  add column if not exists resolution text,
-  add column if not exists output_format text default 'png'::text not null,
-  add column if not exists storage_path text,
-  add column if not exists thumbnail_path text,
-  add column if not exists width integer,
-  add column if not exists height integer,
-  add column if not exists cost numeric(10,6),
-  add column if not exists reference_images jsonb,
-  add column if not exists tags text[] default '{}'::text[] not null,
-  add column if not exists favourite boolean default false not null,
-  add column if not exists conversation_id uuid,
-  add column if not exists created_at timestamp with time zone default now() not null,
-  add column if not exists completed_at timestamp with time zone,
-  add column if not exists path text default 'verbatim'::text not null,
-  add column if not exists attempted_at timestamp with time zone default now() not null,
-  add column if not exists origin text default 'vale_os'::text not null,
-  add column if not exists origin_ref text,
-  add column if not exists original_created_at timestamp with time zone,
-  add column if not exists file_hash text,
-  add column if not exists prompt_known boolean default true not null,
-  add column if not exists prompt_author text,
-  add column if not exists subjects text[] default '{}'::text[] not null,
-  add column if not exists title text,
-  add column if not exists notes text,
-  add column if not exists generation_params jsonb,
-  add column if not exists parent_image_id uuid,
-  add column if not exists sort_at timestamp with time zone generated always as (COALESCE(original_created_at, created_at)) stored,
-  add column if not exists oneoff_reference jsonb,
-  add column if not exists sweep_attempts integer default 0 not null;
--- The first houses kept the cost less exactly.
-alter table images alter column cost type numeric(10,6);
-
-create table if not exists gallery_references ();
-alter table gallery_references
-  add column if not exists id uuid default gen_random_uuid() not null,
-  add column if not exists slug text not null,
-  add column if not exists kind text not null,
-  add column if not exists display_name text not null,
-  add column if not exists description text not null,
-  add column if not exists storage_path text not null,
-  add column if not exists active boolean default true not null,
-  add column if not exists created_at timestamp with time zone default now() not null;
-
--- ── What has to be true of a row ───────────────────────────────────────────
+-- Which version of each room's file this house has.
+create table if not exists room_files ();
+alter table room_files
+  add column if not exists room text not null,
+  add column if not exists version integer not null,
+  add column if not exists applied_at timestamp with time zone default now() not null;
 
 do $rules$ begin
-  perform pg_temp.constraint_is('gallery_references', 'gallery_references_pkey', 'PRIMARY KEY (id)');
-  perform pg_temp.constraint_is('images', 'images_pkey', 'PRIMARY KEY (id)');
-
-  perform pg_temp.constraint_is('gallery_references', 'gallery_references_slug_key', 'UNIQUE (slug)');
-
-  perform pg_temp.constraint_is('gallery_references', 'gallery_references_kind_check', 'CHECK ((kind = ANY (ARRAY[''character''::text, ''location''::text])))');
-  perform pg_temp.constraint_is('images', 'images_origin_check', 'CHECK ((origin = ANY (ARRAY[''vale_os''::text, ''sora''::text, ''flux_local''::text, ''getimg_app''::text, ''cadence''::text, ''creation_hq''::text, ''unknown''::text])))');
-  perform pg_temp.constraint_is('images', 'images_path_check', 'CHECK ((path = ANY (ARRAY[''verbatim''::text, ''authored''::text, ''imported''::text])))');
-  perform pg_temp.constraint_is('images', 'images_source_check', 'CHECK ((source = ANY (ARRAY[''elle''::text, ''vosjay''::text, ''chatjay''::text, ''import''::text])))');
-  perform pg_temp.constraint_is('images', 'images_status_check', 'CHECK ((status = ANY (ARRAY[''pending''::text, ''complete''::text, ''error''::text])))');
-
-  perform pg_temp.constraint_is('images', 'images_conversation_id_fkey', 'FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL');
-  perform pg_temp.constraint_is('images', 'images_parent_image_id_fkey', 'FOREIGN KEY (parent_image_id) REFERENCES images(id) ON DELETE SET NULL');
+  perform pg_temp.constraint_is('room_files', 'room_files_pkey', 'PRIMARY KEY (room)');
 end $rules$;
 
--- ── Indexes ────────────────────────────────────────────────────────────────
-
-do $indexes$ begin
-  perform pg_temp.index_is('images_created_at_idx', 'CREATE INDEX images_created_at_idx ON public.images USING btree (created_at DESC)');
-  perform pg_temp.index_is('images_favourite_idx', 'CREATE INDEX images_favourite_idx ON public.images USING btree (favourite) WHERE favourite');
-  perform pg_temp.index_is('images_file_hash_idx', 'CREATE INDEX images_file_hash_idx ON public.images USING btree (file_hash)');
-  perform pg_temp.index_is('images_origin_idx', 'CREATE INDEX images_origin_idx ON public.images USING btree (origin)');
-  perform pg_temp.index_is('images_origin_ref_uidx', 'CREATE UNIQUE INDEX images_origin_ref_uidx ON public.images USING btree (origin, origin_ref) WHERE (origin_ref IS NOT NULL)');
-  perform pg_temp.index_is('images_sort_at_idx', 'CREATE INDEX images_sort_at_idx ON public.images USING btree (sort_at DESC)');
-  perform pg_temp.index_is('images_status_idx', 'CREATE INDEX images_status_idx ON public.images USING btree (status)');
-  perform pg_temp.index_is('images_subjects_gin', 'CREATE INDEX images_subjects_gin ON public.images USING gin (subjects)');
-end $indexes$;
-
--- ── Locks ──────────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.apply_room_file(p_room text, p_version integer, p_sql text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare had integer;
+begin
+  -- One at a time, so two taps can't run the same file together.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('haven.room_files'));
+  select version into had from public.room_files where room = p_room;
+  if had >= p_version then
+    return pg_catalog.jsonb_build_object('applied', false, 'version', had);
+  end if;
+  execute p_sql;
+  insert into public.room_files (room, version) values (p_room, p_version)
+    on conflict (room) do update set version = excluded.version, applied_at = pg_catalog.now();
+  -- A file says where names are looked up. Put that back: the connection is
+  -- used again for something else.
+  set search_path to default;
+  -- A new table is no use until the API knows it's there.
+  perform pg_catalog.pg_notify('pgrst', 'reload schema');
+  return pg_catalog.jsonb_build_object('applied', true, 'version', p_version);
+end
+$function$;
 
 do $locks$ begin
-  perform pg_temp.lock_table('images');
-  perform pg_temp.lock_table('gallery_references');
+  perform pg_temp.lock_table('room_files');
+  perform pg_temp.lock_function('apply_room_file');
 end $locks$;
-
--- ── To start with ──────────────────────────────────────────────────────────
-
-do $room$ begin
-  perform pg_temp.room_is('gallery', 'Gallery', 'ti-photo');
-end $room$;

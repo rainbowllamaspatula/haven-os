@@ -15,8 +15,12 @@
 
 import { useState } from 'react';
 import { api } from './api';
+import { FIRST_ROOMS } from './this-house';
 
-type Step = 'welcome' | 'password' | 'key' | 'identity' | 'done';
+type Step = 'welcome' | 'password' | 'key' | 'identity' | 'rooms' | 'done';
+
+/** A house with rooms to pick from asks which ones. One without goes straight on. */
+const STEPS: Step[] = ['welcome', 'password', 'key', 'identity', ...(FIRST_ROOMS.length ? (['rooms'] as const) : []), 'done'];
 
 const browserTimezone = (): string => {
   try {
@@ -41,6 +45,7 @@ export function SetupWizard() {
   const [timezone, setTimezone] = useState(browserTimezone());
   const [staticPrompt, setStaticPrompt] = useState('');
   const [voiceId, setVoiceId] = useState('');
+  const [rooms, setRooms] = useState<string[]>([]);
 
   async function testKey() {
     setBusy(true);
@@ -78,6 +83,7 @@ export function SetupWizard() {
           timezone,
           static_prompt: staticPrompt,
           voice_id: voiceId || undefined,
+          ...(FIRST_ROOMS.length ? { rooms } : {}),
         }),
       });
       const data = (await res.json()) as { ok: boolean; error?: string };
@@ -90,14 +96,14 @@ export function SetupWizard() {
     }
   }
 
-  const stepIndex = ['welcome', 'password', 'key', 'identity', 'done'].indexOf(step);
+  const stepIndex = STEPS.indexOf(step);
 
   return (
     <div className="wizard">
       <div className="wizard__card">
         <div className="wizard__progress" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} className={`wizard__dot ${i <= stepIndex ? 'wizard__dot--on' : ''}`} />
+          {STEPS.map((s, i) => (
+            <span key={s} className={`wizard__dot ${i <= stepIndex ? 'wizard__dot--on' : ''}`} />
           ))}
         </div>
 
@@ -261,10 +267,45 @@ export function SetupWizard() {
                 !houseName.trim() ||
                 !staticPrompt.trim()
               }
-              onClick={() => void complete()}
+              onClick={() => {
+                if (!FIRST_ROOMS.length) return void complete();
+                setError(null);
+                setStep('rooms');
+              }}
             >
-              {busy ? 'Moving you in…' : 'Finish setup'}
+              {FIRST_ROOMS.length ? 'Next' : busy ? 'Moving you in…' : 'Finish setup'}
             </button>
+          </>
+        )}
+
+        {step === 'rooms' && (
+          <>
+            <h1 className="wizard__title">Which rooms?</h1>
+            <p className="wizard__text">
+              The Front Room is always here. Pick any others you'd like. You can
+              add one later, or take one out and keep what's in it.
+            </p>
+            {FIRST_ROOMS.map((room) => (
+              <label key={room.id} className="wizard__room">
+                <input
+                  type="checkbox"
+                  checked={rooms.includes(room.id)}
+                  onChange={() => setRooms((was) => (was.includes(room.id) ? was.filter((id) => id !== room.id) : [...was, room.id]))}
+                />
+                <span>
+                  <b>{room.name}</b> {room.what}
+                  <small>{room.needs}</small>
+                </span>
+              </label>
+            ))}
+            <div className="wizard__row">
+              <button className="wizard__test" disabled={busy} onClick={() => setStep('identity')}>
+                Back
+              </button>
+              <button className="wizard__go" disabled={busy} onClick={() => void complete()}>
+                {busy ? 'Moving you in…' : 'Finish setup'}
+              </button>
+            </div>
           </>
         )}
 

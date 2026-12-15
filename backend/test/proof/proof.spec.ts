@@ -151,7 +151,7 @@ describe("what the companion is told", () => {
 });
 
 describe("the scheduled job", () => {
-	it("sweeps stuck pictures, and nothing else", async () => {
+	it("sweeps stuck pictures, checks the database is level, and nothing else", async () => {
 		house.calls.length = 0;
 		await worker.scheduled!({ scheduledTime: Date.now(), cron: "* * * * *", noRetry() {} } as ScheduledController, houseEnv(), ctx);
 		await expect(`${asked().join("\n")}\n`).toMatchFileSnapshot(photo("every-minute.txt"));

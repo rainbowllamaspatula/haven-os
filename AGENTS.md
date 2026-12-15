@@ -38,11 +38,26 @@ the point, say so in the pull request.
 
 ## The database
 
-Each room's part of the database is a file in `supabase/rooms`, safe to run again.
-`supabase/setup.sql`, the one paste, is made from them: change a room's file, then run
-`npm run setup-file` in `supabase/test`. An update only ever adds. It never drops or
-renames anything a house might have filled in, and `supabase/test/upgrade.test.ts` proves
-it against a house that's been lived in.
+Each room's part of the database is a file in `supabase/rooms`, safe to run again. The
+house puts them in itself, through one function (`supabase/updates.sql`). **Raise the
+version at the top of a file whenever you change it**, or no house will take the change.
+`supabase/setup.sql`, the one paste, is the core and that function: after changing either,
+run `npm run setup-file` in `supabase/test`.
+
+An update only ever adds. It never drops or renames anything a house might have filled in,
+and `supabase/test/upgrade.test.ts` proves it against a house that's been lived in. It has
+to: the database takes the new files while the old version is still running.
+
+## Rooms an owner picks, and updates
+
+- Every room but the Front Room can be added and removed (`backend/src/house-rooms.ts`).
+  A new one needs a line in `shared/house-rooms.ts`, its file in `backend/src/house-files.ts`,
+  and `open` in the manifest.
+- **Merging reaches nobody. A release does.** A release is a tag, `v1.2.3`, the same as
+  `version` in the root `package.json`, with its news at the top of `whats-new.json`.
+  Write that for the person who lives in the house.
+- `scripts/house.mjs` is frozen in every house that's been made, so it only fetches the
+  release and hands over. Anything that might change goes in `scripts/house/build.mjs`.
 
 ## Dates and money
 

@@ -17,7 +17,7 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { CIRCUITS } from './fusebox/circuits';
+import { useCircuits } from './fusebox/circuits';
 import { fbFetch } from './fusebox/shared';
 
 type Gate = 'checking' | 'locked' | 'unlocked';
@@ -44,6 +44,7 @@ export function FuseBox({ active }: { active: boolean }) {
   const pwRef = useRef<HTMLInputElement>(null);
   // Which circuit is open; null = the board.
   const [view, setView] = useState<string | null>(null);
+  const circuits = useCircuits();
 
   // Ask the doorbell on every entry: the token may have lapsed since the
   // last visit, and status answers 200 whether locked or not.
@@ -114,7 +115,7 @@ export function FuseBox({ active }: { active: boolean }) {
 
   const mm = Math.floor(remaining / 60);
   const ss = String(remaining % 60).padStart(2, '0');
-  const shown = CIRCUITS.find((c) => c.view === view) ?? BOARD;
+  const shown = circuits.find((c) => c.view === view) ?? BOARD;
 
   return (
     <div className="fusebox">
@@ -167,7 +168,7 @@ export function FuseBox({ active }: { active: boolean }) {
           {view === null && (
             <>
               <div className="fusebox__grid">
-                {CIRCUITS.map((c) => (
+                {circuits.map((c) => (
                   <div key={c.view} className="fusebox__circuit fusebox__circuit--live" onClick={() => setView(c.view)} role="button">
                     <div className="fusebox__circuithead">
                       <i className={`ti ${c.icon}`} aria-hidden="true" />
@@ -187,7 +188,7 @@ export function FuseBox({ active }: { active: boolean }) {
           {/* Every circuit is here all the time, and only the open one shows:
               that is what keeps an unsaved edit through the lock, the board and
               a room hop (fusebox/shared.ts). */}
-          {CIRCUITS.map((c) => (
+          {circuits.map((c) => (
             <Fragment key={c.view}>
               {c.show({
                 open: view === c.view,

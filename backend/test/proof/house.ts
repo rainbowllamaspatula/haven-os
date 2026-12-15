@@ -92,6 +92,8 @@ export async function cookies() {
 function rowsFor(url: URL): unknown[] {
 	const table = url.pathname.slice("/rest/v1/".length);
 	if (table === "rooms") return ROOMS;
+	// Its database is level with the code (house-rooms.spec.ts has one that isn't).
+	if (table === "room_files") return ["core", "workshop", "hearth", "gallery"].map((room) => ({ room, version: 99 }));
 	if (table === "prompt_versions") return [{ id: UUID, content: "You are {companion}, {user}'s {companion_role}. You live in {house}.", label: "The first one", is_active: true, created_at: NOW.toISOString() }];
 	if (table === "preferences") {
 		const key = url.searchParams.get("key") ?? "";

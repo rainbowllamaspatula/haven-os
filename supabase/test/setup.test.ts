@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { PGlite } from "@electric-sql/pglite";
 import { ROOM_IDS, factsOf } from "../../shared/rooms.ts";
-import { SETUP, houseIn, newHouse, setupFile, shapeOf } from "./rooms.ts";
+import { HOUSE_ROOMS } from "../../shared/house-rooms.ts";
+import { SETUP, houseIn, newHouse, putIn, roomFiles, setupFile, shapeOf } from "./rooms.ts";
 
 let db: PGlite;
 let built: Awaited<ReturnType<typeof shapeOf>>;
@@ -20,7 +21,15 @@ describe("the one paste", () => {
 		assert.equal(await paste(), await setupFile(), "supabase/rooms changed: run `npm run setup-file` in supabase/test");
 	});
 
-	it("has a drawer with every room the app has, and no other", async () => {
+	it("makes the Front Room and no other", async () => {
+		const bare = await newHouse([]);
+		const { rows } = await bare.query<{ name: string }>("select name from rooms");
+		assert.deepEqual(rows, [{ name: "front_room" }]);
+		assert.deepEqual((await bare.query("select to_regclass('public.images') t")).rows, [{ t: null }], "the Gallery's table waits until it's added");
+		await bare.close();
+	});
+
+	it("and with every room added, has a drawer with every room the app has, and no other", async () => {
 		const { rows } = await db.query<{ name: string; status: string }>("select name, status from rooms order by sort_order");
 		assert.deepEqual(rows.map((r) => r.name), ["front_room", "workshop", "hearth", "gallery"]);
 		assert.ok(rows.every((r) => r.status === "live"));
@@ -36,6 +45,17 @@ describe("the one paste", () => {
 
 	it("gives the public keys nothing at all", () => {
 		assert.deepEqual(built.open, []);
+	});
+
+	it("every room an owner can pick has a file, and every file but the house's own is one they can pick", async () => {
+		assert.deepEqual((await roomFiles()).map((f) => f.id).sort(), ["core", ...HOUSE_ROOMS.map((r) => r.id)].sort());
+	});
+
+	it("rooms can go in in any order", async () => {
+		const other = await newHouse(["gallery", "core", "hearth"]);
+		await putIn(other, ["workshop"]);
+		assert.deepEqual((await shapeOf(other)).shape, built.shape);
+		await other.close();
 	});
 
 	it("changes nothing when it's pasted again", async () => {

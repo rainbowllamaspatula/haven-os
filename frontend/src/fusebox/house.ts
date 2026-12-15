@@ -1,0 +1,75 @@
+/**
+ * What the Updates and Rooms pages, and the board itself, all want to know:
+ * which rooms this house has, and whether there's a newer Haven. Asked once and
+ * shared, so the board and the page never disagree.
+ */
+import { useSyncExternalStore } from 'react';
+import { api } from '../api';
+import { fbFetch } from './shared';
+
+/** One answer, and everyone who's waiting for it. */
+function shared<T>() {
+  let now: T | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => now,
+    set: (next: T) => {
+      now = next;
+      listeners.forEach((tell) => tell());
+    },
+    subscribe: (tell: () => void) => {
+      listeners.add(tell);
+      return () => void listeners.delete(tell);
+    },
+  };
+}
+
+// ── The rooms ───────────────────────────────────────────────────────────────
+
+const rooms = shared<readonly string[]>();
+export const setHouseRooms = rooms.set;
+/** The rooms this house has, by name. Null until it's known. */
+export const useHouseRooms = () => useSyncExternalStore(rooms.subscribe, rooms.get);
+
+/** Asks the house which rooms it has. A failure leaves what was known. */
+export async function loadHouseRooms(): Promise<void> {
+  try {
+    const d = await (await api('/rooms')).json();
+    if (Array.isArray(d?.rooms)) rooms.set(d.rooms.map((r: { name: string }) => r.name));
+  } catch {
+    // The board shows every circuit until it knows better.
+  }
+}
+
+// ── Updates ─────────────────────────────────────────────────────────────────
+
+/** Something only the owner can put right, and what: the page says how. */
+export type Needs = 'paste' | 'token';
+
+export type Updates = {
+  /** The version that's running. Null in the sandbox. */
+  running: string | null;
+  newest: string | null;
+  /** The newest isn't the one that's running. */
+  waiting: boolean;
+  news: { version: string; date: string; new: string[] }[];
+  now: { to: string; state: 'building' | 'done' | 'failed'; at: string; why?: string } | null;
+  needs: Needs | null;
+  /** Why it couldn't look for a newer one. */
+  problem?: string;
+};
+
+const updates = shared<Updates>();
+export const useUpdates = () => useSyncExternalStore(updates.subscribe, updates.get);
+
+/** Asks the house. Says what went wrong, or null. */
+export async function loadUpdates(): Promise<string | null> {
+  try {
+    const d = await (await fbFetch('/fusebox/updates')).json();
+    if (!d.ok) return d.error ?? 'The house is not answering.';
+    updates.set(d);
+    return null;
+  } catch {
+    return 'The house is not answering.';
+  }
+}
