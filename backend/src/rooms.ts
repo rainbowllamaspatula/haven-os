@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ROOM_IDS, ROOMS, ROOMS_OFF, factsOf, isOn, roomOfRow, type RoomId } from "../../shared/rooms";
 import { roomOpen, type Room, type RoomCode } from "./room-code";
 import { settleRooms } from "./rooms-here";
+import { isIn, keepLevel } from "./house-rooms";
 
 import { handlePhotos } from "./routes/photos";
 import { handleVoice } from "./routes/voice";
@@ -28,6 +29,8 @@ import { handleHearth } from "./routes/hearth";
 import { handleLightScenes, handleLightScenesCircuit } from "./routes/light-scenes";
 import { handleGalleryModelsCircuit } from "./routes/fusebox/gallery-models";
 import { handleHearthCircuits } from "./routes/fusebox/hearth";
+import { handleUpdatesCircuit } from "./routes/fusebox/updates";
+import { handleRoomsCircuit } from "./routes/fusebox/rooms";
 
 import { VOICE_TOOLS } from "./voice-tools";
 import { GALLERY_TOOLS } from "./gallery-tools";
@@ -39,9 +42,21 @@ import { HEARTH_KEYS } from "./hearth-keys";
 
 // ── The rooms ───────────────────────────────────────────────────────────────
 
+/**
+ * Every room but the Front Room is its owner's to add or take out, so each is
+ * open only while it's in the house (house-rooms.ts). A room inside another goes
+ * with it.
+ */
+const inWorkshop = isIn("workshop");
+const inGallery = isIn("gallery");
+const inHearth = isIn("hearth");
+
 const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
 		doors: [handlePhotos, handleVoice],
+		// What looks after the house itself goes with the room that's always here.
+		circuits: [handleUpdatesCircuit, handleRoomsCircuit],
+		jobs: [{ run: keepLevel }],
 		tools: [
 			{
 				capability: "elevenlabs",
@@ -53,19 +68,21 @@ const CODE: Record<RoomId, RoomCode> = {
 		],
 	},
 
-	workshop: { doors: [handleWorkshopBlocks] },
+	workshop: { open: inWorkshop, doors: [handleWorkshopBlocks] },
 
 	calendar: {
+		open: inWorkshop,
 		doors: [handleCalendar],
 		// Reading it is one of the house's own tools (tools.ts).
 		line: { place: 1, text: " the calendar;" },
 	},
 
-	notion_finder: { doors: [handleNotionFinder] },
+	notion_finder: { open: inWorkshop, doors: [handleNotionFinder] },
 
-	projects: { doors: [handleProjects] },
+	projects: { open: inWorkshop, doors: [handleProjects] },
 
 	notion_journal: {
+		open: inWorkshop,
 		tools: [
 			{
 				capability: "notion",
@@ -90,6 +107,7 @@ const CODE: Record<RoomId, RoomCode> = {
 	},
 
 	gallery: {
+		open: inGallery,
 		doors: [handleGallery],
 		keys: GALLERY_KEYS,
 		circuits: [handleGalleryModelsCircuit],
@@ -113,6 +131,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				// handler has the wall clock the request path doesn't: re-drive quiet pending rows to an
 				// honest complete/error. A failure logs, and the next minute tries again.
 				run: async (env, supabase) => {
+					if (!(await inGallery(supabase))) return;
 					try {
 						const swept = await sweepDeadGenerations(env, supabase);
 						if (swept > 0) console.log(`gallery sweep: re-drove ${swept} dead generation(s)`);
@@ -125,6 +144,7 @@ const CODE: Record<RoomId, RoomCode> = {
 	},
 
 	hearth: {
+		open: inHearth,
 		doors: [handleHearth],
 		keys: HEARTH_KEYS,
 		circuits: [handleHearthCircuits],
@@ -139,7 +159,7 @@ const CODE: Record<RoomId, RoomCode> = {
 		],
 	},
 
-	light_scenes: { doors: [handleLightScenes], circuits: [handleLightScenesCircuit] },
+	light_scenes: { open: inHearth, doors: [handleLightScenes], circuits: [handleLightScenesCircuit] },
 };
 
 /** The rooms this house has, leaving out any that are off. */

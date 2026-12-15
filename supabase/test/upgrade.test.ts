@@ -3,13 +3,14 @@
  *
  * setup-2026-09-26.sql is the setup file every house before this update was made
  * with. Here's one, with something made up in every table, pasted over with
- * today's. Every row, and every column of it, has to come out as it went in.
+ * today's, then left to bring its own rooms up to date. Every row, and every
+ * column of it, has to come out as it went in.
  */
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { PGlite } from "@electric-sql/pglite";
-import { SETUP, bareProject, newHouse, shapeOf, sqlOf } from "./rooms.ts";
+import { SETUP, bareProject, newHouse, putIn, shapeOf, sqlOf } from "./rooms.ts";
 
 const A = "aaaaaaaa-0000-4000-8000-00000000000";
 const vec = (first: number) => `[${[first, ...Array(1535).fill(0.01)].join(",")}]`;
@@ -75,6 +76,7 @@ before(async () => {
 	await db.exec(LIVED_IN);
 	before_ = await everything();
 	await db.exec(await readFile(SETUP, "utf8"));
+	await putIn(db, ["core", "workshop", "hearth", "gallery"]);
 	after_ = await everything();
 });
 after(() => db.close());

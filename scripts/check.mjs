@@ -47,8 +47,11 @@ const STEPS = [
 	typecheck("frontend", "npx tsc -b"),
 	tests("frontend", "npm run --silent test"),
 	{ name: "frontend · lint", dir: "frontend", lint: true },
+	// The build has rules of its own: the Fuse Box stays out of what the phone keeps.
+	{ name: "frontend · builds", dir: "frontend", cmd: "npx vite build --logLevel error" },
 	typecheck("supabase/test", "npm run --silent typecheck"),
 	tests("supabase/test", "npm run --silent test"),
+	{ name: "scripts · building a house", dir: "backend", cmd: "node --test ../scripts/house/settings.test.mjs" },
 ];
 
 const run = (dir, cmd) => {

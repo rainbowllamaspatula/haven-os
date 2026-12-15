@@ -16,6 +16,7 @@ export const PATHS = [
 		"hearth", "hearth/save", "hearth/available", "hearth/vacuums", "hearth/vacuums/save", "hearth/audio", "hearth/audio/save", "hearth/validate-area", "hearth/house", "hearth/house/save", "hearth/scenes", "hearth/scenes/save",
 		"workshop", "workshop/save", "workshop/databases", "workshop/blocks", "workshop/blocks/save", "workshop/schema", `workshop/schema?id=${UUID}`,
 		"decor", "decor/import-parse", "decor/deactivate", `decor/${UUID}`, `decor/${UUID}/activate`,
+		"updates", "updates/start", "rooms", "rooms/gallery/add", "rooms/gallery/remove", "rooms/cellar/add",
 	]),
 	"/api/decor/active", "/api/message", "/api/history", "/api/chat/photos", `/api/chat/photo/chat/${UUID}.jpg`, `/api/voice/${UUID}`, "/api/voice/say",
 	...under("/api/gallery", ["generate", "oneoff", "images", "references", `file/images/${UUID}.png`, "favourite", "update", "retry", "delete"]),

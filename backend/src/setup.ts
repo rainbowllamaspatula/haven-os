@@ -21,6 +21,7 @@ import { ensureStoreCoordinates, saveKey, testKey } from "./fusebox-keys";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
 import { recordKeyHealth } from "./key-health";
+import { moveIn } from "./this-house";
 
 const PBKDF2_ITERATIONS = 100_000;
 
@@ -169,6 +170,8 @@ export async function handleSetupRequest(
 			timezone?: unknown;
 			static_prompt?: unknown;
 			voice_id?: unknown;
+			/** The rooms picked on the way in, for a house that asks. */
+			rooms?: unknown;
 		};
 		try {
 			body = await request.json();
@@ -251,7 +254,11 @@ export async function handleSetupRequest(
 			if (error) return json({ ok: false, error: `Couldn't store the voice: ${error.message}` }, 502);
 		}
 
-		// 6. The password — last, because it flips the install to configured.
+		// 6. The rooms they picked, in a house that lets them pick.
+		const moved = await moveIn(supabase, Array.isArray(body.rooms) ? body.rooms.filter((r): r is string => typeof r === "string") : []);
+		if (!moved.ok) return json({ ok: false, error: moved.error }, 502);
+
+		// 7. The password — last, because it flips the install to configured.
 		const stored = await storePassword(supabase, password);
 		if (!stored.ok) return json({ ok: false, error: stored.error }, 400);
 

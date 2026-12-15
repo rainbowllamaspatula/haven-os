@@ -8,6 +8,10 @@
  */
 
 interface Env {
+	/** Which version of Haven this is, and the Cloudflare build that made it. Put in by the build (scripts/house/build.mjs), so there's none in the sandbox. */
+	HAVEN_VERSION?: string;
+	HAVEN_BUILD?: string;
+	HAVEN_BRANCH?: string;
 	/** The app password. Set with: npx wrangler secret put VALE_PASSWORD */
 	VALE_PASSWORD: string;
 	/**

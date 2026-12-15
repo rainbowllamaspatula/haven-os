@@ -24,6 +24,9 @@ dist/
 build/
 .output/
 
+# The release a house is built from (scripts/house.mjs).
+.haven/
+
 # ---- Cloudflare / Wrangler ----
 .wrangler/
 

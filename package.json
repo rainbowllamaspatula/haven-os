@@ -1,9 +1,10 @@
 {
   "name": "haven-os",
+  "version": "1.0.0",
   "private": true,
   "description": "A self-hosted home for one person and their AI companion — one Cloudflare Worker, one Supabase project, every personal fact config.",
   "scripts": {
-    "build": "cd frontend && npm ci && npm run build && cd ../backend && npm ci",
+    "build": "node scripts/house.mjs",
     "deploy": "npx wrangler deploy",
     "test": "cd backend && npm test",
     "check": "node scripts/check.mjs"

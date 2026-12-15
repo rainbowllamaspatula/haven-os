@@ -3,6 +3,20 @@
  * Assistant ids, and the services only it uses. Nothing to say here yet. Each
  * list can stay empty; home/hearth-house.ts and http.ts carry on without them.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { HOUSE_ROOMS } from "../../shared/house-rooms";
+import { addRoom, catchUp } from "./house-rooms";
+
+/** What else has to happen before a new house opens its door: the rooms its owner picked go in. */
+export async function moveIn(supabase: SupabaseClient, rooms: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+	try {
+		await catchUp(supabase);
+		for (const { id } of HOUSE_ROOMS) if (rooms.includes(id)) await addRoom(supabase, id);
+		return { ok: true };
+	} catch (err) {
+		return { ok: false, error: err instanceof Error ? err.message : String(err) };
+	}
+}
 
 /** Scenes and scripts that start hidden as quick-action chips, each with its reason. */
 export const HIDDEN_ACTIONS: Record<string, string> = {};
