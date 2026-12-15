@@ -1,6 +1,14 @@
 {
 	"releases": [
 		{
+			"version": "1.0.2",
+			"date": "2026-12-15",
+			"new": [
+				"Your house tries to keep its database awake: Supabase puts a quiet free one to sleep after a week.",
+				"If it falls asleep anyway, your house says so, with a button to the place in Supabase that wakes it."
+			]
+		},
+		{
 			"version": "1.0.1",
 			"date": "2026-12-15",
 			"new": ["When there's a new version, the drawer says so, under the Fuse Box. On a computer it takes you straight to the Updates page."]

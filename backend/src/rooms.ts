@@ -32,6 +32,7 @@ import { handleHearthCircuits } from "./routes/fusebox/hearth";
 import { handleUpdatesCircuit } from "./routes/fusebox/updates";
 import { handleRoomsCircuit } from "./routes/fusebox/rooms";
 import { handleUpdateNotice } from "./routes/update-notice";
+import { keepAwake, onTheHour } from "./keep-awake";
 
 import { VOICE_TOOLS } from "./voice-tools";
 import { GALLERY_TOOLS } from "./gallery-tools";
@@ -57,7 +58,7 @@ const CODE: Record<RoomId, RoomCode> = {
 		doors: [handlePhotos, handleVoice, handleUpdateNotice],
 		// What looks after the house itself goes with the room that's always here.
 		circuits: [handleUpdatesCircuit, handleRoomsCircuit],
-		jobs: [{ run: keepLevel }],
+		jobs: [{ run: keepLevel }, { due: onTheHour, run: keepAwake }],
 		tools: [
 			{
 				capability: "elevenlabs",
