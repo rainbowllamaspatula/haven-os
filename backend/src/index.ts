@@ -61,6 +61,7 @@ import { doorsOf, jobsOf } from "./room-code";
 import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
+import { databaseAway } from "./asleep";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
 /** Every door past the gate: the house's own two, then each room's (rooms.ts). No two answer the same address. */
@@ -786,10 +787,8 @@ const handlers = {
 			try {
 				setupRequiredNow = await setupRequired(env, gateDb);
 			} catch (err) {
-				const msg = `Can't reach the database to check setup state: ${(err as Error).message}`;
-				return isApi
-					? Response.json({ ok: false, error: msg }, { status: 500, headers: CORS })
-					: new Response(msg, { status: 500, headers: { "Content-Type": "text/plain" } });
+				// Most likely asleep (Supabase pauses a quiet free project): say how to wake it (asleep.ts).
+				return databaseAway(env.SUPABASE_URL, err, isApi, CORS);
 			}
 		}
 
