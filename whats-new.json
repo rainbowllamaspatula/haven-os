@@ -1,6 +1,11 @@
 {
 	"releases": [
 		{
+			"version": "1.0.1",
+			"date": "2026-12-15",
+			"new": ["When there's a new version, the drawer says so, under the Fuse Box. On a computer it takes you straight to the Updates page."]
+		},
+		{
 			"version": "1.0.0",
 			"date": "2026-12-14",
 			"new": [

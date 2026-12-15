@@ -25,7 +25,7 @@ type Gate = 'checking' | 'locked' | 'unlocked';
 /** The board itself: every circuit, before one is opened. */
 const BOARD = { title: 'The Fuse Box', sub: 'Service panel — configure the house without a terminal.' };
 
-export function FuseBox({ active }: { active: boolean }) {
+export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: { view: string } | null }) {
   const [gate, setGate] = useState<Gate>('checking');
   // One stable lock handler for the wiring panels: a fresh arrow each render
   // re-ran their load effects and wiped unsaved edits (Hearth house, 7 Nov).
@@ -43,7 +43,14 @@ export function FuseBox({ active }: { active: boolean }) {
   const [busy, setBusy] = useState(false);
   const pwRef = useRef<HTMLInputElement>(null);
   // Which circuit is open; null = the board.
-  const [view, setView] = useState<string | null>(null);
+  // Sent here to one circuit (App.tsx), it opens at that one. A new ask each
+  // time, so the same one twice works. One this house hasn't got shows the board.
+  const [view, setView] = useState<string | null>(openAt?.view ?? null);
+  const [askedAt, setAskedAt] = useState(openAt);
+  if (openAt !== askedAt) {
+    setAskedAt(openAt);
+    if (openAt) setView(openAt.view);
+  }
   const circuits = useCircuits();
 
   // Ask the doorbell on every entry: the token may have lapsed since the

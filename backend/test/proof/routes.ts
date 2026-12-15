@@ -20,7 +20,7 @@ export const PATHS = [
 	]),
 	"/api/decor/active", "/api/message", "/api/history", "/api/chat/photos", `/api/chat/photo/chat/${UUID}.jpg`, `/api/voice/${UUID}`, "/api/voice/say",
 	...under("/api/gallery", ["generate", "oneoff", "images", "references", `file/images/${UUID}.png`, "favourite", "update", "retry", "delete"]),
-	"/api/sync-health", "/api/identity", "/api/readiness", "/api/rooms", "/api/mood", "/api/calendar", "/api/ambient", "/api/calendar/agenda",
+	"/api/sync-health", "/api/identity", "/api/readiness", "/api/rooms", "/api/house/update", "/api/mood", "/api/calendar", "/api/ambient", "/api/calendar/agenda",
 	"/api/projects", "/api/workshop/blocks", "/api/workshop/block", "/api/workshop/block?name=Reading", "/api/notion", "/api/notion?q=shed", "/api/weather", "/api/weather?lat=51.5&lon=-0.1",
 	...under("/api/home", ["", "light", "plug", "history", "action", "scene", "scenes", "vacuum", "media", "all-off", "goodnight"]),
 	"/api/nothing-here",

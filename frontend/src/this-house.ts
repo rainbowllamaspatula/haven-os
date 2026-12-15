@@ -3,7 +3,10 @@
  * after the shared styles and before the rooms' (main.tsx), so a stylesheet of
  * the house's own can go here.
  */
+import type { ComponentType } from 'react';
 import { HOUSE_ROOMS } from '../../shared/house-rooms';
+import { UpdateNotice } from './UpdateNotice';
+import './updateNotice.css';
 
 /** Where pictures this house has brought in were made, if it's brought any: the stored word, and what to call it. */
 export const IMPORTED_FROM: Record<string, string> = {};
@@ -39,3 +42,9 @@ export const READ_ONLY = 'Plugs and alarms';
 
 /** The rooms a new house is offered on its first day. */
 export const FIRST_ROOMS = HOUSE_ROOMS;
+
+/**
+ * A line in the drawer, under the Fuse Box, when the house has something to tell its owner:
+ * here, that a newer Haven is ready. `onOpen` takes them to a Fuse Box circuit; null on a phone.
+ */
+export const DrawerNotice: ComponentType<{ onOpen: ((view: string) => void) | null }> | null = UpdateNotice;

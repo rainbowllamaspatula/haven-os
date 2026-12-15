@@ -1,0 +1,15 @@
+/* The drawer's "a newer Haven is ready" line (UpdateNotice.tsx): the accent, so it's seen, and no louder. */
+.drawer__update { color: var(--bronze); }
+.drawer__update .ti { color: var(--bronze); }
+.drawer__update--phone {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.drawer__update--phone .ti { margin-top: 2px; }

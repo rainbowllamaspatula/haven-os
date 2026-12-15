@@ -44,6 +44,7 @@ import {
 } from './identity';
 import { dayOf, houseFormat } from '../../shared/place';
 import { SetupWizard } from './SetupWizard';
+import { DrawerNotice } from './this-house';
 import { monthDay } from './monthDay.ts';
 import { useWorkshopTools } from './workshop';
 
@@ -708,6 +709,8 @@ function App() {
   // opens straight onto it; a deep link (?room=) still wins over both.
   const [landingRoom, setLandingRoom] = useState(cachedLandingRoom);
   const deepLinkRef = useRef<string | null>(null);
+  // Which circuit the Fuse Box opens at, when something outside it sends her to one.
+  const [fuseboxAt, setFuseboxAt] = useState<{ view: string } | null>(null);
   const [activeRoom, setActiveRoom] = useState(() => {
     deepLinkRef.current = deepLinkedRoom();
     return deepLinkRef.current ?? cachedLandingRoom();
@@ -1824,6 +1827,13 @@ function App() {
         setDrawerOpen(false);
       }
     : null;
+  const openCircuit = isDesktop
+    ? (view: string) => {
+        setFuseboxAt({ view });
+        setActiveRoom('fusebox');
+        setDrawerOpen(false);
+      }
+    : null;
 
   return (
     <IdentityContext.Provider value={identity}>
@@ -2360,7 +2370,7 @@ function App() {
           <div className={`room-view ${activeRoom === 'fusebox' ? 'room-view--on' : ''}`}>
             {(opened.includes('fusebox') || activeRoom === 'fusebox') && (
               <OnDemand name="The Fuse Box" loader={fuseBox} reloadTo="fusebox">
-                {(FuseBox) => <FuseBox active={activeRoom === 'fusebox'} />}
+                {(FuseBox) => <FuseBox active={activeRoom === 'fusebox'} openAt={fuseboxAt} />}
               </OnDemand>
             )}
           </div>
@@ -2440,6 +2450,8 @@ function App() {
             The Fuse Box
           </button>
         )}
+        {/* Something the house wants its owner to know, if it has anything (this-house.ts). */}
+        {DrawerNotice && <DrawerNotice onOpen={openCircuit} />}
 
         {/* Sync health: one quiet line when the cron workers are fine; which
             one, since when and why when they're not (syncLine.ts). */}

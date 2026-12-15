@@ -31,6 +31,7 @@ import { handleGalleryModelsCircuit } from "./routes/fusebox/gallery-models";
 import { handleHearthCircuits } from "./routes/fusebox/hearth";
 import { handleUpdatesCircuit } from "./routes/fusebox/updates";
 import { handleRoomsCircuit } from "./routes/fusebox/rooms";
+import { handleUpdateNotice } from "./routes/update-notice";
 
 import { VOICE_TOOLS } from "./voice-tools";
 import { GALLERY_TOOLS } from "./gallery-tools";
@@ -53,7 +54,7 @@ const inHearth = isIn("hearth");
 
 const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
-		doors: [handlePhotos, handleVoice],
+		doors: [handlePhotos, handleVoice, handleUpdateNotice],
 		// What looks after the house itself goes with the room that's always here.
 		circuits: [handleUpdatesCircuit, handleRoomsCircuit],
 		jobs: [{ run: keepLevel }],
