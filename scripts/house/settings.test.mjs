@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deploySettings, readJsonc } from "./settings.mjs";
 
+// As Haven ships it. This also runs in an owner's copy, where the file has their own names in it.
 const HERE = readJsonc(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8"));
+HERE.name = "haven-os";
+for (const s of HERE.secrets_store_secrets) s.store_id = "0".repeat(32);
+HERE.r2_buckets = HERE.r2_buckets.map(({ binding }) => ({ binding, bucket_name: `haven-${binding.toLowerCase().replace("_", "-")}` }));
 const STORE = "abcdefabcdefabcdefabcdefabcdefab";
 /** What the Deploy button leaves in an owner's copy. */
 const house = () => {
