@@ -468,6 +468,10 @@ GET /api/rooms
       GET db.test/rest/v1/preferences?select=value&key=eq.landing_room
       GET db.test/rest/v1/rooms?select=*&order=sort_order.asc
       GET db.test/rest/v1/rooms?select=name
+GET /api/house/update
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"ready":null}
+      GET github.com/rainbowllamaspatula/haven-os/releases/latest
 GET /api/mood
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"mood":"just_elle"}
