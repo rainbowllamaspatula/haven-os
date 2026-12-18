@@ -22,6 +22,7 @@ import { listItems } from "./store";
 import { loadCategories, slotsFrom, type Category, type Kind } from "./categories";
 import { BASIC_QTY_MAX, checkBasic, createBasic, deleteBasic, listBasics, packCount, updateBasic, type BasicRow } from "./basics";
 import type { SlotName } from "./suggest";
+import { TRIP_PLACES } from "../this-house";
 import type { WardrobeResult, WardrobeTool } from "./tools";
 import {
 	EXTRA_KINDS,
@@ -266,7 +267,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 	{
 		name: "wardrobe_trips",
 		blurb: "{user}'s packing lists: her trips, what's packed and what isn't",
-		keywords: ["trip", "trips", "packing", "pack", "packed", "suitcase", "bag", "travel", "move", "moving", "winnipeg", "hull"],
+		keywords: ["trip", "trips", "packing", "pack", "packed", "suitcase", "bag", "travel", "move", "moving", ...TRIP_PLACES],
 		description:
 			"{user}'s packing lists in the Dressing Room. Without trip: every trip (upcoming first) with its dates, place, and how much is packed. With trip (its name or id): that list in full, grouped as the room shows it — pieces by kind, extras by kind (toiletries, meds, electronics, documents, clothing not in the catalogue, other) — each line with its id and whether it's packed; a gone piece (donated, binned, archived) is marked gone.{+wardrobe_move} You can't create or delete trips — that's hers." +
 			HOUSE,

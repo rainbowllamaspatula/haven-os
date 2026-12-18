@@ -59,3 +59,6 @@ export const NOTION_KNOWN = async (_env: Env, supabase: SupabaseClient): Promise
  * bucket and an update can bring it to a house that exists.
  */
 export const wardrobePhotos = (env: { GALLERY: R2Bucket }): WardrobeBucket => inFolder(env.GALLERY, "wardrobe");
+
+/** Places this house's trips go to, as extra search words for its packing lists. None to start. */
+export const TRIP_PLACES: readonly string[] = [];

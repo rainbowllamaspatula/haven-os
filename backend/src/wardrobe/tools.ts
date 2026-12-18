@@ -219,7 +219,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 		blurb: "{user}'s clothes in the Dressing Room: find pieces by anything, see them",
 		keywords: ["find", "show", "see", "look", "which", "what", "have", "own", "photo"],
 		description:
-			"{user}'s clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are hers (soft, scratchy, too-hot, tight, bad-day-safe, and any she adds); fate is the pre-move declutter (keep, maybe, donate, bin)." +
+			"{user}'s clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are hers (soft, scratchy, too-hot, tight, bad-day-safe, and any she adds); fate is {+wardrobe_fate|for a declutter} (keep, maybe, donate, bin)." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -386,7 +386,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 				place: {
 					type: "string",
 					description:
-						"A town for a trip. Add the state or country when the name is shared {+wardrobe_place_example|('Hull, England', 'Paris, Texas' — plain 'Paris' finds Paris, France)}. The result names the match it used; omit for home.",
+						"A town for a trip. Add the state or country when the name is shared {+wardrobe_place_example|('Portland, Maine', 'Paris, Texas' — plain 'Paris' finds Paris, France)}. The result names the match it used; omit for home.",
 				},
 				occasion: { type: "string", enum: [...OCCASIONS], description: "Default: school on a teaching day, home otherwise." },
 				hard_day: { type: "boolean", description: "She's said it's a hard day (or will be)." },
@@ -538,7 +538,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 		blurb: "Set fate (declutter), feel, bands, occasions, wear or notes on pieces",
 		keywords: ["declutter", "donate", "bin", "keep", "maybe", "fate", "feel", "scratchy", "tag", "moving", "notes", "note"],
 		description:
-			"Change pieces' tags — for the pre-move declutter chat ('those three go to donate': fate) and the feel notes she gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin — Moving with me shows keep + maybe), feel_add / feel_remove (feel words; hers can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's hers, in the room. The result is each piece as held." +
+			"Change pieces' tags — for {+wardrobe_declutter|a declutter} chat ('those three go to donate': fate) and the feel notes she gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin{+wardrobe_moving_note}), feel_add / feel_remove (feel words; hers can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's hers, in the room. The result is each piece as held." +
 			HOUSE,
 		input_schema: {
 			type: "object",

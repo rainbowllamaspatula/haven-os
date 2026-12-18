@@ -1,7 +1,7 @@
 /**
  * The Dressing Room — stage 1, the catalogue (4 Nov 2026). Everything Elle
  * owns, each piece photographed once with the background removed on her
- * phone, plus the pre-move declutter: every piece has a fate (keep, maybe,
+ * phone, plus a declutter: every piece has a fate (keep, maybe,
  * donate, bin), and "Moving with me" shows only what's coming on the move.
  *
  * Built from the wardrobe template: her photo pipeline, vocab shape and
@@ -62,7 +62,7 @@ import {
 } from './vocab';
 import './dressing.css';
 import { useIdentity } from '../identity';
-import { WARDROBE_WORDS } from '../this-house';
+import { MOVING_TAB, WARDROBE_WORDS } from '../this-house';
 
 type View = 'all' | 'moving' | 'outfits' | 'trips';
 type FilterKey = 'category' | 'colours' | 'bands' | 'occasions' | 'feel' | 'fate' | 'wear' | 'photo';
@@ -399,7 +399,7 @@ export function DressingRoom({ active }: { active: boolean }) {
   const [basics, setBasics] = useState<Basic[]>([]);
   const [today, setToday] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [view, setView] = useState<View>(prefs.view ?? 'all');
+  const [view, setView] = useState<View>(prefs.view === 'moving' && !MOVING_TAB ? 'all' : (prefs.view ?? 'all'));
   const [sort, setSort] = useState<Sort>(prefs.sort ?? 'newest');
   const [dense, setDense] = useState(!!prefs.dense);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -492,7 +492,7 @@ export function DressingRoom({ active }: { active: boolean }) {
         {(
           [
             ['all', 'Everything'],
-            ['moving', 'Moving'],
+            ...(MOVING_TAB ? ([['moving', 'Moving']] as const) : []),
             ['outfits', 'Outfits'],
             ['trips', 'Trips'],
           ] as const

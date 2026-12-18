@@ -27,7 +27,6 @@ export const KINDS: { value: Kind; label: string }[] = [
 export const DEFAULT_CATEGORIES: Category[] = [
   { value: 'tshirts', label: 'T-shirts', icon: 'ti-shirt', kind: 'top' },
   { value: 'tops', label: 'Tops', icon: 'ti-shirt', kind: 'top' },
-  { value: 'polos', label: 'Work polos', icon: 'ti-shirt-sport', kind: 'top' },
   { value: 'shirts', label: 'Shirts', icon: 'ti-shirt', kind: 'top' },
   { value: 'jumpers', label: 'Jumpers & hoodies', icon: 'ti-hanger', kind: 'layer' },
   { value: 'jeans', label: 'Jeans', icon: 'ti-hanger', kind: 'bottom' },

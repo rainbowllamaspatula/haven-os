@@ -8,7 +8,7 @@
  *
  * The lists are Elle's calls of 4 Nov 2026 (the stage 1 brief): place-free
  * temperature bands rather than seasons (a wet/dry season would go stale after
- * a move), a fate for the pre-move declutter, and `feel` as open words she
+ * a move), a fate for a declutter, and `feel` as open words she
  * can add to, so it's checked for shape only.
  */
 

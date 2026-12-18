@@ -552,7 +552,7 @@ export function TripForm({ trip, onClose, onSaved }: { trip: Trip | null; onClos
       if (!r) {
         setFound(null);
         setCoords(null);
-        return setError(`Couldn't find "${q}". Add the state or country ("Hull, England").`);
+        return setError(`Couldn't find "${q}". Add the state or country (${WARDROBE_WORDS.placeExample}).`);
       }
       const label = [r.name, r.admin1 && r.admin1 !== r.name ? r.admin1 : null, r.country].filter(Boolean).join(', ');
       setCoords({ lat: r.latitude, lon: r.longitude });
