@@ -58,7 +58,7 @@ export async function everything(db: PGlite): Promise<Record<string, Row[]>> {
 }
 
 /** Rooms that came to Haven after v1.0.2: a house from before gets them new, with their own rows. */
-export const NEW_ROOMS = ["kitchen"];
+export const NEW_ROOMS = ["kitchen", "birthdays"];
 
 /**
  * What's gone or changed: every row it had is there, and every column it had says

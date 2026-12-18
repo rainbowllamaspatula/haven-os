@@ -46,6 +46,8 @@ import { HEARTH_KEYS } from "./hearth-keys";
 import { handleKitchen } from "./kitchen/routes";
 import { handleKitchenSettings } from "./routes/fusebox/kitchen";
 import { KITCHEN_TOOLS } from "./kitchen/tools";
+import { handleBirthdays } from "./routes/birthdays";
+import { BIRTHDAY_TOOLS } from "./birthdays";
 
 // ── The rooms ───────────────────────────────────────────────────────────────
 
@@ -89,6 +91,20 @@ const CODE: Record<RoomId, RoomCode> = {
 	notion_finder: { open: inWorkshop, doors: [handleNotionFinder] },
 
 	projects: { open: inWorkshop, doors: [handleProjects] },
+
+	birthdays: {
+		open: inWorkshop,
+		doors: [handleBirthdays],
+		tools: [
+			{
+				// Add and change; no delete.
+				capability: null,
+				brain: 10,
+				line: { place: 8, text: " birthdays — {user}'s birthday list (whose is coming up, add or fix one);" },
+				tools: shared(BIRTHDAY_TOOLS, (t, env, supabase, input) => t.run(env, supabase, input)),
+			},
+		],
+	},
 
 	notion_journal: {
 		open: inWorkshop,

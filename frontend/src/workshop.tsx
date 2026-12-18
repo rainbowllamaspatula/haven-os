@@ -13,13 +13,17 @@ import { finderCardSub, useNotionRecent } from './notionPages.ts';
 import { NotionProjects } from './NotionProjects';
 import { projectsCardSub, useNotionProjects } from './projectsList.ts';
 import type { WorkshopProps, WorkshopTool } from './workshopTool';
+import { birthdaysCardSub, useBirthdays } from './birthdays';
 
 // It comes when it's first opened.
 const calendarTool = onDemand(() => import('./WorkshopCalendar').then((m) => m.WorkshopCalendar));
+const birthdaysTool = onDemand(() => import('./WorkshopBirthdays').then((m) => m.WorkshopBirthdays));
 
-export function useWorkshopTools({ open, next, readiness }: WorkshopProps): WorkshopTool[] {
+export function useWorkshopTools({ open, activeTool, next, readiness }: WorkshopProps): WorkshopTool[] {
   const finder = useNotionRecent(open && isOn('notion_finder'));
   const projects = useNotionProjects(open && isOn('projects'));
+  const birthdays = useBirthdays(open && isOn('birthdays'));
+  const showing = (name: string) => open && activeTool === name;
   // Both read Notion, so there's no card for either until it's connected and mapped.
   const dormant = readiness !== null && !(readiness.notion && readiness.workshop_mappings);
 
@@ -38,6 +42,18 @@ export function useWorkshopTools({ open, next, readiness }: WorkshopProps): Work
       show: () => (
         <OnDemand key="calendar" name="The calendar" loader={calendarTool}>
           {(WorkshopCalendar) => <WorkshopCalendar />}
+        </OnDemand>
+      ),
+    },
+    // The people whose birthdays the house keeps, soonest first. Haven has no
+    // calendar sync, so they're here and on the Noticeboard, not the calendar.
+    isOn('birthdays') && {
+      name: 'Birthdays',
+      icon: 'ti-cake',
+      sub: birthdaysCardSub(birthdays.data, 'Birthday list'),
+      show: () => (
+        <OnDemand key="birthdays" name="Birthdays" loader={birthdaysTool}>
+          {(WorkshopBirthdays) => <WorkshopBirthdays active={showing('Birthdays')} birthdays={birthdays} />}
         </OnDemand>
       ),
     },
