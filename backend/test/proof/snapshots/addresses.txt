@@ -370,6 +370,22 @@ POST /api/fusebox/decor/11111111-1111-4111-8111-111111111111/activate
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true}
       POST db.test/rest/v1/rpc/activate_decor_version {"p_id":"11111111-1111-4111-8111-111111111111"}
+GET /api/fusebox/notion
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"choices":{"tasks":[],"projects":[],"journal":[],"roots":{"companion":"","workspace":""}},"roles":{"tasks":[{"key":"title","label":"Name","types":["title"]},{"key":"due","label":"Due date","types":["date"]},{"key":"start","label":"Start date","types":["date"]},{"key":"status","label":"Status","types":["status","select","checkbox"]},{"key":"category","label":"Category","types":["select","multi_select"]},{"key":"priority","label":"High priority","types":["checkbox"]}],"projects":[{"key":"title","label":"Name","types":["title"]},{"key":"status","label":"Status","types":["status","select"]},{"key":"priority","label":"Priority","types":["select","status"]},{"key":"category","label":"Ca… (1263 letters)
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
+POST /api/fusebox/notion/save
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"choices":{"tasks":[],"projects":[],"journal":[],"roots":{"companion":"","workspace":""}}}
+      POST db.test/rest/v1/preferences?on_conflict=key {"key":"workshop.notion","value":{"tasks":[],"projects":[],"journal":[],"roots":{"companion":"","workspace":""}},"updated_at":"2026-12-13T14:10:00.000Z"}
+GET /api/fusebox/notion/databases
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"databases":[{"id":"33333333-2222-4222-8222-222222222222","title":"Projects"}],"next":null}
+      POST api.notion.com/v1/search {"filter":{"property":"object","value":"data_source"},"page_size":100}
+GET /api/fusebox/notion/columns?id=11111111-1111-4111-8111-111111111111
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"title":"A source","columns":[{"name":"Due","type":"date"},{"name":"Sum","type":"formula"},{"name":"Tag","type":"multi_select"},{"name":"Title","type":"title"}]}
+      GET api.notion.com/v1/data_sources/11111111-1111-4111-8111-111111111111
 GET /api/fusebox/updates
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"running":null,"newest":null,"waiting":false,"news":[],"now":null,"needs":null,"problem":"GitHub didn't say what the newest version is (it answered 503)."}
