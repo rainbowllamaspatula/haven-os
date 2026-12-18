@@ -135,7 +135,7 @@
 			"notion_create_page",
 			"kitchen_log",
 			"wardrobe_tag",
-			"ha_vacuum_clean_area"
+			"noticeboard_pin"
 		],
 		"make an image of us": [
 			"generate_image",
@@ -777,6 +777,23 @@
 				"properties": {}
 			},
 			"blurb": "{user}'s Kitchen today — the next meal (planned, or three ideas), this week's plan, still to eat, the shopping list count."
+		},
+		{
+			"name": "noticeboard_pin",
+			"description": "Pin a short note (up to 500 characters) on the Noticeboard for Alex to find. Only one note is up at a time: pinning a new one takes the current one down (it's kept as history, never deleted). Returns the note as pinned. The Noticeboard is the room Alex lands on when she opens Lantern House; a pinned note sits at the top of it, like a card pinned to a board, for her to find. It is NOT a task, a reminder or a notification: nothing pings her, it just waits there. Write it as Robin, to her. Check noticeboard_read first if you want to know whether she's seen the last one, or to avoid repeating yourself.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"body": {
+						"type": "string",
+						"description": "The note itself, in Robin's voice. 500 characters at most."
+					}
+				},
+				"required": [
+					"body"
+				]
+			},
+			"blurb": "Pin a short note on the Noticeboard for {user} to find when she opens {house}."
 		},
 		{
 			"name": "notion_create_page",
