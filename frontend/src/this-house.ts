@@ -48,3 +48,11 @@ export const FIRST_ROOMS = HOUSE_ROOMS;
  * here, that a newer Haven is ready. `onOpen` takes them to a Fuse Box circuit; null on a phone.
  */
 export const DrawerNotice: ComponentType<{ onOpen: ((view: string) => void) | null }> | null = UpdateNotice;
+
+/** The Kitchen's words that are this house's: its quick button, and the labels that name the time. */
+export const KITCHEN_WORDS: { quickButton: (item: string) => string; quickItem: string; lunchUntil: string; breakfastUntil: string } = {
+  quickButton: (item) => `Had a ${item}`,
+  quickItem: 'The quick button counts down (a pantry item’s name; empty for no button)',
+  lunchUntil: 'Lunch is next until (24-hour, house time)',
+  breakfastUntil: 'Weekend breakfast scrounge until (24-hour, house time)',
+}

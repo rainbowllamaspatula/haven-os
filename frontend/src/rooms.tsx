@@ -18,6 +18,7 @@ import { LightScenes } from './hearth/LightScenes';
 // come with the app, in a fixed order: roomStyles.ts.)
 const hearth = onDemand(() => import('./Hearth').then((m) => m.Hearth));
 const gallery = onDemand(() => import('./Gallery').then((m) => m.Gallery));
+const kitchen = onDemand(() => import('./kitchen/Kitchen').then((m) => m.Kitchen));
 
 /** Which capabilities the install holds (GET /api/readiness). */
 export type Readiness = {
@@ -69,6 +70,14 @@ export const SCREENS: Record<ScreenName, Screen> = {
       </OnDemand>
     ),
     needs: { ready: 'ha', icon: 'ti-home', room: 'The Hearth', needs: 'the Home Assistant URL and token' },
+  },
+  // Food without the thinking.
+  kitchen: {
+    show: ({ active }) => (
+      <OnDemand name="The Kitchen" loader={kitchen} reloadTo="kitchen">
+        {(Kitchen) => <Kitchen active={active} />}
+      </OnDemand>
+    ),
   },
   // Pretty pictures, one pipeline, three doors.
   gallery: {

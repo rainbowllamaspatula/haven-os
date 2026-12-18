@@ -12,6 +12,7 @@
 import './notion.css';
 // The Fuse Box's.
 import './hearth/house.css';
+import './kitchen/kitchen.css';
 import './houseKeeping.css';
 // Last: this house's own look has the final word.
 import './lantern.css';

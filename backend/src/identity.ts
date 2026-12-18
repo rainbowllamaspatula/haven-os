@@ -125,6 +125,8 @@ export function resolveIdentityText(text: string, profile: IdentityProfile): str
 		.replaceAll("{companion}", profile.companion_name)
 		.replaceAll("{companion_role}", profile.companion_role)
 		.replaceAll("{house}", profile.house_name)
+		// The house's town, from its timezone: "{place}" in a tool's words (ChatJay's list too, not only the brain's).
+		.replaceAll("{place}", () => tzPlace(profile.timezone))
 		.replaceAll("{utc_offset}", () => offsetWords(Date.now(), profile.timezone));
 }
 

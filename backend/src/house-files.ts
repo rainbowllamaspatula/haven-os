@@ -6,6 +6,7 @@ import CORE from "../../supabase/rooms/core.sql";
 import WORKSHOP from "../../supabase/rooms/workshop.sql";
 import HEARTH from "../../supabase/rooms/hearth.sql";
 import GALLERY from "../../supabase/rooms/gallery.sql";
+import KITCHEN from "../../supabase/rooms/kitchen.sql";
 
 export type RoomFile = { room: string; version: number; needs: string[]; sql: string };
 
@@ -19,4 +20,4 @@ export function roomFile(text: string): RoomFile {
 }
 
 /** In the order they go in: the house itself, then its rooms. */
-export const FILES: RoomFile[] = [CORE, WORKSHOP, HEARTH, GALLERY].map(roomFile);
+export const FILES: RoomFile[] = [CORE, WORKSHOP, HEARTH, GALLERY, KITCHEN].map(roomFile);

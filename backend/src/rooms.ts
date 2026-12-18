@@ -14,7 +14,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ROOM_IDS, ROOMS, ROOMS_OFF, factsOf, isOn, roomOfRow, type RoomId } from "../../shared/rooms";
-import { roomOpen, type Room, type RoomCode } from "./room-code";
+import { roomOpen, shared, type Room, type RoomCode } from "./room-code";
 import { settleRooms } from "./rooms-here";
 import { isIn, keepLevel } from "./house-rooms";
 
@@ -43,6 +43,9 @@ import { NOTION_JOURNAL_TOOLS } from "./notion-journal";
 import { sweepDeadGenerations } from "./gallery";
 import { GALLERY_KEYS } from "./gallery-keys";
 import { HEARTH_KEYS } from "./hearth-keys";
+import { handleKitchen } from "./kitchen/routes";
+import { handleKitchenSettings } from "./routes/fusebox/kitchen";
+import { KITCHEN_TOOLS } from "./kitchen/tools";
 
 // ── The rooms ───────────────────────────────────────────────────────────────
 
@@ -54,6 +57,7 @@ import { HEARTH_KEYS } from "./hearth-keys";
 const inWorkshop = isIn("workshop");
 const inGallery = isIn("gallery");
 const inHearth = isIn("hearth");
+const inKitchen = isIn("kitchen");
 
 const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
@@ -110,6 +114,24 @@ const CODE: Record<RoomId, RoomCode> = {
 			notion_create_page: ["document", "note", "draft"],
 			notion_query_database: ["journal", "entry", "entries"],
 		},
+	},
+
+	kitchen: {
+		open: inKitchen,
+		doors: [handleKitchen],
+		circuits: [handleKitchenSettings],
+		tools: [
+			{
+				// Every write hands back the state as held, plus what the shopping list did about it.
+				capability: "kitchen",
+				brain: 5,
+				line: {
+					place: 10,
+					text: " {user}'s Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list;",
+				},
+				tools: shared(KITCHEN_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
+			},
+		],
 	},
 
 	gallery: {

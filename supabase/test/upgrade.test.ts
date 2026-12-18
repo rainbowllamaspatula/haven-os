@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { PGlite } from "@electric-sql/pglite";
 import { ORDER, SETUP, bareProject, newHouse, putIn, shapeOf, sqlOf } from "./rooms.ts";
-import { A, LIVED_IN, everything as everythingIn, lost, vec, type Row } from "./lived-in.ts";
+import { A, LIVED_IN, NEW_ROOMS, everything as everythingIn, lost, vec, type Row } from "./lived-in.ts";
 
 let db: PGlite;
 let before_: Record<string, Row[]>;
@@ -40,7 +40,7 @@ describe("a house from 26 September takes the update", () => {
 	});
 
 	it("and loses no table, no row, and no word in one", () => {
-		assert.deepEqual(lost(before_, after_, true), []);
+		assert.deepEqual(lost(before_, after_, true, NEW_ROOMS), []);
 	});
 
 	it("and has the same shape as a house set up today", async () => {

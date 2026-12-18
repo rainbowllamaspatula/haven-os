@@ -20,6 +20,7 @@ import { NotionCircuit } from './NotionCircuit';
 import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
 import { RoomsCircuit } from './RoomsCircuit';
+import { KitchenSettings } from './KitchenSettings';
 import { loadHouseRooms, useHouseRooms } from './house';
 import { useRun } from '../hooks';
 
@@ -169,6 +170,16 @@ const HOUSE_CIRCUITS: Circuit[] = [
 ];
 
 const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
+  kitchen: {
+    room: 'kitchen',
+    place: 5.5,
+    icon: 'ti-tools-kitchen-2',
+    name: 'Kitchen',
+    blurb: 'The shopping list it keeps, the quick button, and when lunch turns into dinner.',
+    title: 'Kitchen',
+    sub: 'How the Kitchen thinks. A change is a save, never a deploy.',
+    show: wiring('kitchen', ({ open, ready }) => <KitchenSettings open={open} ready={ready} />),
+  },
   hearth: {
     room: 'hearth',
     place: 6,
