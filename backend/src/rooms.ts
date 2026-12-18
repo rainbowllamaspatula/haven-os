@@ -48,6 +48,11 @@ import { handleKitchenSettings } from "./routes/fusebox/kitchen";
 import { KITCHEN_TOOLS } from "./kitchen/tools";
 import { handleBirthdays } from "./routes/birthdays";
 import { BIRTHDAY_TOOLS } from "./birthdays";
+import { handleWardrobe } from "./wardrobe/routes";
+import { handleOwnClothes } from "./wardrobe/gallery-door";
+import { WARDROBE_REF_RX, wardrobeReference } from "./wardrobe/reference";
+import { handleWardrobeSettings } from "./routes/fusebox/wardrobe";
+import { WARDROBE_KEYWORDS, WARDROBE_TOOLS } from "./wardrobe/tools";
 
 // ── The rooms ───────────────────────────────────────────────────────────────
 
@@ -60,6 +65,7 @@ const inWorkshop = isIn("workshop");
 const inGallery = isIn("gallery");
 const inHearth = isIn("hearth");
 const inKitchen = isIn("kitchen");
+const inWardrobe = isIn("wardrobe");
 
 const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
@@ -130,6 +136,36 @@ const CODE: Record<RoomId, RoomCode> = {
 			notion_create_page: ["document", "note", "draft"],
 			notion_query_database: ["journal", "entry", "entries"],
 		},
+	},
+
+	wardrobe: {
+		open: inWardrobe,
+		// By hand: its sixth argument is a clock for the tests, not the extras.
+		doors: [(request, url, env, supabase, cors) => handleWardrobe(request, url, env, supabase, cors), handleOwnClothes],
+		// The owner in their own clothes, in a picture.
+		reference: { names: WARDROBE_REF_RX, fetch: wardrobeReference },
+		fills: {
+			own_clothes: ", or 'outfit:<name>' / 'piece:<name>' to put {user} in her own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them)",
+			own_clothes_brain:
+				', or her own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece, e.g. "piece:Blue Jumper") — she will be wearing exactly that, and the note is written for you',
+			own_clothes_chat:
+				', or her own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece) — she will be wearing exactly that, and the note is written for you',
+			own_clothes_names: ", an https image URL, or outfit:<name> / piece:<name>",
+		},
+		circuits: [handleWardrobeSettings],
+		tools: [
+			{
+				// `look` answers with the thumbnails as real images.
+				capability: "wardrobe",
+				keywords: WARDROBE_KEYWORDS,
+				brain: 8,
+				line: {
+					place: 12,
+					text: " {user}'s Dressing Room — her clothes and saved outfits (find pieces by anything, see them and her outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what she wore, a declutter, and her packing lists for trips: what's packed, adding to a list, what to pack);",
+				},
+				tools: shared(WARDROBE_TOOLS, (t, env, supabase, input) => t.run(env, supabase, input)),
+			},
+		],
 	},
 
 	kitchen: {

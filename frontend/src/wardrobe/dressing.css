@@ -1,0 +1,260 @@
+/* ============================================================
+   The Dressing Room — stage 1 (4 Nov 2026). The Kitchen's room
+   language (caption over a Fraunces title, pill tabs, surface
+   cards) around a catalogue grid. Every colour is a theme slot,
+   so the active Décor theme dresses it and dark mode just works;
+   cutouts are transparent, so tiles take the theme's paper.
+   ============================================================ */
+
+.dr { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: var(--bg); color: var(--tx); }
+
+.dr__head { padding: 18px 20px 4px; display: flex; flex-direction: column; gap: 2px; flex: none; }
+.dr__cap { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tx3); margin: 0; }
+.dr__title { margin: 0; font-family: var(--disp); font-weight: 600; font-size: 30px; letter-spacing: -0.01em; line-height: 1.15; }
+.dr__line { margin: 4px 0 0; color: var(--tx2); font-size: 14px; line-height: 1.4; }
+
+.dr__tabs { display: flex; gap: 4px; padding: 8px 16px 4px; flex: none; }
+.dr__tab { flex: 1; min-height: 44px; border: 0; background: transparent; border-radius: 9999px; font: 500 13px var(--body); color: var(--tx2); cursor: pointer; }
+.dr__tab--on { background: var(--teal); color: var(--pure); }
+
+.dr__bar-row { display: flex; gap: 8px; align-items: center; padding: 8px 16px 12px; border-bottom: 1px solid var(--bd); flex: none; }
+.dr__search {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--bd); border-radius: 9999px; background: var(--surface); color: var(--tx3);
+}
+.dr__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--tx); font: 400 15px var(--body); }
+.dr__sort {
+  min-height: 44px; max-width: 120px; padding: 0 10px; border: 1px solid var(--bd); border-radius: 9999px;
+  background: var(--surface); color: var(--tx); font: 500 13px var(--body);
+}
+
+.dr__iconbtn { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--tx2); border-radius: 9999px; cursor: pointer; font-size: 20px; }
+.dr__iconbtn--boxed { border: 1px solid var(--bd); background: var(--surface); }
+.dr__iconbtn--on { border-color: var(--teal); color: var(--teal-300); }
+.dr__badge {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9999px;
+  background: var(--teal); color: var(--pure); font: 600 11px/18px var(--body);
+}
+
+.dr__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 120px; display: flex; flex-direction: column; gap: 16px; }
+.dr__body > * { flex-shrink: 0; }
+
+/* Cutouts on a dark theme (7 Nov 2026). Most of Elle's clothes are black, and
+   a transparent cutout of a black tee vanishes into dark paper. So in dark
+   mode every place a cutout sits gets a soft mid-tone backing: a gentle
+   lighter spotlight, mixed from the theme's own text and surface colours so
+   it follows the Décor theme (warm theme, warm grey). Mid-tone, never white:
+   bright backgrounds are harsh for her. Light mode is untouched: without the
+   token, each place falls back to the colour it always had. */
+:root:not([data-decor-mode='light']) .dr {
+  --dr-backing: radial-gradient(
+    ellipse 80% 70% at 50% 45%,
+    color-mix(in srgb, var(--tx) 30%, var(--surface)),
+    color-mix(in srgb, var(--tx) 17%, var(--surface))
+  );
+}
+
+/* The grid: two across on a phone (three when dense), spreading on wider screens. */
+.dr__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dr__grid--dense { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 700px) {
+  .dr__grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .dr__grid--dense { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+@media (min-width: 1600px) {
+  .dr__head, .dr__tabs, .dr__bar-row { padding-inline: 32px; }
+  .dr__body { padding-inline: 32px; }
+  .dr__tabs { max-width: 560px; }
+  .dr__grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+}
+
+.dr__tile { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; color: var(--tx); min-width: 0; }
+.dr__tile-img {
+  position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: var(--dr-backing, var(--surface));
+  border: 1px solid var(--bd); display: block;
+}
+.dr__tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dr__tile-name { font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 2px; }
+.dr__grid--dense .dr__tile-name { font-size: 12px; }
+.dr__tile--archived { opacity: .5; }
+
+/* No photo yet: the category's glyph and the name, so it still reads. */
+.dr__ph {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px; text-align: center; color: var(--tx3); font-size: 13px; line-height: 1.3;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--tx3) 6%, transparent) 10px 20px);
+}
+.dr__ph .ti { font-size: 34px; color: color-mix(in srgb, var(--teal) 60%, var(--tx3)); }
+.dr__ph--big { border: 0; cursor: pointer; font: 500 15px var(--body); color: var(--teal-300); min-height: 320px; }
+.dr__ph--big .ti { font-size: 54px; }
+.dr__ph--big span .ti { font-size: 16px; }
+
+.dr__fate {
+  position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 9999px; font: 600 11px var(--body);
+  background: var(--surface-2); color: var(--tx2); box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+.dr__fate--maybe { background: color-mix(in srgb, var(--bronze) 30%, var(--surface)); }
+.dr__fate--donate { background: color-mix(in srgb, var(--sage) 40%, var(--surface)); }
+.dr__fate--bin { background: color-mix(in srgb, var(--amber) 30%, var(--surface)); }
+
+.dr__fab {
+  position: absolute; right: 18px; bottom: 24px; z-index: 10; width: 56px; height: 56px; border-radius: 9999px; border: 0;
+  background: var(--teal); color: var(--pure); font-size: 26px; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(7, 40, 42, .3);
+}
+
+.dr__card { background: var(--surface); border: 1px solid var(--bd); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.dr__empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; color: var(--tx2); }
+.dr__empty .ti { font-size: 54px; color: color-mix(in srgb, var(--teal) 60%, var(--tx3)); }
+.dr__empty p { margin: 0; max-width: 28ch; line-height: 1.45; }
+.dr__muted { color: var(--tx3); font-size: 13px; margin: 0; line-height: 1.45; }
+.dr__center { text-align: center; }
+.dr__error { color: var(--red); font-size: 14px; margin: 0; line-height: 1.4; }
+.dr__link { background: none; border: 0; padding: 0; color: var(--teal-300); font: 500 13px var(--body); text-decoration: underline; cursor: pointer; }
+
+.dr__btn {
+  min-height: 44px; padding: 0 18px; border-radius: 9999px; border: 0; background: var(--teal); color: var(--pure);
+  font: 600 14px var(--body); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.dr__btn2 {
+  min-height: 44px; padding: 0 14px; border-radius: 9999px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--bd));
+  background: var(--surface); color: var(--teal-300); font: 500 14px var(--body); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.dr__btn2--danger { border-color: var(--red); color: var(--red); }
+.dr__btn:disabled, .dr__btn2:disabled, .dr__chip:disabled { opacity: .55; cursor: default; }
+.dr__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.dr__btns > * { flex: 1; }
+.dr__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Sheets */
+.dr__scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.dr__sheet {
+  width: 100%; max-width: 640px; max-height: 90%; overflow-y: auto; background: var(--bg); border-radius: 16px 16px 0 0;
+  padding: 18px 16px 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -4px 20px rgba(0, 0, 0, .2);
+}
+.dr__sheet > * { flex-shrink: 0; }
+.dr__sheet--wide { max-width: 760px; }
+.dr__sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* The small guard (Wave 2): the question a form asks before closing over
+   unsaved changes. Sticks to the top so it shows wherever she has scrolled to. */
+.dr__closeask {
+  position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--bronze);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
+}
+.dr__closeask span { flex: 1 1 100%; font: 600 14px var(--body); color: var(--tx); }
+.dr__closeask button { flex: 1; }
+.dr__sheet-title { margin: 0; font-family: var(--disp); font-weight: 500; font-size: 22px; overflow-wrap: anywhere; }
+
+.dr__form { display: flex; flex-direction: column; gap: 16px; }
+.dr__form > * { flex-shrink: 0; }
+.dr__field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dr__flabel { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--tx3); }
+.dr__fhint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.dr__input {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--bd); border-radius: 10px; background: var(--surface);
+  color: var(--tx); font: 400 15px var(--body); outline: 0; min-width: 0; width: 100%; box-sizing: border-box;
+}
+.dr__input:focus { border-color: var(--teal); }
+.dr__textarea { padding: 10px 12px; resize: vertical; line-height: 1.45; }
+.dr__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.dr__addrow { display: flex; gap: 8px; }
+.dr__addrow .dr__btn2 { flex: none; }
+.dr__check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--tx2); min-height: 44px; }
+.dr__check input { width: 20px; height: 20px; accent-color: var(--teal); }
+
+.dr__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dr__chip, .dr__swatch {
+  min-height: 36px; padding: 0 12px; border-radius: 9999px; border: 1px solid var(--bd); background: var(--surface);
+  color: var(--tx2); font: 500 13px var(--body); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.dr__chip--on, .dr__swatch--on { background: color-mix(in srgb, var(--teal) 18%, var(--surface)); border-color: var(--teal); color: var(--tx); }
+.dr__dot { width: 14px; height: 14px; border-radius: 9999px; border: 1px solid color-mix(in srgb, var(--tx) 25%, transparent); flex: none; }
+.dr__dot--print { background: repeating-linear-gradient(45deg, var(--teal) 0 3px, var(--bronze) 3px 6px); }
+
+.dr__progress { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed var(--bd); border-radius: 12px; color: var(--tx2); font-size: 14px; }
+.dr__bar { height: 6px; border-radius: 9999px; background: var(--surface-2); overflow: hidden; }
+.dr__bar-fill { height: 100%; background: var(--teal); transition: width .2s; }
+
+.dr__choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dr__choice {
+  display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 6px; border-radius: 12px;
+  border: 2px solid var(--bd); background: var(--surface); color: var(--tx2); font: 500 13px var(--body); cursor: pointer;
+}
+.dr__choice--on { border-color: var(--teal); color: var(--tx); }
+.dr__choice:disabled { opacity: .5; cursor: default; }
+.dr__choice-img { width: 100%; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--dr-backing, var(--bg)); color: var(--tx3); font-size: 22px; }
+.dr__choice-img img { width: 100%; height: 100%; object-fit: contain; }
+.dr__current { width: 140px; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; border: 1px solid var(--bd); background: var(--dr-backing, var(--surface)); }
+.dr__current img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Piece view */
+.dr__piece { display: flex; flex-direction: column; gap: 16px; }
+.dr__piece > * { flex-shrink: 0; }
+.dr__hero { border-radius: 14px; overflow: hidden; background: var(--dr-backing, var(--surface)); border: 1px solid var(--bd); display: grid; place-items: center; }
+.dr__hero img { width: 100%; max-height: 60vh; object-fit: contain; display: block; }
+.dr__hero--cutout img { padding: 8px; box-sizing: border-box; }
+.dr__palette { display: flex; height: 18px; border-radius: 9999px; overflow: hidden; border: 1px solid var(--bd); }
+.dr__palette-sw { flex-basis: 0; }
+.dr__facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.dr__facts dt { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--tx3); }
+.dr__facts dd { margin: 2px 0 0; font-size: 14px; color: var(--tx); line-height: 1.35; }
+.dr__notes { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: var(--tx2); }
+
+/* ── Outfits (stage 3) ─────────────────────────────────────────────────── */
+.dr__outfit-edit { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 900px) {
+  .dr__outfit-edit { display: grid; grid-template-columns: minmax(0, 440px) 1fr; gap: 28px; align-items: start; }
+  .dr__outfit-stage { position: sticky; top: 0; }
+}
+.dr__canvas {
+  position: relative; aspect-ratio: 3 / 4; width: 100%; max-width: calc(52vh * 3 / 4); margin-inline: auto; overflow: hidden; border-radius: 14px;
+  background: var(--dr-backing, var(--surface)); border: 1px solid var(--bd); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.dr__canvas-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; font: italic 22px var(--display, serif); color: var(--tx3); }
+.dr__canvas-piece { position: absolute; transform: translate(-50%, -50%); touch-action: none; -webkit-touch-callout: none; cursor: grab; }
+.dr__canvas-piece--on { outline: 1px dashed var(--teal); outline-offset: 2px; }
+.dr__canvas-piece--gone { opacity: .45; filter: grayscale(1); }
+.dr__canvas-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; flex-wrap: wrap; }
+.dr__canvas-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr__link--danger { color: var(--red); }
+.dr__bar-row--flush { padding: 0; }
+.dr__picker { max-height: 42vh; overflow-y: auto; padding: 2px; }
+
+/* ── Trips (stage 4) ───────────────────────────────────────────────────── */
+.dr__tabs .dr__tab { padding-inline: 6px; }
+.dr__tile-sub { font-size: 12px; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr__trip-head { display: flex; flex-direction: column; gap: 8px; }
+.dr__progress-line { display: flex; align-items: center; gap: 10px; }
+.dr__progress-line .dr__bar { flex: 1; }
+.dr__forecast { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.dr__forecast-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 46px; padding: 6px 4px; border: 1px solid var(--bd); border-radius: 10px; background: var(--surface); font-size: 12px; }
+.dr__lines { display: flex; flex-direction: column; gap: 4px; }
+.dr__line { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 4px; border-radius: 10px; }
+.dr__line--on .dr__line-what span:first-of-type { text-decoration: line-through; color: var(--tx3); }
+.dr__line--gone { opacity: .5; }
+.dr__tick { border: 0; background: transparent; color: var(--teal-300); font-size: 26px; min-width: 44px; min-height: 44px; cursor: pointer; display: grid; place-items: center; }
+.dr__line-what { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--tx); font: 14px var(--body); text-align: left; cursor: pointer; padding: 0; }
+.dr__line-what img { width: 36px; height: 48px; object-fit: contain; border-radius: 6px; background: var(--dr-backing, var(--surface)); flex: none; }
+.dr__line-what span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr__btn2--on { border-color: var(--teal); }
+.dr__tile--chosen .dr__tile-img { outline: 2px solid var(--teal); outline-offset: 1px; }
+.dr__qty { max-width: 80px; }
+
+/* ── Categories (7 Nov 2026) ───────────────────────────────────────────── */
+.dr__cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dr__cat { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--bd); }
+.dr__cat-row { display: flex; gap: 8px; align-items: center; }
+.dr__cat-row > .dr__input:first-child { flex: 1.3; }
+.dr__cat-kind { flex: 1; padding-inline: 8px; }
+.dr__cat-remove { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--bd); border-radius: 10px; }
+
+/* ── The Basics drawer (7 Nov 2026) ────────────────────────────────────── */
+.dr__basics-card { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; cursor: pointer; color: var(--tx); font: 14px var(--body); }
+.dr__basics-card > .ti { font-size: 22px; color: var(--teal-300); flex: none; }
+.dr__basics-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dr__basics-sum .dr__muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr__stepper { display: flex; align-items: center; gap: 4px; flex: none; }
+.dr__stepper .dr__qty { width: 56px; text-align: center; padding-inline: 4px; }
+.dr__cat-row > .dr__qty { flex: none; width: 96px; }

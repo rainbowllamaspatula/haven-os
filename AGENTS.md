@@ -28,6 +28,12 @@ in `frontend/src/workshop.tsx`). The build fails if one has a room another doesn
 router, the companion's tools, the Fuse Box and the scheduled job all go through it, so a
 new room is an entry there, not an edit in each of them.
 
+The Dressing Room has no background remover here (`CUTTER` is null in
+`frontend/src/this-house.ts`): the one its first house uses is AGPL-3.0, so
+pictures are kept as taken. Its pictures live in a `wardrobe/` folder of the
+Gallery's bucket (`wardrobePhotos` in `backend/src/this-house.ts`), so adding it
+needs no new bucket.
+
 A few more files are this house's own and nobody else's: `this-house.ts` (in both halves),
 `backend/src/look.ts` with `frontend/src/look.css` and `fonts.ts` (the colours and fonts
 before anyone has chosen a theme).

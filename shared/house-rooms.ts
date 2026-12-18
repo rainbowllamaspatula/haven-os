@@ -39,6 +39,13 @@ export const HOUSE_ROOMS: readonly HouseRoom[] = [
 		needs: "Needs nothing. With the Hearth, its shopping list is Home Assistant's too.",
 	},
 	{
+		id: "wardrobe",
+		name: "The Dressing Room",
+		icon: "ti-hanger",
+		what: "Your clothes, saved outfits and packing lists, and what to wear for the weather.",
+		needs: "Needs nothing. With the Gallery, your companion can picture you in your own clothes.",
+	},
+	{
 		id: "gallery",
 		name: "The Gallery",
 		icon: "ti-photo",
