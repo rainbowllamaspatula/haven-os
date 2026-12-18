@@ -70,10 +70,10 @@ describe("taking a room out", () => {
 		const caps = async () => roomCapabilities(HOUSE, all, await openRooms(HOUSE, house.db()));
 		expect(await caps()).toMatchObject({ ha: true, getimg: true, notion: true });
 		for (const id of ["hearth", "gallery", "workshop"]) await removeRoom(house.db(), id);
-		// The Kitchen and the Dressing Room came after this house was built, so they were never in it.
-		expect([...(await hiddenRows(house.db()))].sort()).toEqual(["gallery", "hearth", "kitchen", "wardrobe", "workshop"]);
+		// The Kitchen, the Dressing Room and the Noticeboard came after this house was built, so they were never in it.
+		expect([...(await hiddenRows(house.db()))].sort()).toEqual(["gallery", "hearth", "kitchen", "noticeboard", "wardrobe", "workshop"]);
 		expect([...(await openRooms(HOUSE, house.db()))]).toEqual(["front_room"]);
-		expect(await caps()).toEqual({ elevenlabs: true, ha: false, getimg: false, notion: false, kitchen: false, wardrobe: false });
+		expect(await caps()).toEqual({ elevenlabs: true, ha: false, getimg: false, notion: false, kitchen: false, wardrobe: false, noticeboard: false });
 	});
 
 	it("a database that doesn't answer loses nobody a room", async () => {

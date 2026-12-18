@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react';
 import { ROOMS, factsOf, isOn, roomOfRow, type RoomId } from '../../shared/rooms';
 import { OnDemand } from './OnDemand';
+import { Noticeboard } from './Noticeboard';
 import { useOwnClothes } from './wardrobe/useOwnClothes';
 import { onDemand } from './loadOnce.ts';
 import { LightScenes } from './hearth/LightScenes';
@@ -64,6 +65,10 @@ type Row = (typeof ROOMS)[RoomId]['rows'][number];
 export type ScreenName = Exclude<Row, 'front_room' | 'workshop'>;
 
 export const SCREENS: Record<ScreenName, Screen> = {
+  // Today at a glance. A doorway: every card taps through to its own room.
+  noticeboard: {
+    show: ({ active, onOpen }) => <Noticeboard active={active} onOpen={onOpen} />,
+  },
   // Home control.
   hearth: {
     show: ({ active }) => (

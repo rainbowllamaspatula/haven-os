@@ -14,7 +14,7 @@ export const SETUP = new URL("../setup.sql", import.meta.url);
 const UPDATES = new URL("../updates.sql", import.meta.url);
 
 /** The order they go in: the house itself, then its rooms as they sit in the drawer. */
-export const ORDER = ["core", "workshop", "birthdays", "hearth", "gallery", "kitchen", "wardrobe"];
+export const ORDER = ["core", "workshop", "birthdays", "hearth", "gallery", "kitchen", "wardrobe", "noticeboard"];
 
 const text = async (url: URL) => (await readFile(fileURLToPath(url), "utf8")).replaceAll("\r\n", "\n");
 export const sqlOf = (name: string) => text(new URL(name, import.meta.url));

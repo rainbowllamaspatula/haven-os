@@ -18,6 +18,13 @@ export type HouseRoom = {
 
 export const HOUSE_ROOMS: readonly HouseRoom[] = [
 	{
+		id: "noticeboard",
+		name: "The Noticeboard",
+		icon: "ti-pin",
+		what: "Today at a glance, where the house opens: your companion's pinned note, what's on, tasks, meals and the latest journal entry.",
+		needs: "Needs nothing. Each card shows what your other rooms have.",
+	},
+	{
 		id: "workshop",
 		name: "The Workshop",
 		icon: "ti-tools",
