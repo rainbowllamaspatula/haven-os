@@ -110,7 +110,9 @@ export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: {
         setPw('');
         return;
       }
-      setErr('Wrong key.');
+      // Too many wrong ones says how long to wait (wrong-passwords.ts).
+      const said = res.status === 429 ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null;
+      setErr(said ?? 'Wrong key.');
       setPw('');
       pwRef.current?.focus();
     } catch {

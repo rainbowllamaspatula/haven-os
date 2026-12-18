@@ -165,6 +165,11 @@ export function loginPage(): Response {
         body: JSON.stringify({ password: pw.value }),
       });
       if (res.ok) { location.reload(); return; }
+      // Too many wrong ones: the house says how long to wait.
+      if (res.status === 429) {
+        const said = await res.json().catch(() => null);
+        if (said && said.error) { err.textContent = said.error; pw.value = ''; return; }
+      }
     } catch (e) { /* fall through to the error message */ }
     err.textContent = 'Wrong password.';
     pw.value = '';

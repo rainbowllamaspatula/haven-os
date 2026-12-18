@@ -17,10 +17,10 @@ import { useState } from 'react';
 import { api } from './api';
 import { FIRST_ROOMS } from './this-house';
 
-type Step = 'welcome' | 'password' | 'key' | 'identity' | 'rooms' | 'done';
+type Step = 'welcome' | 'owner' | 'password' | 'key' | 'identity' | 'rooms' | 'done';
 
 /** A house with rooms to pick from asks which ones. One without goes straight on. */
-const STEPS: Step[] = ['welcome', 'password', 'key', 'identity', ...(FIRST_ROOMS.length ? (['rooms'] as const) : []), 'done'];
+const STEPS: Step[] = ['welcome', 'owner', 'password', 'key', 'identity', ...(FIRST_ROOMS.length ? (['rooms'] as const) : []), 'done'];
 
 const browserTimezone = (): string => {
   try {
@@ -35,6 +35,8 @@ export function SetupWizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Proof it's the owner (Wave 7b): the session secret they gave Cloudflare at Deploy.
+  const [secret, setSecret] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [anthropicKey, setAnthropicKey] = useState('');
@@ -55,7 +57,7 @@ export function SetupWizard() {
       const res = await api('/setup/test-key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ anthropic_key: anthropicKey }),
+        body: JSON.stringify({ anthropic_key: anthropicKey, session_secret: secret }),
       });
       const data = (await res.json()) as { ok: boolean; detail?: string; error?: string };
       if (data.ok) setKeyChecked(data.detail ?? 'The key works.');
@@ -75,6 +77,7 @@ export function SetupWizard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          session_secret: secret,
           password,
           anthropic_key: anthropicKey,
           house_name: houseName,
@@ -96,6 +99,25 @@ export function SetupWizard() {
     }
   }
 
+  async function checkOwner() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api('/setup/owner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_secret: secret }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (data.ok) setStep('password');
+      else setError(data.error ?? "That isn't this house's session secret.");
+    } catch {
+      setError("Couldn't reach the setup API — is the Worker deployed?");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const stepIndex = STEPS.indexOf(step);
 
   return (
@@ -111,12 +133,36 @@ export function SetupWizard() {
           <>
             <h1 className="wizard__title">Welcome home</h1>
             <p className="wizard__text">
-              This house is empty — let's move you in. Three things and the front
-              door works: a password, an Anthropic key, and who lives here.
-              Everything else can wait.
+              This house is empty — let's move you in. First, show it's yours.
+              Then three things and the front door works: a password, an
+              Anthropic key, and who lives here. Everything else can wait.
             </p>
-            <button className="wizard__go" onClick={() => setStep('password')}>
+            <button className="wizard__go" onClick={() => setStep('owner')}>
               Begin
+            </button>
+          </>
+        )}
+
+        {step === 'owner' && (
+          <>
+            <h1 className="wizard__title">Is it your house?</h1>
+            <p className="wizard__text">
+              Paste your session secret: the long string you made up and gave
+              Cloudflare as SESSION_SECRET when you pressed Deploy. It's in your
+              text file. Only the person who built the house has it, so nobody
+              else can move in first.
+            </p>
+            <label className="wizard__field">
+              <span>Session secret</span>
+              <input
+                type="password"
+                value={secret}
+                autoComplete="off"
+                onChange={(e) => setSecret(e.target.value)}
+              />
+            </label>
+            <button className="wizard__go" disabled={busy || !secret.trim()} onClick={() => void checkOwner()}>
+              {busy ? 'Checking…' : 'Next'}
             </button>
           </>
         )}
