@@ -47,12 +47,16 @@ describe("the one paste", () => {
 		assert.deepEqual(built.open, []);
 	});
 
-	it("every room an owner can pick has a file, and every file but the house's own is one they can pick", async () => {
-		assert.deepEqual((await roomFiles()).map((f) => f.id).sort(), ["core", ...HOUSE_ROOMS.map((r) => r.id)].sort());
+	it("every room an owner can pick has a file, and every file but the house's own is one they can pick or a tool inside one", async () => {
+		const picked = HOUSE_ROOMS.map((r) => r.id);
+		const inside = ROOM_IDS.filter((id) => picked.includes(factsOf(id).inside ?? ""));
+		const files = (await roomFiles()).map((f) => f.id);
+		for (const id of picked) assert.ok(files.includes(id), `${id} has no file`);
+		for (const id of files) assert.ok(id === "core" || picked.includes(id) || (inside as string[]).includes(id), `${id} isn't a room to pick, or inside one`);
 	});
 
 	it("rooms can go in in any order", async () => {
-		const other = await newHouse(["kitchen", "gallery", "core", "hearth"]);
+		const other = await newHouse(["kitchen", "gallery", "birthdays", "core", "hearth"]);
 		await putIn(other, ["workshop"]);
 		assert.deepEqual((await shapeOf(other)).shape, built.shape);
 		await other.close();

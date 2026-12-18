@@ -133,7 +133,7 @@ describe("a room switched off", () => {
 
 	it("the Workshop takes its tools along: they live inside it", () => {
 		const gone = ROOM_IDS.filter((id) => !isOn(id, ["workshop"]));
-		expect(gone).toEqual(["workshop", "calendar", "notion_finder", "projects", "notion_journal"]);
+		expect(gone).toEqual(["workshop", "calendar", "notion_finder", "birthdays", "projects", "notion_journal"]);
 		expect(isOn("hearth", ["workshop"])).toBe(true);
 	});
 

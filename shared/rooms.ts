@@ -45,6 +45,12 @@ export const ROOMS = {
 		inside: "workshop",
 		needs: NOTION,
 	},
+	// The house's own, in its database: a list in the Workshop, no Notion needed.
+	birthdays: {
+		name: "Birthdays",
+		rows: [],
+		inside: "workshop",
+	},
 	projects: {
 		name: "Projects",
 		rows: [],

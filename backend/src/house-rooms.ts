@@ -8,6 +8,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
+import { ROOM_IDS, factsOf, type RoomId } from "../../shared/rooms";
 import { FILES, type RoomFile } from "./house-files";
 
 export const TAKEN_OUT = "house.rooms_taken_out";
@@ -82,10 +83,25 @@ export function withNeeds(room: string, files: RoomFile[] = FILES): RoomFile[] {
 	return files.filter((f) => want.has(f.room));
 }
 
-/** The files this house is behind on: the core's, and those of the rooms it has. */
+/**
+ * The room a file goes in with. A tool inside a room (Birthdays, in the Workshop)
+ * has no row in the drawer of its own: its file goes in with the room it's in.
+ */
+export function roomOfFile(room: string): string {
+	return (ROOM_IDS as readonly string[]).includes(room) ? (factsOf(room as RoomId).inside ?? room) : room;
+}
+
+/** A room's own file, and the files of the tools inside it, each with what it stands on. */
+export function filesFor(room: string, files: RoomFile[] = FILES): RoomFile[] {
+	const theirs = files.filter((f) => f.room !== room && roomOfFile(f.room) === room).map((f) => f.room);
+	const want = new Set([room, ...theirs].flatMap((r) => withNeeds(r, files)).map((f) => f.room));
+	return files.filter((f) => want.has(f.room));
+}
+
+/** The files this house is behind on: the core's, and those of the rooms it has (and of the tools inside them). */
 export async function behind(db: SupabaseClient, files: RoomFile[] = FILES): Promise<RoomFile[]> {
 	const [has, here] = await Promise.all([versionsIn(db), roomsIn(db)]);
-	return files.filter((f) => (f.room === "core" || here.has(f.room)) && (has.get(f.room) ?? 0) < f.version);
+	return files.filter((f) => (f.room === "core" || here.has(roomOfFile(f.room))) && (has.get(f.room) ?? 0) < f.version);
 }
 
 /** Brings the database level with the code. Safe to ask at any time. */
@@ -128,7 +144,7 @@ async function setTakenOut(db: SupabaseClient, rooms: string[]): Promise<void> {
 
 export async function addRoom(db: SupabaseClient, id: string): Promise<void> {
 	known(id);
-	for (const file of withNeeds(id)) await putIn(db, file);
+	for (const file of filesFor(id)) await putIn(db, file);
 	const out = await takenOut(db);
 	if (out.includes(id)) await setTakenOut(db, out.filter((r) => r !== id));
 	asked.delete(db);

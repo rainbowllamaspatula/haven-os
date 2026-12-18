@@ -35,6 +35,10 @@ describe("adding a room", () => {
 		expect([...(await roomsIn(house.db()))].sort()).toEqual(["front_room", "gallery"]);
 		expect(withNeeds("gallery").map((f) => f.room)).toEqual(["core", "gallery"]);
 	});
+	it("brings the tools inside it: the Workshop comes with Birthdays' file", async () => {
+		await addRoom(house.db(), "workshop");
+		expect(house.applied).toEqual([`core ${version("core")}`, `workshop ${version("workshop")}`, `birthdays ${version("birthdays")}`]);
+	});
 	it("refuses one there isn't, and the Front Room", async () => {
 		for (const id of ["cellar", "front_room", "core"]) await expect(addRoom(house.db(), id)).rejects.toThrow(/no room called/);
 		expect(house.applied).toEqual([]);
@@ -97,11 +101,12 @@ describe("keeping the database level with the code", () => {
 		expect(house.applied).toEqual([]);
 		house.tables.room_files = [];
 		await minute();
-		expect(house.applied.map((a) => a.split(" ")[0])).toEqual(["core", "workshop", "hearth", "gallery"]);
+		// Birthdays came after this house was built: it has the Workshop, so it takes Birthdays' file too.
+		expect(house.applied.map((a) => a.split(" ")[0])).toEqual(["core", "workshop", "hearth", "gallery", "birthdays"]);
 		// Level now, so this Worker is done asking.
 		house.tables.room_files = [];
 		await minute();
-		expect(house.applied).toHaveLength(4);
+		expect(house.applied).toHaveLength(5);
 	});
 	it("an older house is told it needs its one last paste", async () => {
 		house = older();
