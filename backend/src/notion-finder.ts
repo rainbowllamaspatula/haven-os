@@ -11,7 +11,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { fetchWithTimeout } from "./http";
-import { loadWorkshopMappings } from "./config";
+import { choicesOf } from "./notion-columns";
 import { authHeaders } from "./notion";
 
 const NOTION_API = "https://api.notion.com/v1";
@@ -32,7 +32,8 @@ type NotionRoots = {
 };
 
 async function loadRoots(env: Env): Promise<NotionRoots> {
-	const m = await loadWorkshopMappings(env);
+	// The owner's Notion choices (notion-choices.ts). Any of these can be unset: an empty one matches nothing.
+	const m = await choicesOf(env);
 	// The exclude list is optional config (`workshop.finder_excludes`, an array
 	// of title prefixes, case-insensitive) — absence just means nothing excluded.
 	let excludePrefixes: string[] = [];
@@ -54,11 +55,12 @@ async function loadRoots(env: Env): Promise<NotionRoots> {
 		// Best-effort — a failed read only widens the finder, never breaks it.
 	}
 	return {
-		journalDs: norm(m.journal_ds),
-		projectsDb: norm(m.projects_db),
-		projectsDs: norm(m.projects_ds),
-		companionRoot: norm(m.jayhq_page),
-		workspaceRoot: norm(m.snugglezone_page),
+		journalDs: norm(m.journal[0]?.id ?? ""),
+		// Only data sources are picked now; a projects database is known by its data source.
+		projectsDb: "",
+		projectsDs: norm(m.projects[0]?.id ?? ""),
+		companionRoot: norm(m.roots.companion),
+		workspaceRoot: norm(m.roots.workspace),
 		excludePrefixes,
 	};
 }
@@ -164,7 +166,7 @@ async function fetchNode(env: Env, ref: ParentRef): Promise<NodeInfo | null> {
 // Is this ref the Projects database or its data source?
 function isProjects(roots: NotionRoots, ref: ParentRef): boolean {
 	const id = parentId(ref);
-	return id === roots.projectsDb || id === roots.projectsDs;
+	return !!id && (id === roots.projectsDb || id === roots.projectsDs);
 }
 
 /**

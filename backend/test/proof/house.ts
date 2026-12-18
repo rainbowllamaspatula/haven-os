@@ -35,6 +35,13 @@ const SETTINGS: Record<string, unknown> = {
 	"hearth.vacuums": [{ name: "Robo", areas: ["Kitchen", "Hallway"] }],
 	"hearth.audio": { everywhere: null, areas: [{ area: "Kitchen", speakers: ["Kitchen speaker"] }] },
 	"workshop.mappings": { journal_ds: ds(1), projects_db: ds(2), projects_ds: ds(3), jayhq_page: ds(6), snugglezone_page: ds(7), tasks_ds: ds(4) },
+	// The owner's picks on the Notion page (Wave 7b, item 3), matched to the pretend Notion's own columns.
+	"workshop.notion": {
+		tasks: [{ id: ds(4), title: "Tasks", columns: { title: "Title", due: "Due", category: "Tag" } }],
+		projects: [{ id: ds(3), title: "Projects", columns: { title: "Project", status: "Status", priority: "Priority", category: "Category", target: "Target", completed: "Completion Date" } }],
+		journal: [{ id: ds(1), title: "Journal", columns: { title: "Title", date: "Due", tags: "Tag" } }],
+		roots: { companion: ds(6), workspace: ds(7) },
+	},
 	"workshop.blocks": [BLOCK],
 };
 

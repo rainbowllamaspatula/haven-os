@@ -86,10 +86,13 @@ describe("resolveRegistryText — a house that's been set up", () => {
 		);
 	});
 
-	it("the query tool names the journal and the tasks, from the mappings", () => {
-		const resolved = resolveRegistryText(defOf("notion_query_database").description, OUR_CTX);
-		expect(resolved).toContain("Robin's Journal: aaaaaaaa-1111-4111-8111-111111111111");
-		expect(resolved).toContain("Tasks: ffffffff-6666-4666-8666-666666666666");
+	it("the query tool names the databases the owner picked on the Notion page (this-house.ts)", () => {
+		const said = ' Known data sources — Tasks, "Work": ffffffff-6666-4666-8666-666666666666; {companion}\'s Journal, "Diary": aaaaaaaa-1111-4111-8111-111111111111.';
+		const resolved = resolveRegistryText(defOf("notion_query_database").description, { ...OUR_CTX, notionKnown: said });
+		expect(resolved).toContain("Robin's Journal, \"Diary\": aaaaaaaa-1111-4111-8111-111111111111");
+		expect(resolved).toContain('Tasks, "Work": ffffffff-6666-4666-8666-666666666666');
+		// None picked: nothing said, whatever the old mappings row holds.
+		expect(resolveRegistryText(defOf("notion_query_database").description, { ...OUR_CTX, notionKnown: "" })).not.toContain("Known data sources");
 	});
 
 	it("an unconfigured house gets honest generic text — no names, no ids, no leftovers", () => {

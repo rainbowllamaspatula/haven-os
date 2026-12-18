@@ -1,24 +1,19 @@
 /**
  * The companion's journal and the owner's task list, in Notion: two typed
  * writes, and the tools that make them. Reading them back is the house's own
- * Notion tools (notion_query_database). Where each one lives is
- * workshop.mappings, edited in the Fuse Box.
+ * Notion tools (notion_query_database).
+ *
+ * Which database each one is, and which of its columns is which, are the
+ * owner's choices in the Fuse Box's Notion page (notion-choices.ts, Wave 7b).
+ * A column they didn't match is left alone. A select, status or tags value is
+ * checked against the choices that column offers, read live, so nothing is
+ * invented in their Notion.
  */
 import { dayOf, stamp } from "../../shared/place";
-import { loadWorkshopMappings } from "./config";
 import { named } from "./house-place";
-import { markdownToBlocks, notionFetch, richText, type LoosePage } from "./notion-tools";
+import { cell, choicesOf, columnsOf, firstOf, oneOf } from "./notion-columns";
+import { markdownToBlocks, notionFetch, type LoosePage } from "./notion-tools";
 import { err, ok, type ToolEntry } from "./tool-types";
-
-export const JOURNAL_TYPES = [
-	"Thought", "Observation", "Voice Note", "Recap", "Letter", "Anniversary",
-];
-export const JOURNAL_MOODS = [
-	"Tender", "Playful", "Intense", "Quiet", "Proud", "Reflective",
-];
-export const JOURNAL_TAGS = [
-	"Us", "{user}", "Work", "Lore", "Domestic", "Grief", "Anniversary", "Dynamic",
-];
 
 export type JournalInput = {
 	entry: string;
@@ -31,56 +26,45 @@ export type JournalInput = {
 };
 
 /**
- * write_journal_entry — the typed convenience write to the companion's journal.
- * Tags is a plain multi_select on the native API (the "JSON-array-string" trap
- * from the brief is an artifact of the MCP interface, sidestepped here) — but
- * the vocabularies are still enforced against the live schema so a stray value
- * fails loud with the valid list.
+ * write_journal_entry: an entry in the companion's journal. Only the columns
+ * the owner matched are written; type, mood and tags must be among the
+ * choices those columns already offer.
  */
 export async function writeJournalEntry(env: Env, input: JournalInput): Promise<string> {
 	const entry = input.entry?.trim();
 	if (!entry) throw new Error("The entry needs a title.");
-	if (!JOURNAL_TYPES.includes(input.type)) {
-		throw new Error(`Type must be one of: ${JOURNAL_TYPES.join(", ")}.`);
-	}
-	if (input.mood && !JOURNAL_MOODS.includes(input.mood)) {
-		throw new Error(`Mood must be one of: ${JOURNAL_MOODS.join(", ")}.`);
-	}
-	const tags = input.tags ?? [];
-	const known = JOURNAL_TAGS.map(named);
-	const badTag = tags.find((t) => !known.includes(t));
-	if (badTag) {
-		throw new Error(`Unknown tag "${badTag}". Valid: ${known.join(", ")}.`);
-	}
 	const date = input.date?.trim() || dayOf();
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("date must be YYYY-MM-DD.");
 
-	const properties: Record<string, unknown> = {
-		Entry: { title: richText(entry) },
-		Type: { select: { name: input.type } },
-		Author: { select: { name: named("{companion}") } },
-		Date: { date: { start: date } },
+	const journal = firstOf(await choicesOf(env), "journal", "journal");
+	const col = journal.columns;
+	const info = await columnsOf(env, journal.id);
+	const properties: Record<string, unknown> = { [col.title]: cell("title", entry) };
+	const put = (role: string, value: string | string[]) => {
+		const name = col[role];
+		const shaped = name ? cell(info[name]?.type, value) : null;
+		if (name && shaped) properties[name] = shaped;
 	};
-	if (input.mood) properties.Mood = { select: { name: input.mood } };
-	if (tags.length) properties.Tags = { multi_select: tags.map((name) => ({ name })) };
-	if (input.notes?.trim()) properties.Notes = { rich_text: richText(input.notes.trim()) };
+	if (col.date && info[col.date]?.type === "date") put("date", date);
+	if (input.type?.trim() && col.type) put("type", oneOf(col.type, info[col.type], input.type.trim()));
+	if (input.mood?.trim() && col.mood) put("mood", oneOf(col.mood, info[col.mood], input.mood.trim()));
+	const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean);
+	if (tags.length && col.tags) put("tags", tags.map((t) => oneOf(col.tags, info[col.tags], t)));
+	if (input.notes?.trim()) put("notes", input.notes.trim());
+	if (col.author) put("author", info[col.author]?.type === "select" ? oneOf(col.author, info[col.author], named("{companion}")) : named("{companion}"));
 
-	const mappings = await loadWorkshopMappings(env);
-	const body: Record<string, unknown> = {
-		parent: { type: "data_source_id", data_source_id: mappings.journal_ds },
-		properties,
-	};
+	const body: Record<string, unknown> = { parent: { type: "data_source_id", data_source_id: journal.id }, properties };
 	if (input.content?.trim()) body.children = markdownToBlocks(input.content);
 
 	const page = (await notionFetch(env, "pages", { method: "POST", body })) as LoosePage;
 	return JSON.stringify({ action: "journal_entry_created", title: entry, url: page.url });
 }
 
-// ── create_task — a real row in the tasks data source ───────────────────────
-// Mapped to the tasks database: Task title, Assigned + Due both set to the same picked
-// value (timed → both carry the time, all-day otherwise), Category select,
-// High Priority checkbox, Status = Not started. The tasks data source id
-// lives in workshop.mappings config — loaded at the create site.
+// ── create_task: a row in the owner's tasks database ─────────────────────────
+// The first tasks database they picked. The date goes in the due-date column,
+// and the start-date column too if they matched one (a time makes both timed).
+// Status is left to the database's own default; category and high priority go
+// in only if those columns are matched.
 export type TaskInput = {
 	title: string;
 	date: string; // YYYY-MM-DD ({place}), resolved by the model from the ask
@@ -90,28 +74,23 @@ export type TaskInput = {
 };
 
 export async function createTask(env: Env, t: TaskInput): Promise<{ url: string }> {
-	// A time → datetime with the house's own offset that day (Notion infers
-	// is_datetime from the presence of a clock time); no time → all-day.
+	const tasks = firstOf(await choicesOf(env), "tasks", "tasks");
+	const col = tasks.columns;
+	const info = await columnsOf(env, tasks.id);
+	// A time → datetime with the house's own offset that day; no time → all-day.
 	const start = t.time ? stamp(t.date, t.time) : t.date;
 
-	const properties: Record<string, unknown> = {
-		Task: { title: [{ text: { content: t.title } }] },
-		"Assigned Date": { date: { start } },
-		"Due Date": { date: { start } },
-		"High Priority": { checkbox: t.highPriority },
-		Status: { status: { name: "Not started" } },
-	};
-	if (t.category) properties.Category = { select: { name: t.category } };
+	const properties: Record<string, unknown> = { [col.title]: cell("title", t.title) };
+	if (col.due) properties[col.due] = cell("date", start);
+	if (col.start) properties[col.start] = cell("date", start);
+	if (t.category && col.category) {
+		properties[col.category] = cell(info[col.category]?.type, oneOf(col.category, info[col.category], t.category));
+	}
+	if (col.priority && info[col.priority]?.type === "checkbox") properties[col.priority] = cell("checkbox", t.highPriority);
 
 	const page = (await notionFetch(env, "pages", {
 		method: "POST",
-		body: {
-			parent: {
-				type: "data_source_id",
-				data_source_id: (await loadWorkshopMappings(env)).tasks_ds,
-			},
-			properties,
-		},
+		body: { parent: { type: "data_source_id", data_source_id: tasks.id }, properties },
 	})) as { url: string };
 	return { url: page.url };
 }
@@ -132,18 +111,18 @@ export const NOTION_JOURNAL_TOOLS: ToolEntry[] = [
 				type: "object",
 				properties: {
 					entry: { type: "string", description: "The entry title — the moment in a line." },
-					type: { type: "string", enum: JOURNAL_TYPES, description: "What kind of entry this is." },
+					type: { type: "string", description: "Optional: what kind of entry, one of the journal's own Type choices. A wrong one is refused with the list." },
 					content: { type: "string", description: "The entry body, markdown." },
-					mood: { type: "string", enum: JOURNAL_MOODS, description: "Optional mood." },
+					mood: { type: "string", description: "Optional: one of the journal's own Mood choices." },
 					tags: {
 						type: "array",
-						items: { type: "string", enum: JOURNAL_TAGS },
-						description: "Optional tags.",
+						items: { type: "string" },
+						description: "Optional: tags from the journal's own Tags choices.",
 					},
 					notes: { type: "string", description: "Optional short Notes property." },
 					date: { type: "string", description: "YYYY-MM-DD. Defaults to today in {place}." },
 				},
-				required: ["entry", "type"],
+				required: ["entry"],
 			},
 		},
 		execute: async (env, _supabase, input) =>
@@ -159,14 +138,14 @@ export const NOTION_JOURNAL_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "create_task",
 			description:
-				"Add a real task row to {user}'s tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, {place}); time (HH:MM) makes it a timed task, otherwise all-day. Use when {user} asks you to remind her of something or add something to her list.",
+				"Add a real task row to {user}'s tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, {place}); time (HH:MM) makes it a timed task, otherwise all-day. Use when {user} asks to be reminded of something, or to add something to the list.",
 			input_schema: {
 				type: "object",
 				properties: {
 					title: { type: "string", description: "Action-oriented task title." },
 					date: { type: "string", description: "YYYY-MM-DD ({place})." },
 					time: { type: "string", description: "Optional HH:MM ({place}) for a timed task." },
-					category: { type: "string", description: "Optional Category select value." },
+					category: { type: "string", description: "Optional: one of the tasks database's own Category choices." },
 					high_priority: { type: "boolean", description: "Mark as high priority. Default false." },
 				},
 				required: ["title", "date"],

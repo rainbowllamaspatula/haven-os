@@ -23,6 +23,7 @@ import { handleVoice } from "./routes/voice";
 import { handleCalendar } from "./routes/calendar";
 import { handleWorkshopBlocks } from "./routes/workshop";
 import { handleNotionCircuit } from "./routes/fusebox/notion";
+import { notionBoardJournal, notionBoardTasks } from "./notion-board";
 import { handleProjects } from "./routes/projects";
 import { handleNotionFinder } from "./routes/notion-finder";
 import { handleGallery } from "./routes/gallery";
@@ -72,7 +73,7 @@ const CODE: Record<RoomId, RoomCode> = {
 	},
 
 	// Which databases are the owner's tasks, projects and journal, and their columns (notion-choices.ts).
-	workshop: { open: inWorkshop, doors: [handleWorkshopBlocks], circuits: [handleNotionCircuit] },
+	workshop: { open: inWorkshop, doors: [handleWorkshopBlocks], circuits: [handleNotionCircuit], board: { tasks: notionBoardTasks } },
 
 	calendar: {
 		open: inWorkshop,
@@ -98,11 +99,12 @@ const CODE: Record<RoomId, RoomCode> = {
 		// What the house's own Notion tools are for, here.
 		fills: {
 			notion_does: ", journal entries, tasks",
-			notion_search_for: "find pages, docs, journal entries anywhere in the cathedral",
+			notion_search_for: "find pages, docs, journal entries anywhere in Notion",
 			notion_rows: "journal entries and tasks",
 			notes_elsewhere: " Use when {user} mentions a doc, note, or page you need to find.",
 		},
-		notionSource: (m) => `{companion}'s Journal: ${m.journal_ds} (query this directly for recent journal entries, e.g. by Date, instead of searching)`,
+		// The databases the companion is told about are the owner's picks (NOTION_KNOWN, this-house.ts).
+		board: { journal: notionBoardJournal },
 		words: {
 			notion_search: ["document", "doc"],
 			notion_create_page: ["document", "note", "draft"],
