@@ -1,6 +1,16 @@
 {
 	"releases": [
 		{
+			"version": "1.0.3",
+			"date": "2026-12-18",
+			"new": [
+				"Only you can set up your house: setup asks for the session secret you made when you pressed Deploy.",
+				"Five wrong passwords in a quarter of an hour, and that device waits a quarter of an hour.",
+				"The Workshop's blocks can be built in a house that has never had any.",
+				"Paste your Home Assistant's own address and the house adds the /api/mcp it needs."
+			]
+		},
+		{
 			"version": "1.0.2",
 			"date": "2026-12-15",
 			"new": [
