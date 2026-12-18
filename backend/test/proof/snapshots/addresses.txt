@@ -4,6 +4,10 @@ GET /api/setup/status
 POST /api/login
     outside 401, in the house 401, Fuse Box open 401
     → {"ok":false}
+      DELETE db.test/rest/v1/preferences?key=like.door.%&updated_at=lt.2026-12-12T14:10:00.000Z
+      GET db.test/rest/v1/preferences?select=value&key=eq.door.423eb5da65afd11896a8809a
+      GET db.test/rest/v1/preferences?select=value&key=eq.door.423eb5da65afd11896a8809a
+      POST db.test/rest/v1/preferences?on_conflict=key {"key":"door.423eb5da65afd11896a8809a","value":{"fails":1,"first_at":1797171000000},"updated_at":"2026-12-13T14:10:00.000Z"}
 GET /mcp
     outside 401, in the house 401, Fuse Box open 401
     → {"ok":false,"error":"Not authorised."}
@@ -140,6 +144,10 @@ DELETE /assets/missing.js
 POST /api/fusebox/login
     outside 401, in the house 401, Fuse Box open 401
     → {"ok":false,"error":"Wrong key.","locked":true}
+      DELETE db.test/rest/v1/preferences?key=like.door.%&updated_at=lt.2026-12-12T14:10:00.000Z
+      GET db.test/rest/v1/preferences?select=value&key=eq.door.423eb5da65afd11896a8809a
+      GET db.test/rest/v1/preferences?select=value&key=eq.door.423eb5da65afd11896a8809a
+      POST db.test/rest/v1/preferences?on_conflict=key {"key":"door.423eb5da65afd11896a8809a","value":{"fails":1,"first_at":1797171000000},"updated_at":"2026-12-13T14:10:00.000Z"}
 GET /api/fusebox/status
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"unlocked":true,"remaining_seconds":900}
