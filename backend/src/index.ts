@@ -62,6 +62,7 @@ import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
 import { databaseAway } from "./asleep";
+import { rightOne, waitFor, waitWords, wrongOne } from "./wrong-passwords";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
 /** Every door past the gate: the house's own two, then each room's (rooms.ts). No two answer the same address. */
@@ -835,12 +836,18 @@ const handlers = {
 			if (!enforceAuth) {
 				return Response.json({ ok: true }, { headers: CORS });
 			}
+			// Too many wrong ones from here, and it isn't even checked (wrong-passwords.ts; off in our house).
+			const waitLogin = await waitFor(gateDb, request, env.SESSION_SECRET);
+			if (waitLogin) return Response.json({ ok: false, error: waitWords(waitLogin) }, { status: 429, headers: CORS });
 			if (await checkHousePassword(env, gateDb, body.password)) {
+				await rightOne(gateDb, request, env.SESSION_SECRET);
 				return Response.json(
 					{ ok: true },
 					{ headers: { ...CORS, "Set-Cookie": await sessionCookie(env.SESSION_SECRET) } },
 				);
 			}
+			const nowWait = await wrongOne(gateDb, request, env.SESSION_SECRET);
+			if (nowWait) return Response.json({ ok: false, error: waitWords(nowWait) }, { status: 429, headers: CORS });
 			return Response.json({ ok: false }, { status: 401, headers: CORS });
 		}
 
@@ -928,12 +935,17 @@ const handlers = {
 						{ headers: CORS },
 					);
 				}
+				const waitGate = await waitFor(gateDb, request, env.SESSION_SECRET);
+				if (waitGate) return Response.json({ ok: false, error: waitWords(waitGate), locked: true }, { status: 429, headers: CORS });
 				if (await checkHousePassword(env, gateDb, body.password)) {
+					await rightOne(gateDb, request, env.SESSION_SECRET);
 					return Response.json(
 						{ ok: true, ttl_seconds: FUSEBOX_TTL_MS / 1000 },
 						{ headers: { ...CORS, "Set-Cookie": await fuseboxCookie(env.SESSION_SECRET) } },
 					);
 				}
+				const gateWait = await wrongOne(gateDb, request, env.SESSION_SECRET);
+				if (gateWait) return Response.json({ ok: false, error: waitWords(gateWait), locked: true }, { status: 429, headers: CORS });
 				return Response.json(
 					{ ok: false, error: "Wrong key.", locked: true },
 					{ status: 401, headers: CORS },

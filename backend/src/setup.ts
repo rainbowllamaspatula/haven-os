@@ -104,9 +104,35 @@ export async function checkHousePassword(
  */
 export async function setupRequired(env: Env, supabase: SupabaseClient): Promise<boolean> {
 	if (env.VALE_PASSWORD) return false;
-	const stored = await loadStoredPassword(supabase);
-	return stored === null;
+	// Once a house is set up it stays set up, whatever happens to its password
+	// (Wave 7b): the wizard must never open on a lived-in house for whoever comes by.
+	const { data, error } = await supabase.from("preferences").select("key").in("key", [SET_UP, "auth.password"]);
+	if (error) throw new Error(`auth.password load failed: ${error.message}`);
+	const keys = new Set((data ?? []).map((r) => r.key));
+	if (keys.has(SET_UP)) return false;
+	if (keys.has("auth.password") && (await loadStoredPassword(supabase))) {
+		// Set up before the mark existed: mark it now.
+		await markSetUp(supabase);
+		return false;
+	}
+	return true;
 }
+
+/** The row that says this house has been set up. Written once, never taken away. */
+const SET_UP = "house.set_up";
+async function markSetUp(supabase: SupabaseClient): Promise<void> {
+	await supabase.from("preferences").upsert({ key: SET_UP, value: { at: new Date().toISOString() } }, { onConflict: "key", ignoreDuplicates: true });
+}
+
+/**
+ * Only the person who deployed the house can set it up (Wave 7b, Elle's pick):
+ * they pasted the session secret into Cloudflare when they pressed Deploy, and
+ * the wizard asks for it once more. Someone who only knows the address hasn't got it.
+ */
+function isOwner(env: Env, given: unknown): boolean {
+	return typeof given === "string" && !!env.SESSION_SECRET && passwordMatches(given.trim(), env.SESSION_SECRET);
+}
+const NOT_OWNER = "That isn't this house's session secret. It's the long string you made up and pasted into Cloudflare as SESSION_SECRET when you pressed Deploy.";
 
 // The wizard surface's own CORS block (index.ts's constant would be a cycle).
 const CORS = {
@@ -136,13 +162,24 @@ export async function handleSetupRequest(
 	env: Env,
 	supabase: SupabaseClient,
 ): Promise<Response | null> {
-	if (request.method === "POST" && url.pathname === "/api/setup/test-key") {
-		let body: { anthropic_key?: unknown };
+	if (request.method === "POST" && url.pathname === "/api/setup/owner") {
+		let body: { session_secret?: unknown };
 		try {
 			body = await request.json();
 		} catch {
 			return json({ ok: false, error: "Body must be JSON." }, 400);
 		}
+		return isOwner(env, body.session_secret) ? json({ ok: true }) : json({ ok: false, error: NOT_OWNER }, 403);
+	}
+
+	if (request.method === "POST" && url.pathname === "/api/setup/test-key") {
+		let body: { anthropic_key?: unknown; session_secret?: unknown };
+		try {
+			body = await request.json();
+		} catch {
+			return json({ ok: false, error: "Body must be JSON." }, 400);
+		}
+		if (!isOwner(env, body.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
 		const key = typeof body.anthropic_key === "string" ? body.anthropic_key.trim() : "";
 		if (!key) return json({ ok: false, error: "Paste the Anthropic key first." }, 400);
 		try {
@@ -172,12 +209,15 @@ export async function handleSetupRequest(
 			voice_id?: unknown;
 			/** The rooms picked on the way in, for a house that asks. */
 			rooms?: unknown;
+			/** Proof it's the owner: the secret they gave Cloudflare at Deploy. */
+			session_secret?: unknown;
 		};
 		try {
 			body = await request.json();
 		} catch {
 			return json({ ok: false, error: "Body must be JSON." }, 400);
 		}
+		if (!isOwner(env, body.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
 
 		const password = typeof body.password === "string" ? body.password : "";
 		if (password.length < 8) {
@@ -261,6 +301,7 @@ export async function handleSetupRequest(
 		// 7. The password — last, because it flips the install to configured.
 		const stored = await storePassword(supabase, password);
 		if (!stored.ok) return json({ ok: false, error: stored.error }, 400);
+		await markSetUp(supabase);
 
 		return json({ ok: true });
 	}

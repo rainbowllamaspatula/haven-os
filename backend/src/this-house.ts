@@ -32,3 +32,6 @@ export const TAP_PLUGS: ReadonlySet<string> = new Set([]);
 
 /** How long to wait on services only this house uses, in ms (http.ts has the rest). */
 export const OWN_TIMEOUTS: Record<string, number> = {};
+
+/** Whether the house counts wrong passwords itself (wrong-passwords.ts). Yes: nothing else does it for a Haven house. */
+export const LIMIT_WRONG_PASSWORDS = true;

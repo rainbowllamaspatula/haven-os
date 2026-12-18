@@ -4,7 +4,7 @@ import { UUID } from "./house";
 const under = (prefix: string, paths: string[]) => paths.map((p) => (p ? `${prefix}/${p}` : prefix));
 
 export const PATHS = [
-	"/api/setup/status", "/api/setup/test-key", "/api/setup/complete", "/api/login", "/mcp",
+	"/api/setup/status", "/api/setup/test-key", "/api/setup/complete", "/api/setup/owner", "/api/login", "/mcp",
 	"/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server",
 	"/oauth/register", "/oauth/authorize", "/oauth/token",
 	"/", "/sw.js", "/manifest.webmanifest", "/assets/missing.js",
