@@ -10,25 +10,100 @@ generate_image {"intent":"x"}
     → error: Image generation isn't available on this path (no background executor). No image was started.
 ha_house_state {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":4,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_light_set {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":5,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_off {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_on {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_clean_area {"area":"x"}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_dock {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":11,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_start {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":12,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+kitchen_list {}
+    → {"for_the_plan":[],"staples_running_low":[],"added_by_hand":[],"home_assistant":"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":13,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+kitchen_log {}
+    → error: Tool "kitchen_log" failed: slot is one of: breakfast, lunch, dinner, snack.
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+kitchen_plan {"action":"add"}
+    → error: Tool "kitchen_plan" failed: date must look like 2026-10-09.
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+kitchen_product_save {}
+    → error: Tool "kitchen_product_save" failed: Which item is this a pack of? Pass item.
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+kitchen_suggest {"slot":"breakfast"}
+    → {"slot":"breakfast","ideas":[],"note":"Nothing in the library can be made from what's available for that slot."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+kitchen_today {}
+    → {"today":"2026-12-13","next_meal":{"when":"lunch","date":"2026-12-13","slot":"lunch","planned":null,"ideas":[]},"this_week":[{"date":"2026-12-13","day":"Sun","lunch":"open","dinner":"open"}],"still_to_eat":[],"carry_over":[],"eaten_today":[],"shopping_list":0}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
 notion_create_page {}
     → error: Tool "notion_create_page" failed: Pass exactly one parent: parent_page_id OR parent_data_source_id.
 notion_query_database {"data_source_id":"11111111-1111-4111-8111-111111111111"}

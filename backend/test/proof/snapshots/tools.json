@@ -2,7 +2,7 @@
 	"always": [
 		{
 			"name": "search_tools",
-			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -86,13 +86,15 @@
 			"write_journal_entry",
 			"notion_query_database",
 			"notion_search",
-			"notion_create_page"
+			"notion_create_page",
+			"kitchen_today"
 		],
 		"add a task": [
 			"create_task",
 			"read_calendar",
 			"notion_create_page",
-			"notion_query_database"
+			"notion_query_database",
+			"kitchen_plan"
 		],
 		"find a notion page": [
 			"notion_search",
@@ -130,11 +132,14 @@
 		"send a voice note": [
 			"send_voice_note",
 			"notion_create_page",
+			"kitchen_log",
 			"ha_vacuum_clean_area",
 			"ha_vacuum_dock"
 		],
 		"make an image of us": [
 			"generate_image",
+			"kitchen_suggest",
+			"kitchen_product_save",
 			"view_gallery"
 		],
 		"look at the gallery": [
@@ -146,8 +151,8 @@
 			"enumerate_memories_by_category",
 			"notion_query_database",
 			"create_task",
-			"ha_house_state",
-			"send_voice_note"
+			"kitchen_today",
+			"kitchen_list"
 		]
 	},
 	"found": [
@@ -478,6 +483,302 @@
 				}
 			},
 			"blurb": "Start the vacuum{vacuums_parenthetical} cleaning."
+		},
+		{
+			"name": "kitchen_list",
+			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever she looks.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"action": {
+						"type": "string",
+						"enum": [
+							"read",
+							"add"
+						]
+					},
+					"label": {
+						"type": "string"
+					}
+				}
+			},
+			"blurb": "{user}'s live shopping list (the same list as Home Assistant's) — read it with reasons, or add a thing by hand."
+		},
+		{
+			"name": "kitchen_log",
+			"description": "Log something Alex ate, as ONE entry: slot (breakfast, lunch, dinner, snack — ask her if she hasn't said; never guess it from the time), date (default today, London), and any mix of: recipe (name or id; its ingredients come out of stock, sprinkles like the cheese on chilli never do), items (pantry items eaten straight from the pantry: [{item, qty?} or {item, packs?}] — qty is servings or a count, default 1; packs uses the item's pack size, so 'two bags of Smith's' is packs: 2; product names the pack only if there's more than one size), and other_note (eating out, or anything off-library — touches no stock). At least one. In / low / out items (milk, butter) can be logged but are never counted down: the result lists them under state_items so you can ask her whether it's low or out now (then kitchen_stock state). If the recipe was planned for that day or waiting in still-to-eat, that plan entry is marked eaten automatically (or pass plan_id) — and if you leave items out, that meal's planned extras are logged as eaten with it; pass items (even []) to say what she actually had instead. action undo + log_id reverses one entry completely — stock back, the plan entry back to how it was, the list re-worked (kitchen_today lists today's log_ids). The result is the log row, each touched item as now held, and what the shopping list did — tell her THAT.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"action": {
+						"type": "string",
+						"enum": [
+							"log",
+							"undo"
+						],
+						"description": "Default log."
+					},
+					"slot": {
+						"type": "string",
+						"enum": [
+							"breakfast",
+							"lunch",
+							"dinner",
+							"snack"
+						]
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD, London. Default today."
+					},
+					"recipe": {
+						"type": "string",
+						"description": "The recipe's name or id."
+					},
+					"items": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"item": {
+									"type": "string",
+									"description": "The pantry item's name or id."
+								},
+								"qty": {
+									"type": "number",
+									"description": "In the item's own units (servings, or a count). Default 1. Halves are fine: 0.5 is half a bag."
+								},
+								"packs": {
+									"type": "number",
+									"description": "Instead of qty: how many packs (a bag of Smith's is 2 servings). 0.5 is half a pack."
+								},
+								"product": {
+									"type": "string",
+									"description": "Which pack, only if the item comes in more than one size."
+								}
+							},
+							"required": [
+								"item"
+							]
+						},
+						"description": "Pantry items eaten, with amounts."
+					},
+					"other_note": {
+						"type": "string",
+						"description": "For anything not in the library or the pantry."
+					},
+					"plan_id": {
+						"type": "string"
+					},
+					"log_id": {
+						"type": "string",
+						"description": "For undo: the entry to reverse."
+					}
+				}
+			},
+			"blurb": "Log what {user} ate — a recipe, pantry items (servings or packs) and/or a note, in one entry; or undo an entry."
+		},
+		{
+			"name": "kitchen_plan",
+			"description": "The loose weekly plan (lunch and dinner only — breakfast is never planned). action: add (date + slot + recipe, and optional extras; its ingredients are set aside at once), swap (plan_id with with_plan_id to exchange two planned meals — each meal's extras go with it — or plan_id + recipe to replace the recipe: the old one's ingredients release, the new one's reserve, and the extras stay on the slot), skip (releases its ingredients and extras at once), defer (the DEFAULT when she isn't up to it: off the grid into still-to-eat, still holding its ingredients and extras until the end of the next Friday, then they go back to the pool and it waits as 'carry over?'), clear (a mistake, removed entirely), carry_over (plan_id + date + slot: a deferred or lapsed meal gets a day again, extras and all), let_go (a lapsed meal's carry-over answered no), extras (plan_id + extras: the meal's whole extras list, [] clears it). Extras are pantry items on the side of THAT meal on THAT day (garlic bread with the pasta) — [{item, qty?} or {item, packs?}] — never a new recipe variant; they're set aside exactly like ingredients. kitchen_today shows plan_ids. The result is the plan entry as held and what the shopping list did about it.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"action": {
+						"type": "string",
+						"enum": [
+							"add",
+							"swap",
+							"skip",
+							"defer",
+							"clear",
+							"carry_over",
+							"let_go",
+							"extras"
+						]
+					},
+					"plan_id": {
+						"type": "string"
+					},
+					"with_plan_id": {
+						"type": "string"
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD, London."
+					},
+					"slot": {
+						"type": "string",
+						"enum": [
+							"lunch",
+							"dinner"
+						]
+					},
+					"recipe": {
+						"type": "string",
+						"description": "The recipe's name or id."
+					},
+					"extras": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"item": {
+									"type": "string",
+									"description": "The pantry item's name or id."
+								},
+								"qty": {
+									"type": "number",
+									"description": "In the item's own units (servings, or a count). Default 1. Halves are fine: 0.5 is half a bag."
+								},
+								"packs": {
+									"type": "number",
+									"description": "Instead of qty: how many packs (a bag of Smith's is 2 servings). 0.5 is half a pack."
+								},
+								"product": {
+									"type": "string",
+									"description": "Which pack, only if the item comes in more than one size."
+								}
+							},
+							"required": [
+								"item"
+							]
+						},
+						"description": "add / extras: pantry items on the side of this meal."
+					}
+				},
+				"required": [
+					"action"
+				]
+			},
+			"blurb": "Change {user}'s meal plan — add a meal to a lunch/dinner slot, swap, skip, defer, clear, or carry one over."
+		},
+		{
+			"name": "kitchen_product_save",
+			"description": "A product is a specific pack of a pantry item: name ('Big tin'), servings_per_pack (or units per pack for counted items — 'Carton of 30' eggs is 30), receipt_aliases (how it appears on a Woolies receipt; replaces the list) or add_aliases (adds to it). Stock stays pooled per item. Pass item (name or id) to say which item; if the pantry doesn't have it, pass tracking (servings, count, state) and it's created. Pass id to edit an existing product. The item's own settings ride along: is_staple (auto-lists when low), is_basic (never blocks a recipe, still listed when low/out), reorder_at, auto_list (false = never auto-listed), unit_label, item_name (rename) — leave out name to change only the item. What's in: quantity (servings / count items) or state (in / low / out items) — on a new item it's the starting stock (leave both out and it starts not counted yet: never listed as running low until set, only For the plan if a planned meal needs it; never guess 'out'); on an existing one it sets the stock like kitchen_stock. tracking on an existing item changes how it's counted: servings ↔ count keeps the number; to state takes state (or reads it off the number) and clears recipe amounts for it; from state to a number takes quantity (without one it's 0 and not counted yet). archived: true takes an item out of the pantry (made by mistake, no longer bought) — hidden from the pantry, the list and the tools, refused while a live recipe uses it; archived: false puts it back. The result is the item and product as held.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "To edit a product: its id."
+					},
+					"item": {
+						"type": "string",
+						"description": "The pantry item's name or id."
+					},
+					"name": {
+						"type": "string",
+						"description": "The product, e.g. Big tin."
+					},
+					"servings_per_pack": {
+						"type": "number"
+					},
+					"receipt_aliases": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"add_aliases": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"tracking": {
+						"type": "string",
+						"enum": [
+							"servings",
+							"count",
+							"state"
+						]
+					},
+					"is_staple": {
+						"type": "boolean"
+					},
+					"is_basic": {
+						"type": "boolean"
+					},
+					"auto_list": {
+						"type": "boolean"
+					},
+					"reorder_at": {
+						"type": "number"
+					},
+					"unit_label": {
+						"type": "string"
+					},
+					"item_name": {
+						"type": "string"
+					},
+					"quantity": {
+						"type": "number",
+						"description": "What's in now (servings / count items)."
+					},
+					"state": {
+						"type": "string",
+						"enum": [
+							"in",
+							"low",
+							"out"
+						],
+						"description": "What's in now (in / low / out items)."
+					},
+					"archived": {
+						"type": "boolean",
+						"description": "true takes the item out of the pantry; false puts it back."
+					}
+				}
+			},
+			"blurb": "Add or edit a product (a specific pack — Little tin, Big tin, Carton of 30) and its receipt spellings; makes the pantry item too if new."
+		},
+		{
+			"name": "kitchen_suggest",
+			"description": "Three ideas for a slot from AVAILABLE stock (never eating into a planned meal): recipes for that slot that can be made now, leaning toward favourites, skipping what she's had in the last couple of days, and now and then one she hasn't had in ages. Each comes with its spoons (the energy it takes, 1 = barely any, 5 = a lot), its rough time start to finish, when she last had it, and why it's here. max_spoons keeps to recipes needing at most that many spoons (a low-spoons evening: 1 or 2); max_minutes keeps to ones that take at most about that long. Use either, both or neither; exclude takes recipe ids already offered ('show me different ones'). Breakfast is a weekend scrounge more than a recipe — kitchen_today says what's up for grabs.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"slot": {
+						"type": "string",
+						"enum": [
+							"breakfast",
+							"lunch",
+							"dinner"
+						]
+					},
+					"max_spoons": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 5,
+						"description": "At most this many spoons of energy."
+					},
+					"max_minutes": {
+						"type": "number",
+						"description": "At most about this long, start to finish, in minutes."
+					},
+					"exclude": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Recipe ids to leave out."
+					}
+				},
+				"required": [
+					"slot"
+				]
+			},
+			"blurb": "Three meal ideas for {user} from what's in — only stock that isn't set aside for a planned meal."
+		},
+		{
+			"name": "kitchen_today",
+			"description": "The Kitchen right now: the next meal (lunch until about half two, then dinner) — the planned one with whether everything's in, or three ideas from what's actually available — today's and this week's plan (with plan_ids, and each meal's extras), meals still to eat this week (deferred, still holding their ingredients), lapsed ones waiting on 'carry over?', what's been eaten today (with log_ids, for undo), and how many things are on the shopping list. Start here for 'what's for dinner?'.",
+			"input_schema": {
+				"type": "object",
+				"properties": {}
+			},
+			"blurb": "{user}'s Kitchen today — the next meal (planned, or three ideas), this week's plan, still to eat, the shopping list count."
 		},
 		{
 			"name": "notion_create_page",

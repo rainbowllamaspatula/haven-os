@@ -199,7 +199,7 @@ POST /api/fusebox/identity/save
     → {"ok":false,"error":"house_name is required (1-40 chars)"}
 GET /api/fusebox/landing
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"landing_room":"front_room","rooms":[{"name":"front_room","display_name":"Front Room"},{"name":"workshop","display_name":"Workshop"},{"name":"hearth","display_name":"The Hearth"},{"name":"gallery","display_name":"Gallery"}]}
+    → {"ok":true,"landing_room":"front_room","rooms":[{"name":"front_room","display_name":"Front Room"},{"name":"workshop","display_name":"Workshop"},{"name":"hearth","display_name":"The Hearth"},{"name":"gallery","display_name":"Gallery"},{"name":"kitchen","display_name":"The Kitchen"}]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.landing_room
       GET db.test/rest/v1/rooms?select=name
@@ -398,12 +398,12 @@ POST /api/fusebox/updates/start
       GET db.test/rest/v1/preferences?select=value&key=eq.house.update
 GET /api/fusebox/rooms
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
 POST /api/fusebox/rooms/gallery/add
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
@@ -411,7 +411,7 @@ POST /api/fusebox/rooms/gallery/add
       POST db.test/rest/v1/rpc/apply_room_file {"p_room":"gallery","p_version":1,"p_sql":"-- The Gallery\n--\n-- Every picture's record, and the reference bank. The pictures are in R2.\n--\n-- room: gallery\n-- version: 1\n-- needs: core\n--\n-- Safe to run again, and on an older copy: it adds what's missing and changes\n-- nothing anyone has put in. How these files work: README.md.\n\n-- ── For this run only: they go when the connection does ─────────────────────\n\nset search_path = public, extensions;\n\n-- A constraint is there, and says this. An older one of the same name is replaced.\ncreate or replace function pg_temp.constraint_is(… (10273 letters)
 POST /api/fusebox/rooms/gallery/remove
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
@@ -419,6 +419,13 @@ POST /api/fusebox/rooms/gallery/remove
 POST /api/fusebox/rooms/cellar/add
     outside 401, in the house 401, Fuse Box open 404
     → {"ok":false,"error":"There's no room called that."}
+GET /api/fusebox/kitchen
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"settings":{"ha_list":"Shopping list","pepsi_item":"","repeat_days":2,"ages_days":42,"favourite_days":60,"lunch_until":"14:30","breakfast_until":"11:00","carry_over_days":14,"breakfast_items":["Vienna loaf","Philly","Crackers","Eggs","Yoghurt"]}}
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/fusebox/kitchen/save
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"ha_list must be a name"}
 GET /api/decor/active
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"active":null,"css":null}
@@ -442,6 +449,152 @@ GET /api/voice/11111111-1111-4111-8111-111111111111
 POST /api/voice/say
     outside 401, in the house 400, Fuse Box open 400
     → {"ok":false,"error":"Missing message_id."}
+GET /api/kitchen/state
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"today":"2026-12-13","today_words":"Sunday 13 December","this_monday":"2026-12-07","next":{"date":"2026-12-13","slot":"lunch","when":"lunch","planned":null,"suggestions":[]},"scrounge":null,"week":{"monday":"2026-12-07","label":"Mon 7 – Sun 13 Dec","days":[{"date":"2026-12-07","day":"Mon","dom":7,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-08","day":"Tue","dom":8,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-09","day":"Wed","dom":9,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-10","day":"Thu","dom":10,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":… (2004 letters)
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+GET /api/kitchen/recipe
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"no such recipe"}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/recipe
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"A recipe needs a name."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+GET /api/kitchen/suggest
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"slot is breakfast, lunch or dinner."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+GET /api/kitchen/list
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"rows":[],"ha_only":[],"ha_ok":false,"ha_error":"Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+POST /api/kitchen/log
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"slot is one of: breakfast, lunch, dinner, snack."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/log/undo
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Which log entry? Pass its log_id (kitchen_today lists today's)."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/plan
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"action is one of: add, swap, skip, defer, clear, carry_over, let_go, extras."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/stock
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Which pantry item? Pass its name or id."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/pepsi
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No pantry item called  — check the Kitchen settings in the Fuse Box."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/product
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Which item is this a pack of? Pass item."}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/list/add
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"What should go on the list?"}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+POST /api/kitchen/list/tick
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Which line?"}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
 POST /api/gallery/generate
     outside 401, in the house 400, Fuse Box open 400
     → {"ok":false,"error":"id and prompt must be strings."}
@@ -487,7 +640,7 @@ GET /api/readiness
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
 GET /api/rooms
     outside 401, in the house 200, Fuse Box open 200
-    → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (751 letters)
+    → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (936 letters)
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.landing_room
       GET db.test/rest/v1/rooms?select=*&order=sort_order.asc
@@ -610,7 +763,7 @@ POST /api/home/goodnight
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
       GET ha-mcp.test/api/states
       GET ha-mcp.test/api/states
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
 GET /api/nothing-here
