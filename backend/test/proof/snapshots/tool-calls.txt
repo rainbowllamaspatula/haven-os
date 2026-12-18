@@ -1,3 +1,12 @@
+birthday_list {}
+    → {"today":"2026-12-13","count":0,"birthdays":[]}
+      GET db.test/rest/v1/birthdays?select=id,name,month,day,year,note
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+birthday_save {}
+    → error: Tool "birthday_save" failed: Adding one needs its date: YYYY-MM-DD, or MM-DD without the year.
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
 create_task {"title":"x","date":"2026-12-14"}
     → {"action":"task_created","title":"x","date":"2026-12-14","url":"https://notion.test/new-page"}
       GET api.notion.com/v1/data_sources/44444444-2222-4222-8222-222222222222
@@ -11,24 +20,21 @@ generate_image {"intent":"x"}
 ha_house_state {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
-ha_light_set {}
-    → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_off {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_on {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_clean_area {"area":"x"}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_dock {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":11,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_start {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":12,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":11,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 kitchen_list {}
     → {"for_the_plan":[],"staples_running_low":[],"added_by_hand":[],"home_assistant":"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
       GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
@@ -42,7 +48,7 @@ kitchen_list {}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
       GET db.test/rest/v1/rooms?select=name
-      POST ha-mcp.test/ {"jsonrpc":"2.0","id":13,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":12,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 kitchen_log {}
     → error: Tool "kitchen_log" failed: slot is one of: breakfast, lunch, dinner, snack.
       GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc

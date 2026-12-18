@@ -449,6 +449,19 @@ GET /api/voice/11111111-1111-4111-8111-111111111111
 POST /api/voice/say
     outside 401, in the house 400, Fuse Box open 400
     → {"ok":false,"error":"Missing message_id."}
+GET /api/birthdays
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"birthdays":[]}
+      GET db.test/rest/v1/birthdays?select=id,name,month,day,year,note
+POST /api/birthdays/create
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"A birthday needs a name."}
+POST /api/birthdays/update
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"no such birthday"}
+POST /api/birthdays/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"no such birthday"}
 GET /api/kitchen/state
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"today":"2026-12-13","today_words":"Sunday 13 December","this_monday":"2026-12-07","next":{"date":"2026-12-13","slot":"lunch","when":"lunch","planned":null,"suggestions":[]},"scrounge":null,"week":{"monday":"2026-12-07","label":"Mon 7 – Sun 13 Dec","days":[{"date":"2026-12-07","day":"Mon","dom":7,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-08","day":"Tue","dom":8,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-09","day":"Wed","dom":9,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-10","day":"Thu","dom":10,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":… (2004 letters)

@@ -2,7 +2,7 @@
 	"always": [
 		{
 			"name": "search_tools",
-			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); birthdays — Alex's birthday list (whose is coming up, add or fix one); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -120,8 +120,9 @@
 		"turn off the lights": [
 			"ha_turn_off",
 			"ha_turn_on",
-			"ha_house_state",
-			"ha_light_set"
+			"birthday_list",
+			"birthday_save",
+			"ha_house_state"
 		],
 		"start the vacuum": [
 			"ha_vacuum_start",
@@ -156,6 +157,45 @@
 		]
 	},
 	"found": [
+		{
+			"name": "birthday_list",
+			"description": "Alex's birthday list (the Workshop's Birthdays), soonest first: each person's birthday, the next one's date, days until it, and the age they turn when the year is known. within_days narrows it (30 = the next month).",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"within_days": {
+						"type": "integer",
+						"description": "Only birthdays this many days away or fewer."
+					}
+				}
+			},
+			"blurb": "Whose birthday is coming up — {user}'s birthday list, soonest first."
+		},
+		{
+			"name": "birthday_save",
+			"description": "Add a birthday to Alex's list, or change one (pass its id from birthday_list). name and date to add: date is YYYY-MM-DD, or MM-DD when the year isn't known. Changing: only what you pass changes. There's no delete — that's Alex's, in the Workshop. The answer is the birthday as saved.",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "To change one. Leave out to add."
+					},
+					"name": {
+						"type": "string"
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD, or MM-DD without the year."
+					},
+					"note": {
+						"type": "string",
+						"description": "Anything worth remembering (who they are, gift ideas)."
+					}
+				}
+			},
+			"blurb": "Add someone's birthday to {user}'s list, or fix one."
+		},
 		{
 			"name": "create_task",
 			"description": "Add a real task row to Alex's tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, London); time (HH:MM) makes it a timed task, otherwise all-day. Use when Alex asks to be reminded of something, or to add something to the list.",
@@ -310,50 +350,6 @@
 				}
 			},
 			"blurb": "Live state of everything in the house — lights, switches, sensors, occupancy, the vacuum — the house-check tool."
-		},
-		{
-			"name": "ha_light_set",
-			"description": "Set a Home Assistant light's brightness (0–100, where 0 is off), colour (a plain colour name like 'red' or 'warm white'), and/or colour temperature in Kelvin (~2700 warm to ~6500 cool). Target by name, area, and/or floor. Pass domain: ['light'] when a name is shared across domains (e.g. a light and a speaker both called 'Bedroom'). To simply switch a light on or off, use ha_turn_on / ha_turn_off instead.",
-			"input_schema": {
-				"type": "object",
-				"properties": {
-					"name": {
-						"type": "string",
-						"description": "Light name, e.g. 'bedroom lamp'."
-					},
-					"area": {
-						"type": "string",
-						"description": "Area name."
-					},
-					"floor": {
-						"type": "string",
-						"description": "Floor name."
-					},
-					"domain": {
-						"type": "array",
-						"items": {
-							"type": "string"
-						},
-						"description": "Optional domain restriction, e.g. ['light'] — use when the name also matches another domain."
-					},
-					"brightness": {
-						"type": "integer",
-						"minimum": 0,
-						"maximum": 100,
-						"description": "Brightness percentage, 0–100."
-					},
-					"color": {
-						"type": "string",
-						"description": "Colour name, e.g. 'red', 'warm white'."
-					},
-					"temperature": {
-						"type": "integer",
-						"minimum": 0,
-						"description": "Colour temperature in Kelvin, ~2700 (warm) to ~6500 (cool)."
-					}
-				}
-			},
-			"blurb": "Set a light's brightness, colour, or colour temperature."
 		},
 		{
 			"name": "ha_turn_off",
