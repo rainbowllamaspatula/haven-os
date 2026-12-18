@@ -21,6 +21,7 @@ import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
 import { RoomsCircuit } from './RoomsCircuit';
 import { KitchenSettings } from './KitchenSettings';
+import { WardrobeSettings } from './WardrobeSettings';
 import { loadHouseRooms, useHouseRooms } from './house';
 import { useRun } from '../hooks';
 
@@ -170,6 +171,16 @@ const HOUSE_CIRCUITS: Circuit[] = [
 ];
 
 const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
+  wardrobe: {
+    room: 'wardrobe',
+    place: 5.6,
+    icon: 'ti-hanger',
+    name: 'Dressing Room',
+    blurb: 'Home place for the weather, and where hot turns to warm, cool and cold.',
+    title: 'Dressing Room',
+    sub: 'Where the weather is read for what to wear. A change is a save, never a deploy.',
+    show: wiring('wardrobe', ({ open, ready }) => <WardrobeSettings open={open} ready={ready} />),
+  },
   kitchen: {
     room: 'kitchen',
     place: 5.5,

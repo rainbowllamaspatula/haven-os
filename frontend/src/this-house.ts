@@ -56,3 +56,19 @@ export const KITCHEN_WORDS: { quickButton: (item: string) => string; quickItem: 
   lunchUntil: 'Lunch is next until (24-hour, house time)',
   breakfastUntil: 'Weekend breakfast scrounge until (24-hour, house time)',
 }
+
+/** The Dressing Room's words that are this house's: its caption (the house's name), and the examples in its place boxes. */
+export const WARDROBE_WORDS: { caption: (house: string) => string; homePlace: string; tripName: string; tripPlace: string; placeHint: string; placeExample: string } = {
+  caption: (house) => house,
+  homePlace: 'Home place (a town, with the state or country when the name is shared) — where the weather is read',
+  tripName: 'A weekend away',
+  tripPlace: 'Town, with the state or country',
+  placeHint: 'Add the state or country when the name is shared ("Paris, Texas").',
+  placeExample: '"Paris, Texas"',
+}
+
+/** No background remover here: its library is AGPL-3.0. Pictures are kept as taken. */
+export const CUTTER: ((image: Blob, onProgress?: (key: string, fraction: number) => void) => Promise<Blob>) | null = null
+
+/** No Moving tab: that was one house's move. Keep, maybe, donate and bin are still there for a declutter. */
+export const MOVING_TAB = false

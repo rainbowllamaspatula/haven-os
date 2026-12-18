@@ -212,7 +212,7 @@ export const DEFAULT_SETTINGS: KitchenSettings = {
 	lunch_until: "14:30",
 	breakfast_until: "11:00",
 	carry_over_days: 14,
-	breakfast_items: ["Vienna loaf", "Philly", "Crackers", "Eggs", "Yoghurt"],
+	breakfast_items: ["Bread", "Eggs", "Yoghurt"],
 };
 
 const HHMM = /^([01]?\d|2[0-3]):([0-5]\d)$/;

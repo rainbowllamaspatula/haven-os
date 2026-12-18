@@ -54,6 +54,7 @@ const ROOMS = [
 	["hearth", "The Hearth", "ti-home"],
 	["gallery", "Gallery", "ti-photo"],
 	["kitchen", "The Kitchen", "ti-tools-kitchen-2"],
+	["wardrobe", "The Dressing Room", "ti-hanger"],
 ].map(([name, display_name, icon], i) => ({ id: UUID, name, display_name, icon, sort_order: i + 1, status: "live", state: {}, last_entered_at: null }));
 
 const bucket = {
@@ -104,7 +105,7 @@ function rowsFor(url: URL): unknown[] {
 	const table = url.pathname.slice("/rest/v1/".length);
 	if (table === "rooms") return ROOMS;
 	// Its database is level with the code (house-rooms.spec.ts has one that isn't).
-	if (table === "room_files") return ["core", "workshop", "hearth", "gallery", "kitchen", "birthdays"].map((room) => ({ room, version: 99 }));
+	if (table === "room_files") return ["core", "workshop", "hearth", "gallery", "kitchen", "birthdays", "wardrobe"].map((room) => ({ room, version: 99 }));
 	if (table === "prompt_versions") return [{ id: UUID, content: "You are {companion}, {user}'s {companion_role}. You live in {house}.", label: "The first one", is_active: true, created_at: NOW.toISOString() }];
 	if (table === "preferences") {
 		const key = url.searchParams.get("key") ?? "";

@@ -78,7 +78,7 @@ describe("which capabilities the house has", () => {
 	};
 
 	// The Kitchen needs no key: it's all the house's own database.
-	const KEYLESS = ["kitchen"];
+	const KEYLESS = ["kitchen", "wardrobe"];
 
 	it("with no keys at all: only what needs none", () => {
 		expect(caps({})).toEqual(KEYLESS);

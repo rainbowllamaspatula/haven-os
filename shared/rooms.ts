@@ -64,6 +64,13 @@ export const ROOMS = {
 		needs: NOTION,
 	},
 
+	wardrobe: {
+		name: "The Dressing Room",
+		rows: ["wardrobe"],
+		reads: ["calendar", "gallery"],
+		circuits: ["wardrobe"],
+		// Without a background remover: its pictures are kept as taken.
+	},
 	kitchen: {
 		name: "The Kitchen",
 		rows: ["kitchen"],

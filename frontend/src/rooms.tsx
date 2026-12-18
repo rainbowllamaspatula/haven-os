@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react';
 import { ROOMS, factsOf, isOn, roomOfRow, type RoomId } from '../../shared/rooms';
 import { OnDemand } from './OnDemand';
+import { useOwnClothes } from './wardrobe/useOwnClothes';
 import { onDemand } from './loadOnce.ts';
 import { LightScenes } from './hearth/LightScenes';
 
@@ -19,6 +20,7 @@ import { LightScenes } from './hearth/LightScenes';
 const hearth = onDemand(() => import('./Hearth').then((m) => m.Hearth));
 const gallery = onDemand(() => import('./Gallery').then((m) => m.Gallery));
 const kitchen = onDemand(() => import('./kitchen/Kitchen').then((m) => m.Kitchen));
+const dressingRoom = onDemand(() => import('./wardrobe/DressingRoom').then((m) => m.DressingRoom));
 
 /** Which capabilities the install holds (GET /api/readiness). */
 export type Readiness = {
@@ -71,6 +73,14 @@ export const SCREENS: Record<ScreenName, Screen> = {
     ),
     needs: { ready: 'ha', icon: 'ti-home', room: 'The Hearth', needs: 'the Home Assistant URL and token' },
   },
+  // Clothes, outfits and packing lists.
+  wardrobe: {
+    show: ({ active }) => (
+      <OnDemand name="The Dressing Room" loader={dressingRoom} reloadTo="wardrobe">
+        {(DressingRoom) => <DressingRoom active={active} />}
+      </OnDemand>
+    ),
+  },
   // Food without the thinking.
   kitchen: {
     show: ({ active }) => (
@@ -83,7 +93,7 @@ export const SCREENS: Record<ScreenName, Screen> = {
   gallery: {
     show: ({ active }) => (
       <OnDemand name="The Gallery" loader={gallery} reloadTo="gallery">
-        {(Gallery) => <Gallery active={active} />}
+        {(Gallery) => <Gallery active={active} usePicker={isOn('wardrobe') ? useOwnClothes : undefined} />}
       </OnDemand>
     ),
     needs: { ready: 'getimg', icon: 'ti-photo', room: 'The Gallery', needs: 'the getimg key' },
