@@ -37,7 +37,8 @@ export type HaState = {
 	last_changed?: string;
 };
 
-export type HouseEntityPref = { shown?: boolean; nickname?: string };
+/** tap: a plug the owner may switch from the room (switch.* only); absent = this house's own list (TAP_PLUGS). */
+export type HouseEntityPref = { shown?: boolean; nickname?: string; tap?: boolean };
 export type HearthHouse = {
 	rooms: string[];
 	entities: Record<string, HouseEntityPref>;
@@ -100,8 +101,13 @@ export function validateHearthHouse(
 			}
 			if (p.nickname.trim()) out.nickname = p.nickname.trim();
 		}
+		if (p.tap !== undefined) {
+			if (typeof p.tap !== "boolean") return { ok: false, error: `${id}.tap must be true or false` };
+			if (domainOf(id) !== "switch") return { ok: false, error: `${id} isn't a plug, so it can't be switched` };
+			out.tap = p.tap;
+		}
 		// An entry with nothing left in it is just the default — don't store it.
-		if (out.shown !== undefined || out.nickname !== undefined) entities[id] = out;
+		if (out.shown !== undefined || out.nickname !== undefined || out.tap !== undefined) entities[id] = out;
 	}
 	const actionsIn = v.actions ?? [];
 	if (!Array.isArray(actionsIn) || actionsIn.length > MAX_ACTIONS) {
@@ -269,6 +275,9 @@ export type InventoryRow = {
 	nickname: string | null;
 	/** What shows when she hasn't set one (null = HA's own name). */
 	defaultNickname: string | null;
+	/** A plug the room may switch: the owner's choice, or this house's own list. Always false off switch.*. */
+	tap: boolean;
+	defaultTap: boolean;
 };
 
 export type AreaMap = {
@@ -303,6 +312,8 @@ export function buildInventory(states: HaState[], areas: AreaMap, house: HearthH
 			why: d.why,
 			nickname: pref?.nickname ?? null,
 			defaultNickname: null,
+			tap: domainOf(s.entity_id) === "switch" && (pref?.tap ?? TAP_PLUGS.has(s.entity_id)),
+			defaultTap: domainOf(s.entity_id) === "switch" && TAP_PLUGS.has(s.entity_id),
 		};
 	});
 	// A media player in no room borrows the room of a same-named twin: the
@@ -485,7 +496,7 @@ export function refuseServiceCall(
 }
 
 /** The entity ids the room may control: shown, in a control domain (or a shown chip). */
-export function controllableIds(rows: Pick<InventoryRow, "id" | "domain" | "shown">[]): Set<string> {
+export function controllableIds(rows: Pick<InventoryRow, "id" | "domain" | "shown" | "tap">[]): Set<string> {
 	return new Set(
 		rows
 			.filter(
@@ -493,7 +504,7 @@ export function controllableIds(rows: Pick<InventoryRow, "id" | "domain" | "show
 					r.shown &&
 					(CONTROL_DOMAINS.has(r.domain) ||
 						ACTION_DOMAINS.has(r.domain) ||
-						(r.domain === "switch" && TAP_PLUGS.has(r.id))),
+						(r.domain === "switch" && r.tap)),
 			)
 			.map((r) => r.id),
 	);

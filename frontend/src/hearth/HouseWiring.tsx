@@ -35,6 +35,9 @@ type Row = {
   why: string;
   nickname: string | null;
   defaultNickname: string | null;
+  /** A plug the room may switch, and what it would be with nothing saved (this house's own list). */
+  tap?: boolean;
+  defaultTap?: boolean;
 };
 type Answer = {
   ok: boolean;
@@ -45,7 +48,7 @@ type Answer = {
   /** Every HA scene and script id, in the chips' order (phase 4). */
   actions?: string[];
 };
-type Edit = { shown: boolean; nickname: string };
+type Edit = { shown: boolean; nickname: string; tap: boolean };
 
 const NO_ROOM = 'No room';
 // Phase 4: these are the quick-action chips, listed on their own, not by room.
@@ -105,7 +108,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
       setSavedActions(d.actions ?? []);
       setRows(d.entities);
       setEdits(
-        Object.fromEntries(d.entities.map((r) => [r.id, { shown: r.shown, nickname: r.nickname ?? '' }])),
+        Object.fromEntries(d.entities.map((r) => [r.id, { shown: r.shown, nickname: r.nickname ?? '', tap: !!r.tap }])),
       );
       setMsg(null);
     } catch {
@@ -126,7 +129,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
     actions.join('|') !== savedActions.join('|') ||
     rows.some((r) => {
       const e = edits[r.id];
-      return e && (e.shown !== r.shown || e.nickname.trim() !== (r.nickname ?? ''));
+      return e && (e.shown !== r.shown || e.nickname.trim() !== (r.nickname ?? '') || e.tap !== !!r.tap);
     });
 
   const save = useCallback(async () => {
@@ -134,15 +137,16 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
     setBusy(true);
     setMsg(null);
     // Only what differs from the defaults is stored.
-    const entities: Record<string, { shown?: boolean; nickname?: string }> = {};
+    const entities: Record<string, { shown?: boolean; nickname?: string; tap?: boolean }> = {};
     for (const r of rows) {
       const e = edits[r.id];
       if (!e) continue;
-      const out: { shown?: boolean; nickname?: string } = {};
+      const out: { shown?: boolean; nickname?: string; tap?: boolean } = {};
       if (e.shown !== r.defaultShown) out.shown = e.shown;
       const nick = e.nickname.trim();
       if (nick && nick !== (r.defaultNickname ?? r.name)) out.nickname = nick;
-      if (out.shown !== undefined || out.nickname !== undefined) entities[r.id] = out;
+      if (r.domain === 'switch' && e.tap !== !!r.defaultTap) out.tap = e.tap;
+      if (out.shown !== undefined || out.nickname !== undefined || out.tap !== undefined) entities[r.id] = out;
     }
     try {
       const d = await call({
@@ -268,7 +272,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
             stays a big button beside Everything off). Only a ticked one can be run from the room. A nickname changes the chip, not HA.
           </p>
           {actionRows.map((r) => {
-            const e = edits[r.id] ?? { shown: r.shown, nickname: '' };
+            const e = edits[r.id] ?? { shown: r.shown, nickname: '', tap: !!r.tap };
             const label = e.nickname.trim() || r.defaultNickname || r.name;
             const changed = e.shown !== r.shown || e.nickname.trim() !== (r.nickname ?? '');
             const pos = chipIds.indexOf(r.id);
@@ -370,9 +374,9 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
               </button>
               {!isFolded &&
                 g.visible.map((r) => {
-                  const e = edits[r.id] ?? { shown: r.shown, nickname: '' };
+                  const e = edits[r.id] ?? { shown: r.shown, nickname: '', tap: !!r.tap };
                   const label = e.nickname.trim() || r.defaultNickname || r.name;
-                  const changed = e.shown !== r.shown || e.nickname.trim() !== (r.nickname ?? '');
+                  const changed = e.shown !== r.shown || e.nickname.trim() !== (r.nickname ?? '') || e.tap !== !!r.tap;
                   return (
                     <div className={`hw__ent ${e.shown ? '' : 'hw__ent--hidden'}`} key={r.id}>
                       <input
@@ -398,6 +402,11 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
                           value={e.nickname}
                           onChange={(ev) => edit(r.id, { nickname: ev.target.value })}
                         />
+                      )}
+                      {e.shown && r.domain === 'switch' && (
+                        <label className="hw__tap">
+                          <input type="checkbox" checked={e.tap} onChange={(ev) => edit(r.id, { tap: ev.target.checked })} /> The room may switch it on and off
+                        </label>
                       )}
                     </div>
                   );

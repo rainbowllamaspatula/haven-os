@@ -29,5 +29,6 @@
 .hw__entname { font: 500 14px var(--body); overflow-wrap: anywhere; }
 .hw__entmeta { grid-column: 2; font: 400 11px var(--mono); color: var(--tx3); overflow-wrap: anywhere; }
 .hw__nick { grid-column: 2; max-width: 280px; }
+.hw__tap { grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx2); }
 .hw__changed { color: var(--amber, var(--teal-300)); }
 .hw__save { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

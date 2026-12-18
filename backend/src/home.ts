@@ -38,7 +38,6 @@ import {
 	controllableIds,
 	labelOf,
 	readAreaMap,
-	TAP_PLUGS,
 	roomOrder,
 	type AreaMap,
 	type HaState,
@@ -155,7 +154,7 @@ export type HomePlug = {
 	watts: number | null;
 	/** When it last switched (ISO) — a plug's "on · 40 min". */
 	since: string | null;
-	/** Only the ones in TAP_PLUGS; any other plug is read only, never one tap. */
+	/** Only a plug the owner lets the room switch (the Hearth house circuit); any other is read only, never one tap. */
 	tap: boolean;
 };
 
@@ -304,7 +303,7 @@ const num = (v: string | undefined): number | null => {
 /**
  * Phase 3's tiles from the shown entities: door contacts and leak sensors
  * (binary_sensor), plugs (switch with a power sensor), camera batteries and
- * the alarm. Everything here is read only except a TAP_PLUGS plug, and the
+ * the alarm. Everything here is read only except a plug the owner lets the room switch, and the
  * Worker checks that again on every call. Exported for tests.
  */
 export function devicesFromStates(
@@ -336,7 +335,7 @@ export function devicesFromStates(
 				state: s.state,
 				watts: num(byId.get(`sensor.${r.id.slice("switch.".length)}_power`)?.state),
 				since,
-				tap: TAP_PLUGS.has(r.id),
+				tap: r.tap,
 			});
 		} else if (r.domain === "sensor" && r.deviceClass === "battery") {
 			const n = num(s.state);
@@ -596,14 +595,14 @@ export async function lightOnOff(env: Env, name: string, on: boolean): Promise<v
 
 /**
  * The ids the room may control: what the house read shows (lights, media,
- * vacuums) plus a shown TAP_PLUGS plug. Never another
+ * vacuums) plus a shown plug the owner lets the room switch. Never another
  * plug, never the alarm, never a sensor.
  */
 async function roomControllable(env: Env): Promise<Set<string>> {
 	const home = await getHomeCached(env);
 	return new Set([
 		...[...home.lights, ...home.media, ...home.vacuums].map((e) => e.id),
-		...home.plugs.filter((p) => p.tap && TAP_PLUGS.has(p.id)).map((p) => p.id),
+		...home.plugs.filter((p) => p.tap).map((p) => p.id),
 		// Phase 4: a chip Elle ticked (a cached panel from before has none).
 		...(home.actions ?? []).map((a) => a.id),
 	]);
@@ -643,7 +642,7 @@ export async function actionById(env: Env, id: string): Promise<void> {
 	return rest(env, domain, "turn_on", id);
 }
 
-/** A TAP_PLUGS plug's toggle (phase 3). Any other is refused by the allowlist. */
+/** A switchable plug's toggle (phase 3). Any other is refused by the allowlist. */
 export async function plugById(env: Env, id: string, on: boolean): Promise<void> {
 	if (typeof on !== "boolean") throw new Error("Need on (true or false).");
 	return rest(env, "switch", on ? "turn_on" : "turn_off", id);
