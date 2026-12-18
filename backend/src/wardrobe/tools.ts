@@ -225,7 +225,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 			type: "object",
 			properties: {
 				id: { type: "string", description: "One piece in full." },
-				category: { type: "string", description: "A category, by its value or its name ({user} edits the list; e.g. tshirts, polos, jeans)." },
+				category: { type: "string", description: "A category, by its value or its name ({user} edits the list; e.g. {+wardrobe_category_examples|tshirts, tops, jeans})." },
 				colour: listOf(COLOURS),
 				band: listOf(BANDS),
 				occasion: listOf(OCCASIONS),

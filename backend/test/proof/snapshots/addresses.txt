@@ -199,7 +199,7 @@ POST /api/fusebox/identity/save
     → {"ok":false,"error":"house_name is required (1-40 chars)"}
 GET /api/fusebox/landing
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"landing_room":"front_room","rooms":[{"name":"front_room","display_name":"Front Room"},{"name":"workshop","display_name":"Workshop"},{"name":"hearth","display_name":"The Hearth"},{"name":"gallery","display_name":"Gallery"},{"name":"kitchen","display_name":"The Kitchen"}]}
+    → {"ok":true,"landing_room":"front_room","rooms":[{"name":"front_room","display_name":"Front Room"},{"name":"workshop","display_name":"Workshop"},{"name":"hearth","display_name":"The Hearth"},{"name":"gallery","display_name":"Gallery"},{"name":"kitchen","display_name":"The Kitchen"},{"name":"wardrobe","display_name":"The Dressing Room"}]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.landing_room
       GET db.test/rest/v1/rooms?select=name
@@ -398,12 +398,12 @@ POST /api/fusebox/updates/start
       GET db.test/rest/v1/preferences?select=value&key=eq.house.update
 GET /api/fusebox/rooms
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","wardrobe","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
 POST /api/fusebox/rooms/gallery/add
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","wardrobe","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
@@ -411,7 +411,7 @@ POST /api/fusebox/rooms/gallery/add
       POST db.test/rest/v1/rpc/apply_room_file {"p_room":"gallery","p_version":1,"p_sql":"-- The Gallery\n--\n-- Every picture's record, and the reference bank. The pictures are in R2.\n--\n-- room: gallery\n-- version: 1\n-- needs: core\n--\n-- Safe to run again, and on an older copy: it adds what's missing and changes\n-- nothing anyone has put in. How these files work: README.md.\n\n-- ── For this run only: they go when the connection does ─────────────────────\n\nset search_path = public, extensions;\n\n-- A constraint is there, and says this. An older one of the same name is replaced.\ncreate or replace function pg_temp.constraint_is(… (10273 letters)
 POST /api/fusebox/rooms/gallery/remove
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"here":["workshop","hearth","kitchen","gallery"]}
+    → {"ok":true,"here":["workshop","hearth","kitchen","wardrobe","gallery"]}
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
@@ -421,11 +421,19 @@ POST /api/fusebox/rooms/cellar/add
     → {"ok":false,"error":"There's no room called that."}
 GET /api/fusebox/kitchen
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"settings":{"ha_list":"Shopping list","pepsi_item":"","repeat_days":2,"ages_days":42,"favourite_days":60,"lunch_until":"14:30","breakfast_until":"11:00","carry_over_days":14,"breakfast_items":["Vienna loaf","Philly","Crackers","Eggs","Yoghurt"]}}
+    → {"ok":true,"settings":{"ha_list":"Shopping list","pepsi_item":"","repeat_days":2,"ages_days":42,"favourite_days":60,"lunch_until":"14:30","breakfast_until":"11:00","carry_over_days":14,"breakfast_items":["Bread","Eggs","Yoghurt"]}}
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
 POST /api/fusebox/kitchen/save
     outside 401, in the house 401, Fuse Box open 400
     → {"ok":false,"error":"ha_list must be a name"}
+GET /api/fusebox/wardrobe
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"place":null,"bands":{"hot":35,"warm":28,"cool":21},"bands_set":false}
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.bands
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.place
+POST /api/fusebox/wardrobe
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Hot starts at a whole number of degrees (-40 to 60)."}
 GET /api/decor/active
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"active":null,"css":null}
@@ -462,6 +470,105 @@ POST /api/birthdays/update
 POST /api/birthdays/delete
     outside 401, in the house 404, Fuse Box open 404
     → {"ok":false,"error":"no such birthday"}
+GET /api/wardrobe/file/thumb/11111111-1111-4111-8111-111111111111.webp
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such photo."}
+GET /api/wardrobe/state
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"items":[],"outfits":[],"trips":[],"categories":[{"value":"tshirts","label":"T-shirts","icon":"ti-shirt","kind":"top"},{"value":"tops","label":"Tops","icon":"ti-shirt","kind":"top"},{"value":"shirts","label":"Shirts","icon":"ti-shirt","kind":"top"},{"value":"jumpers","label":"Jumpers & hoodies","icon":"ti-hanger","kind":"layer"},{"value":"jeans","label":"Jeans","icon":"ti-hanger","kind":"bottom"},{"value":"trousers","label":"Trousers","icon":"ti-hanger","kind":"bottom"},{"value":"shorts","label":"Shorts","icon":"ti-hanger","kind":"bottom"},{"value":"skirts","label":"Skirts","icon":"ti-hanger","kind":"bottom"},{"value":"dresses","label":"Dresses","icon":"ti-hanger-2","kind":"dress"… (1583 letters)
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+      GET db.test/rest/v1/wardrobe_basics?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_trip_entries?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_trips?select=*&order=created_at.desc
+POST /api/wardrobe/basic
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Name the thing (Socks, Knickers…)."}
+POST /api/wardrobe/basic/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Nothing to change — label, qty, notes or position."}
+POST /api/wardrobe/basic/11111111-1111-4111-8111-111111111111/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"Nothing like that in the drawer."}
+      DELETE db.test/rest/v1/wardrobe_basics?id=eq.11111111-1111-4111-8111-111111111111&select=id
+POST /api/wardrobe/categories
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"action is add, edit or remove."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+POST /api/wardrobe/item
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"A piece needs a name."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+POST /api/wardrobe/item/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such piece."}
+      GET db.test/rest/v1/wardrobe_items?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/item/11111111-1111-4111-8111-111111111111/worn
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such piece."}
+      GET db.test/rest/v1/wardrobe_items?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/item/11111111-1111-4111-8111-111111111111/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such piece."}
+      GET db.test/rest/v1/wardrobe_items?select=*&id=eq.11111111-1111-4111-8111-111111111111
+      GET db.test/rest/v1/wardrobe_outfits?select=id,name&layout=cs.{[object Object]}
+POST /api/wardrobe/outfit
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"An outfit needs a name."}
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+POST /api/wardrobe/outfit/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such outfit."}
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/outfit/11111111-1111-4111-8111-111111111111/worn
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such outfit."}
+      GET db.test/rest/v1/wardrobe_outfits?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/outfit/11111111-1111-4111-8111-111111111111/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such outfit."}
+      GET db.test/rest/v1/wardrobe_outfits?select=*&id=eq.11111111-1111-4111-8111-111111111111
+GET /api/wardrobe/calendar-events
+    outside 401, in the house 200, Fuse Box open 200
+    → {"ok":true,"events":[]}
+      GET db.test/rest/v1/calendar_mirror?select=source,source_id,title,starts_at,ends_at,is_datetime&source=eq.gcal&starts_at=gte.2026-12-12T14:10:00.000Z&order=starts_at.asc&limit=60
+POST /api/wardrobe/trip
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"A trip needs a name."}
+POST /api/wardrobe/trip/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+GET /api/wardrobe/trip/11111111-1111-4111-8111-111111111111/forecast
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/trip/11111111-1111-4111-8111-111111111111/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/trip/11111111-1111-4111-8111-111111111111/copy
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/trip/11111111-1111-4111-8111-111111111111/unpack
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+      PATCH db.test/rest/v1/wardrobe_trip_entries?trip_id=eq.11111111-1111-4111-8111-111111111111 {"packed":false}
+POST /api/wardrobe/trip/11111111-1111-4111-8111-111111111111/add
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such trip."}
+      GET db.test/rest/v1/wardrobe_trips?select=*&id=eq.11111111-1111-4111-8111-111111111111
+POST /api/wardrobe/entry/11111111-1111-4111-8111-111111111111
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"Nothing to change — packed, qty or position."}
+POST /api/wardrobe/entry/11111111-1111-4111-8111-111111111111/delete
+    outside 401, in the house 404, Fuse Box open 404
+    → {"ok":false,"error":"No such line."}
+      DELETE db.test/rest/v1/wardrobe_trip_entries?id=eq.11111111-1111-4111-8111-111111111111&select=id
 GET /api/kitchen/state
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"today":"2026-12-13","today_words":"Sunday 13 December","this_monday":"2026-12-07","next":{"date":"2026-12-13","slot":"lunch","when":"lunch","planned":null,"suggestions":[]},"scrounge":null,"week":{"monday":"2026-12-07","label":"Mon 7 – Sun 13 Dec","days":[{"date":"2026-12-07","day":"Mon","dom":7,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-08","day":"Tue","dom":8,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-09","day":"Wed","dom":9,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":[]}},{"date":"2026-12-10","day":"Thu","dom":10,"lunch":{"plan":null,"eaten":[]},"dinner":{"plan":null,"eaten":… (2004 letters)
@@ -614,6 +721,9 @@ POST /api/gallery/generate
 POST /api/gallery/oneoff
     outside 401, in the house 400, Fuse Box open 400
     → {"ok":false,"error":"Body must be multipart form data."}
+POST /api/gallery/oneoff-wardrobe
+    outside 401, in the house 400, Fuse Box open 400
+    → {"ok":false,"error":"source must be outfit:<id> or piece:<id>."}
 GET /api/gallery/images
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"images":[]}
@@ -653,7 +763,7 @@ GET /api/readiness
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
 GET /api/rooms
     outside 401, in the house 200, Fuse Box open 200
-    → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (936 letters)
+    → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (1119 letters)
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.landing_room
       GET db.test/rest/v1/rooms?select=*&order=sort_order.asc

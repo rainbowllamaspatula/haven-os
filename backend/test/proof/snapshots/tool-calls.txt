@@ -148,6 +148,23 @@ send_voice_note {"content":"x"}
 view_gallery {}
     → {"images":[],"note":"The Gallery is empty."}
       GET db.test/rest/v1/images?select=id,source,status,path,error,prompt_raw,prompt_rendered,model,aspect_ratio,resolution,cost,favourite,storage_path,thumbnail_path,created_at,completed_at&order=created_at.desc&limit=8
+wardrobe_outfits {}
+    → {"count":0,"outfits":[],"note":"No outfits saved yet."}
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+wardrobe_pieces {}
+    → {"count":0,"pieces":[]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+wardrobe_tag {"ids":[]}
+    → error: Tool "wardrobe_tag" failed: Pass ids: a list of piece ids (or exact names).
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
 write_journal_entry {"entry":"x"}
     → {"action":"journal_entry_created","title":"x","url":"https://notion.test/new-page"}
       GET api.notion.com/v1/data_sources/11111111-2222-4222-8222-222222222222
