@@ -58,6 +58,22 @@ export const haServer = async (env: Env): Promise<McpServer> => ({
 	token: await getSecret(env, "HA_TOKEN"),
 });
 
+/**
+ * Home Assistant takes MCP calls at /api/mcp; anywhere else a POST gets 405
+ * (the Bug Catcher's "HA MCP returning 405"). An address pasted in the Fuse Box
+ * that's only the Home Assistant's own gets the path added (hearth-keys.ts).
+ * One that already says where (/api/mcp, an add-on's private path) is left as it is.
+ */
+export function mcpAddress(pasted: string): string {
+	try {
+		const u = new URL(pasted.trim());
+		if (u.pathname !== "/" || u.search || u.hash) return pasted;
+		return `${u.origin}/api/mcp`;
+	} catch {
+		return pasted;
+	}
+}
+
 // The newest protocol revision the handshake offers; the server answers with
 // the one it speaks and we echo that back on every later request.
 const PROTOCOL_VERSION = "2025-06-18";
@@ -152,6 +168,9 @@ async function httpFailure(server: McpServer, res: Response): Promise<string> {
 	const snippet = (await res.text().catch(() => "")).slice(0, 200);
 	if (res.status === 401 || res.status === 403) {
 		return `${server.label} rejected the token (${res.status}) — the HA_TOKEN secret is wrong or revoked.`;
+	}
+	if (res.status === 405) {
+		return `${server.label} doesn't take MCP calls at that address (405). Use its MCP address, which ends in /api/mcp: in ${server.label}, it's under Settings, System, AI.`;
 	}
 	return `${server.label} MCP endpoint answered ${res.status}${snippet ? `: ${snippet}` : ""}.`;
 }

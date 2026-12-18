@@ -104,6 +104,8 @@ export type RoomKey = {
 	consumer: string;
 	/** Cheap and safe: never a billable call, never a write. */
 	test: (env: Env) => Promise<KeyVerdict>;
+	/** Puts right what owners commonly paste, before it's stored. Left out: stored as pasted (trimmed). */
+	tidy?: (pasted: string) => string;
 };
 
 export type OutsideDoor = (request: Request, url: URL, env: Env, supabase: SupabaseClient) => Promise<Response | null>;

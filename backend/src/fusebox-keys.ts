@@ -264,7 +264,7 @@ export async function saveKey(
 		return { ok: false, error: "A new value is required." };
 	}
 	// Trailing newline from a paste is the classic silent key-breaker.
-	const clean = value.trim();
+	const clean = entry.tidy ? entry.tidy(value.trim()) : value.trim();
 	if (clean.length > MAX_VALUE_LENGTH) {
 		return { ok: false, error: "That value is implausibly long for a key." };
 	}
