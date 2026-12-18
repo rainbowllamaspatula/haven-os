@@ -40,6 +40,7 @@ import {
 	tzPlace,
 	type IdentityProfile,
 } from "./identity";
+import { NOTION_KNOWN } from "./this-house";
 import { loadVacuumRoster, loadWorkshopMappings, type VacuumDef, type WorkshopMappings } from "./config";
 import { named } from "./house-place";
 import { HOUSE } from "./rooms";
@@ -366,6 +367,8 @@ export type ToolResolutionContext = {
 	caps: CapabilityMap;
 	vacuums: VacuumDef[] | null;
 	mappings: WorkshopMappings | null;
+	/** The Notion databases the companion knows, said this house's own way (this-house.ts). Left out: from the mappings, as before. */
+	notionKnown?: string | null;
 };
 
 /**
@@ -377,7 +380,7 @@ export async function buildToolContext(
 	env: Env,
 	supabase: SupabaseClient,
 ): Promise<ToolResolutionContext> {
-	const [profile, keys, vacuums, mappings, vouched, open] = await Promise.all([
+	const [profile, keys, vacuums, mappings, vouched, open, notionKnown] = await Promise.all([
 		loadIdentityProfile(env, supabase).catch(() => NEUTRAL_PROFILE),
 		// Tested-and-passed flags, not bare store presence (F7): a capability
 		// whose key never passed a real test is simply not offered, so an
@@ -387,6 +390,7 @@ export async function buildToolContext(
 		loadWorkshopMappings(env).catch(() => null),
 		vouchedFor(HOUSE, supabase),
 		openRooms(HOUSE, supabase),
+		NOTION_KNOWN ? NOTION_KNOWN(env, supabase).catch(() => "") : Promise.resolve(null),
 	]);
 	return {
 		profile,
@@ -399,6 +403,7 @@ export async function buildToolContext(
 		},
 		vacuums,
 		mappings,
+		...(notionKnown !== null ? { notionKnown } : {}),
 	};
 }
 
@@ -420,7 +425,9 @@ export function resolveRegistryText(text: string, ctx: ToolResolutionContext): s
 		for (const a of v.areas) if (!areas.includes(a)) areas.push(a);
 	}
 	const mappings = ctx.mappings;
-	const knownSources = mappings
+	const knownSources = typeof ctx.notionKnown === "string"
+		? ctx.notionKnown
+		: mappings
 		? ` Known data sources — ${[...HOUSE.flatMap((r) => (r.notionSource ? [r.notionSource(mappings)] : [])), `Tasks: ${mappings.tasks_ds}`].join("; ")}.`
 		: "";
 	// A flagged room's line in search_tools, only while its door is open.

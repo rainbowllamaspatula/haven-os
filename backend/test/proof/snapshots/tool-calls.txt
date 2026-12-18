@@ -1,7 +1,8 @@
 create_task {"title":"x","date":"2026-12-14"}
     → {"action":"task_created","title":"x","date":"2026-12-14","url":"https://notion.test/new-page"}
-      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
-      POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"44444444-2222-4222-8222-222222222222"},"properties":{"Task":{"title":[{"text":{"content":"x"}}]},"Assigned Date":{"date":{"start":"2026-12-14"}},"Due Date":{"date":{"start":"2026-12-14"}},"High Priority":{"checkbox":false},"Status":{"status":{"name":"Not started"}}}}
+      GET api.notion.com/v1/data_sources/44444444-2222-4222-8222-222222222222
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
+      POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"44444444-2222-4222-8222-222222222222"},"properties":{"Title":{"title":[{"type":"text","text":{"content":"x"}}]},"Due":{"date":{"start":"2026-12-14"}}}}
 enumerate_memories_by_category {"category":"dynamic"}
     → No memories in category "dynamic".
       GET db.test/rest/v1/memories?select=title,content,type&active=eq.true&category=eq.dynamic&type=neq.resolved&order=title.asc
@@ -66,10 +67,11 @@ send_voice_note {"content":"x"}
 view_gallery {}
     → {"images":[],"note":"The Gallery is empty."}
       GET db.test/rest/v1/images?select=id,source,status,path,error,prompt_raw,prompt_rendered,model,aspect_ratio,resolution,cost,favourite,storage_path,thumbnail_path,created_at,completed_at&order=created_at.desc&limit=8
-write_journal_entry {"entry":"x","type":"Thought"}
+write_journal_entry {"entry":"x"}
     → {"action":"journal_entry_created","title":"x","url":"https://notion.test/new-page"}
-      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.mappings
-      POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"11111111-2222-4222-8222-222222222222"},"properties":{"Entry":{"title":[{"type":"text","text":{"content":"x"}}]},"Type":{"select":{"name":"Thought"}},"Author":{"select":{"name":"Robin"}},"Date":{"date":{"start":"2026-12-13"}}}}
+      GET api.notion.com/v1/data_sources/11111111-2222-4222-8222-222222222222
+      GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
+      POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"11111111-2222-4222-8222-222222222222"},"properties":{"Title":{"title":[{"type":"text","text":{"content":"x"}}]},"Due":{"date":{"start":"2026-12-13"}}}}
 write_memory {"title":"x","content":"x","type":"anchor","category":"dynamic"}
     → error: Couldn't embed the memory, so I didn't save it: OpenRouter embeddings 503: not here
       POST openrouter.ai/api/v1/embeddings {"model":"google/gemini-embedding-001","input":"x\nx","dimensions":1536}

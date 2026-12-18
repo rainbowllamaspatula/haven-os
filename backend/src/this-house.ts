@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
 import { addRoom, catchUp } from "./house-rooms";
+import { loadChoices } from "./notion-choices";
 
 /** What else has to happen before a new house opens its door: the rooms its owner picked go in. */
 export async function moveIn(supabase: SupabaseClient, rooms: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -35,3 +36,18 @@ export const OWN_TIMEOUTS: Record<string, number> = {};
 
 /** Whether the house counts wrong passwords itself (wrong-passwords.ts). Yes: nothing else does it for a Haven house. */
 export const LIMIT_WRONG_PASSWORDS = true;
+
+/**
+ * The Notion databases the companion is told about (tools.ts): the owner's
+ * picks on the Fuse Box's Notion page, by name and id, so it can query them
+ * directly. None picked: nothing said.
+ */
+export const NOTION_KNOWN = async (_env: Env, supabase: SupabaseClient): Promise<string> => {
+	const c = await loadChoices(supabase);
+	const said = [
+		...c.tasks.map((s) => `Tasks, "${s.title}": ${s.id}`),
+		...c.projects.map((s) => `Projects, "${s.title}": ${s.id}`),
+		...c.journal.map((s) => `{companion}'s Journal, "${s.title}": ${s.id} (query this directly for recent entries, e.g. by date, instead of searching)`),
+	];
+	return said.length ? ` Known data sources — ${said.join("; ")}.` : "";
+};

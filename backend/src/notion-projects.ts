@@ -1,28 +1,16 @@
 /**
  * Projects, read live from the owner's Notion: the Workshop's Projects tool.
  *
- * Deliberately not copied into the house's own database: it feeds one occasional
- * panel, with no ambient tile and no tool for the companion, so it reads Notion
- * behind a short in-Worker cache. It only ever queries. Nothing is written, not
- * to Notion and not here.
- *
- * Which database is workshop.mappings (the Fuse Box), read on every fetch, so a
- * repoint is live without a deploy.
+ * Which databases, and which column is which, are the owner's choices in the
+ * Fuse Box's Notion page (notion-choices.ts, Wave 7b): every projects database
+ * they picked, merged. A column they didn't match comes back empty. It only
+ * ever reads, behind a short in-Worker cache.
  */
-import { loadWorkshopMappings } from "./config";
+import { choicesOf } from "./notion-columns";
+import type { Source } from "./notion-choices";
 import { queryAll, type NotionPage } from "./notion-reader";
 
 type NotionProp = NotionPage["properties"][string];
-
-// The property names it expects that database to have.
-const PROP = {
-	title: "Project",
-	status: "Status",
-	priority: "Priority",
-	category: "Category",
-	target: "Target",
-	completion: "Completion Date",
-} as const;
 
 // One project as the Workshop tool needs it. Sorting and the status→pill mapping
 // are the client's job; this stays the raw, thin data shape. Dates are the raw
@@ -55,16 +43,23 @@ function getDateStart(prop: NotionProp | undefined): string | null {
 	return prop?.date?.start ?? null;
 }
 
-function buildProject(page: NotionPage): Project {
+/** A select's one value or a multi-select's several, as a list. */
+function getChoices(prop: NotionProp | undefined): string[] {
+	const one = getSelect(prop);
+	return one ? [one] : getMultiSelect(prop);
+}
+
+function buildProject(page: NotionPage, c: Source["columns"]): Project {
 	const props = page.properties;
+	const at = (role: string) => (c[role] ? props[c[role]] : undefined);
 	return {
 		id: page.id,
-		project: plainTitle(props[PROP.title]) || "(untitled)",
-		status: getSelect(props[PROP.status]),
-		priority: getSelect(props[PROP.priority]),
-		category: getMultiSelect(props[PROP.category]),
-		target: getDateStart(props[PROP.target]),
-		completion_date: getDateStart(props[PROP.completion]),
+		project: plainTitle(at("title")) || "(untitled)",
+		status: getSelect(at("status")),
+		priority: getSelect(at("priority")),
+		category: getChoices(at("category")),
+		target: getDateStart(at("target")),
+		completion_date: getDateStart(at("completed")),
 		url: page.url,
 	};
 }
@@ -86,8 +81,10 @@ export async function getProjects(env: Env): Promise<Project[]> {
 	if (cache && now - cache.at < PROJECTS_CACHE_TTL_MS) return cache.data;
 
 	try {
-		const pages = await queryAll(env, (await loadWorkshopMappings(env)).projects_ds);
-		const data = pages.map(buildProject);
+		const sources = (await choicesOf(env)).projects;
+		if (!sources.length) throw new Error("No projects database is picked yet. In the Fuse Box, open Notion and pick one.");
+		const lists = await Promise.all(sources.map(async (s) => (await queryAll(env, s.id)).map((p) => buildProject(p, s.columns))));
+		const data = lists.flat();
 		cache = { at: now, data };
 		return data;
 	} catch (err) {

@@ -72,8 +72,8 @@ export type RoomCode = {
 	line?: { place: number; text: string };
 	/** What it puts on the Noticeboard. */
 	board?: {
-		/** Today's tasks. `clock` is now moved back by the house-day offset; `today` is the house day. */
-		tasks?: (supabase: SupabaseClient, at: { today: string; clock: Date }) => Promise<BoardTasks>;
+		/** Today's tasks. `clock` is now moved back by the house-day offset; `today` is the house day. `env` for a room whose tasks live elsewhere (Notion). */
+		tasks?: (supabase: SupabaseClient, at: { today: string; clock: Date }, env: Env) => Promise<BoardTasks>;
 		/** Its newest entry. */
 		journal?: (env: Env) => Promise<BoardJournal>;
 	};
