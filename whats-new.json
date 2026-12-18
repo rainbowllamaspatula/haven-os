@@ -1,6 +1,15 @@
 {
 	"releases": [
 		{
+			"version": "1.0.4",
+			"date": "2026-12-18",
+			"new": [
+				"A Notion page in the Fuse Box: pick which of your databases are your tasks, projects and journal, and match their columns.",
+				"The companion adds tasks and writes its journal into your own columns, using only the choices your columns already have.",
+				"The database list shows every database your Notion token can see, with a search."
+			]
+		},
+		{
 			"version": "1.0.3",
 			"date": "2026-12-18",
 			"new": [
