@@ -1,6 +1,19 @@
 {
 	"releases": [
 		{
+			"version": "1.1.0",
+			"date": "2026-12-18",
+			"new": [
+				"Four new rooms to add on the Rooms page: the Kitchen, the Dressing Room, the Noticeboard, and Birthdays in the Workshop.",
+				"The Kitchen: recipes, what's in the cupboards, a meal plan, a shopping list and what's for dinner. With the Hearth, the list is Home Assistant's too.",
+				"The Dressing Room: your clothes, saved outfits, packing lists and what to wear for the weather. Pictures are kept as you take them.",
+				"The Noticeboard: today at a glance, where the house opens. Your companion can pin you a note there.",
+				"Birthdays, in the Workshop: whose is coming up, and the age they turn.",
+				"Pick which Home Assistant plugs the Hearth may switch, in the Fuse Box's Hearth house.",
+				"Your companion's tools call you by your name rather than guessing at a pronoun."
+			]
+		},
+		{
 			"version": "1.0.5",
 			"date": "2026-12-18",
 			"new": ["A journal whose \"written by\" column doesn't list the companion still gets its entries; that column is just left blank."]
