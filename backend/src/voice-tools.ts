@@ -24,7 +24,7 @@ export const VOICE_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "send_voice_note",
 			description:
-				"Send {user} a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell her plainly; never claim a voice note she isn't going to receive.",
+				"Send {user} a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell {them} plainly; never claim a voice note {they} isn't going to receive.",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -95,7 +95,7 @@ async function sendVoiceNote(
 		const why = e instanceof Error ? e.message : String(e);
 		return err(
 			`The voice note rendered but did NOT land in the thread (save failed: ${why}). ` +
-				named("{user} will not see or hear it. Tell her plainly; do not claim it was sent."),
+				named("{user} will not see or hear it. Tell {them} plainly; do not claim it was sent."),
 		);
 	}
 

@@ -32,7 +32,7 @@ export type NoticeboardTool = {
 const NOTE_KEYWORDS = ["noticeboard", "note", "pin", "pinned", "leave", "message", "find", "board"];
 
 const WHAT_IT_IS =
-	" The Noticeboard is the room {user} lands on when she opens {house}; a pinned note sits at the top of it, like a card pinned to a board, for her to find. It is NOT a task, a reminder or a notification: nothing pings her, it just waits there. Write it as {companion}, to her.";
+	" The Noticeboard is the room {user} lands on when {they} opens {house}; a pinned note sits at the top of it, like a card pinned to a board, for {them} to find. It is NOT a task, a reminder or a notification: nothing pings {them}, it just waits there. Write it as {companion}, to {them}.";
 
 const noteLine = (n: NoteRow) => ({
 	id: n.id,
@@ -47,12 +47,12 @@ const noteLine = (n: NoteRow) => ({
 export const NOTICEBOARD_TOOLS: NoticeboardTool[] = [
 	{
 		name: "noticeboard_pin",
-		blurb: "Pin a short note on the Noticeboard for {user} to find when she opens {house}.",
+		blurb: "Pin a short note on the Noticeboard for {user} to find when {they} opens {house}.",
 		keywords: [...NOTE_KEYWORDS, "leave a note", "surprise"],
 		description:
 			`Pin a short note (up to ${NOTE_MAX} characters) on the Noticeboard for {user} to find. Only one note is up at a time: pinning a new one takes the current one down (it's kept as history, never deleted). Returns the note as pinned.` +
 			WHAT_IT_IS +
-			" Check noticeboard_read first if you want to know whether she's seen the last one, or to avoid repeating yourself.",
+			" Check noticeboard_read first if you want to know whether {they}'s seen the last one, or to avoid repeating yourself.",
 		input_schema: {
 			type: "object",
 			properties: {
@@ -67,10 +67,10 @@ export const NOTICEBOARD_TOOLS: NoticeboardTool[] = [
 	},
 	{
 		name: "noticeboard_read",
-		blurb: "The note pinned on {user}'s Noticeboard — whether she's seen it — and the last few taken down.",
+		blurb: "The note pinned on {user}'s Noticeboard — whether {they}'s seen it — and the last few taken down.",
 		keywords: [...NOTE_KEYWORDS, "seen", "read it", "landed"],
 		description:
-			"The note currently pinned on the Noticeboard (who pinned it, when, and whether and when {user} has seen it — she sees it by tapping it), plus the last five notes that have been taken down. Use it to see whether the last note landed, and to avoid saying the same thing twice." +
+			"The note currently pinned on the Noticeboard (who pinned it, when, and whether and when {user} has seen it — {they} sees it by tapping it), plus the last five notes that have been taken down. Use it to see whether the last note landed, and to avoid saying the same thing twice." +
 			WHAT_IT_IS,
 		input_schema: { type: "object", properties: {} },
 		run: async (_env, supabase) => {

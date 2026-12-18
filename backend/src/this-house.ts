@@ -62,3 +62,16 @@ export const wardrobePhotos = (env: { GALLERY: R2Bucket }): WardrobeBucket => in
 
 /** Places this house's trips go to, as extra search words for its packing lists. None to start. */
 export const TRIP_PLACES: readonly string[] = [];
+
+/**
+ * The owner in tool text: {they}, {them}, {their}, {theirs}, {themself} (and
+ * capitalised). This house uses the owner's name, the way the Fuse Box's words
+ * do (frontend this-house.ts, inWords): no pronoun is assumed for anyone.
+ */
+export const OWNER_WORDS = (user: string) => {
+	const name = user || "the owner";
+	const own = `${name}'s`;
+	const Name = name.charAt(0).toUpperCase() + name.slice(1);
+	const Own = own.charAt(0).toUpperCase() + own.slice(1);
+	return { they: name, They: Name, them: name, Them: Name, their: own, Their: Own, theirs: own, Theirs: Own, themself: name };
+};

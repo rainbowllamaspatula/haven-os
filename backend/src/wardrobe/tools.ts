@@ -51,8 +51,8 @@ export const WARDROBE_KEYWORDS = [
 /** The house's own facts about its clothes come first and among these, from its rooms.ts ({+wardrobe_rules}, {+wardrobe_dislikes}). */
 const HOUSE =
 	" House facts: {+wardrobe_rules}" +
-	"last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless she asks or she's started a declutter. " +
-	"A feel word describes the garment, never her body — never comment on size or fit as a judgement.{+wardrobe_dislikes} " +
+	"last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless {they} asks or {they}'s started a declutter. " +
+	"A feel word describes the garment, never {their} body — never comment on size or fit as a judgement.{+wardrobe_dislikes} " +
 	"Only what's in the catalogue: if a slot is empty, say so; never invent a piece.";
 
 /** Look at no more than this many thumbnails per call. */
@@ -219,7 +219,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 		blurb: "{user}'s clothes in the Dressing Room: find pieces by anything, see them",
 		keywords: ["find", "show", "see", "look", "which", "what", "have", "own", "photo"],
 		description:
-			"{user}'s clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are hers (soft, scratchy, too-hot, tight, bad-day-safe, and any she adds); fate is {+wardrobe_fate|for a declutter} (keep, maybe, donate, bin)." +
+			"{user}'s clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are {theirs} (soft, scratchy, too-hot, tight, bad-day-safe, and any {they} adds); fate is {+wardrobe_fate|for a declutter} (keep, maybe, donate, bin)." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -246,7 +246,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 			const catOrder = new Map(cats.map((c, n) => [c.value, n]));
 			const catWanted = text(input.category).toLowerCase();
 			const cat = catWanted ? cats.find((c) => c.value === catWanted || c.label.toLowerCase() === catWanted) : undefined;
-			if (catWanted && !cat) throw new Error(`No category "${text(input.category)}" — hers are: ${cats.map((c) => c.label).join(", ")}.`);
+			if (catWanted && !cat) throw new Error(named(`No category "${text(input.category)}" — {theirs} are: ${cats.map((c) => c.label).join(", ")}.`));
 			if (text(input.id)) {
 				const hit = resolvePieces(items, [input.id])[0];
 				const seen = input.look ? await thumbsOf(env, [hit]) : { images: [], shown: [], unreadable: [] as string[] };
@@ -315,7 +315,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 		blurb: "{user}'s saved outfits: list them, open one, see their pictures",
 		keywords: ["outfits", "outfit", "saved", "look", "picture", "combination", "together"],
 		description:
-			"{user}'s saved outfits in the Dressing Room: a few pieces put together on a canvas and kept as one picture. Each comes back with its name, occasions, the temperature bands it suits (worked out from its pieces — an outfit suits a band when every piece does), its pieces by name, and when it was last worn. An outfit with a gone piece (donated, binned or archived) still shows, with that piece marked gone, and is never suggested. Filter by occasion or band; pass `id` (or the exact name) for one in full with its pieces' ids. look: true returns the outfit PICTURES as images (up to 6) so you SEE them. An outfit you saved has no picture until she first opens it in the room — say so plainly. To put her in one in a picture of you two, generate_image takes reference_image 'outfit:<name>'." +
+			"{user}'s saved outfits in the Dressing Room: a few pieces put together on a canvas and kept as one picture. Each comes back with its name, occasions, the temperature bands it suits (worked out from its pieces — an outfit suits a band when every piece does), its pieces by name, and when it was last worn. An outfit with a gone piece (donated, binned or archived) still shows, with that piece marked gone, and is never suggested. Filter by occasion or band; pass `id` (or the exact name) for one in full with its pieces' ids. look: true returns the outfit PICTURES as images (up to 6) so you SEE them. An outfit you saved has no picture until {they} first opens it in the room — say so plainly. To put {them} in one in a picture of you two, generate_image takes reference_image 'outfit:<name>'." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -337,7 +337,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 					{
 						outfit: { ...outfitLine(o, byId, today), piece_lines: piecesOf(o, byId).map((i) => pieceLine(i, today)) },
 						...(input.look && !seen.images.length
-							? { look: o.picture_key ? "It has a picture, but the bucket didn't hand it over — say you couldn't see it." : "No picture yet — it's composed the first time she opens it in the room." }
+							? { look: o.picture_key ? "It has a picture, but the bucket didn't hand it over — say you couldn't see it." : named("No picture yet — it's composed the first time {they} opens it in the room.") }
 							: {}),
 					},
 					seen.images,
@@ -374,10 +374,10 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 	},
 	{
 		name: "wardrobe_suggest",
-		blurb: "What {user} could wear for a day: forecast, her timetable and her real clothes",
+		blurb: "What {user} could wear for a day: forecast, {their} timetable and {their} real clothes",
 		keywords: ["suggest", "tomorrow", "today", "what should i wear", "outfit", "weather", "hot", "cold"],
 		description:
-			"What {user} could wear for a day, from her real clothes. It reads the day first and tells you: the forecast (high, low, feels-like high, rain chance) and the temperature band that gives, at home (the Fuse Box's home place) or a named trip place; her Classroom day (classes, duties, relief, school events); and her own calendar's events. Then her SAVED OUTFITS that suit the day (every piece passes the rules below, none gone; on a Home day only shoe-less ones unless going_out) — lead with one of these when there is one, by name — and then candidates by slot — top, bottom or one-piece, shoes, a layer on a Cool or Cold or rainy day, loungewear on a Home day — up to 3 each with a reason. YOU build the outfit from them, in your own words. The rules: only keep/maybe pieces; the band and the occasion must be on a piece (untagged ones trail); Away pieces only on a trip whose band is Cold; a Home day has no shoes slot (she's barefoot in the house) unless going_out — read her calendar events and set going_out when one of them means leaving the house; hard_day leads with Bad-day safe and drops Tight and Scratchy; Too hot never on a Hot or Warm day; Scratchy only when nothing else fits; anything worn in the last two days sits at the back. date defaults to today before 10:00 {place}, otherwise tomorrow; occasion defaults to school on a teaching day, home otherwise. If a source didn't answer it says so — never guess a temperature. exclude takes piece or outfit ids already offered ('show me others'). If she likes a combination you built, wardrobe_save_outfit keeps it." +
+			"What {user} could wear for a day, from {their} real clothes. It reads the day first and tells you: the forecast (high, low, feels-like high, rain chance) and the temperature band that gives, at home (the Fuse Box's home place) or a named trip place; {their} Classroom day (classes, duties, relief, school events); and {their} own calendar's events. Then {their} SAVED OUTFITS that suit the day (every piece passes the rules below, none gone; on a Home day only shoe-less ones unless going_out) — lead with one of these when there is one, by name — and then candidates by slot — top, bottom or one-piece, shoes, a layer on a Cool or Cold or rainy day, loungewear on a Home day — up to 3 each with a reason. YOU build the outfit from them, in your own words. The rules: only keep/maybe pieces; the band and the occasion must be on a piece (untagged ones trail); Away pieces only on a trip whose band is Cold; a Home day has no shoes slot ({they}'s barefoot in the house) unless going_out — read {their} calendar events and set going_out when one of them means leaving the house; hard_day leads with Bad-day safe and drops Tight and Scratchy; Too hot never on a Hot or Warm day; Scratchy only when nothing else fits; anything worn in the last two days sits at the back. date defaults to today before 10:00 {place}, otherwise tomorrow; occasion defaults to school on a teaching day, home otherwise. If a source didn't answer it says so — never guess a temperature. exclude takes piece or outfit ids already offered ('show me others'). If {they} likes a combination you built, wardrobe_save_outfit keeps it." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -389,8 +389,8 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 						"A town for a trip. Add the state or country when the name is shared {+wardrobe_place_example|('Portland, Maine', 'Paris, Texas' — plain 'Paris' finds Paris, France)}. The result names the match it used; omit for home.",
 				},
 				occasion: { type: "string", enum: [...OCCASIONS], description: "Default: school on a teaching day, home otherwise." },
-				hard_day: { type: "boolean", description: "She's said it's a hard day (or will be)." },
-				going_out: { type: "boolean", description: "On a Home day: she's leaving the house, so shoes are back." },
+				hard_day: { type: "boolean", description: "{They}'s said it's a hard day (or will be)." },
+				going_out: { type: "boolean", description: "On a Home day: {they}'s leaving the house, so shoes are back." },
 				exclude: { type: "array", items: { type: "string" }, description: "Piece or outfit ids already offered." },
 			},
 		},
@@ -482,7 +482,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 					calendar: day.calendar.map((e) => (e.time ? `${e.time} ${e.title}` : `${e.title} (all day)`)),
 					...(day.calendar_note ? { calendar_note: day.calendar_note } : {}),
 				},
-				...(saved.length ? { outfits: saved } : outfits.length ? { outfits_note: "None of her saved outfits suits this day." } : {}),
+				...(saved.length ? { outfits: saved } : outfits.length ? { outfits_note: named("None of {their} saved outfits suits this day.") } : {}),
 				candidates: result.slots,
 				...(result.empty.length
 					? { nothing_for: result.empty.map((s) => `${s} — nothing in the catalogue fits; say so, don't invent one`) }
@@ -496,10 +496,10 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 	// ── Writing ──────────────────────────────────────────────────────────────
 	{
 		name: "wardrobe_worn",
-		blurb: "Stamp what {user} wore (when she tells you)",
+		blurb: "Stamp what {user} wore (when {they} tells you)",
 		keywords: ["wore", "wearing", "worn", "stamp", "put on"],
 		description:
-			"Stamp pieces as worn — ONLY when {user} tells you what she's wearing or wore. Never ask whether she wore something, never prompt, never keep a streak. ids: one piece or several; or outfit_id for a saved outfit (stamps the outfit and every piece in it). date defaults to today ({place}). A later stamp is never moved back to an earlier date. The result is each piece as held." +
+			"Stamp pieces as worn — ONLY when {user} tells you what {they}'s wearing or wore. Never ask whether {they} wore something, never prompt, never keep a streak. ids: one piece or several; or outfit_id for a saved outfit (stamps the outfit and every piece in it). date defaults to today ({place}). A later stamp is never moved back to an earlier date. The result is each piece as held." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -538,7 +538,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 		blurb: "Set fate (declutter), feel, bands, occasions, wear or notes on pieces",
 		keywords: ["declutter", "donate", "bin", "keep", "maybe", "fate", "feel", "scratchy", "tag", "moving", "notes", "note"],
 		description:
-			"Change pieces' tags — for {+wardrobe_declutter|a declutter} chat ('those three go to donate': fate) and the feel notes she gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin{+wardrobe_moving_note}), feel_add / feel_remove (feel words; hers can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's hers, in the room. The result is each piece as held." +
+			"Change pieces' tags — for {+wardrobe_declutter|a declutter} chat ('those three go to donate': fate) and the feel notes {they} gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin{+wardrobe_moving_note}), feel_add / feel_remove (feel words; {theirs} can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's {theirs}, in the room. The result is each piece as held." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -588,10 +588,10 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 	},
 	{
 		name: "wardrobe_save_outfit",
-		blurb: "Keep an outfit you put together, when {user} says she likes it",
+		blurb: "Keep an outfit you put together, when {user} says {they} likes it",
 		keywords: ["save", "keep", "keep that", "remember", "outfit", "that one"],
 		description:
-			"Keep a combination as a saved outfit — when {user} says she likes one you put together ('keep that one'). ids: the pieces; name: short, in her words if she gave any ('Friday school one'), otherwise a plain one you'd both recognise; occasions optional. The pieces are laid out on the canvas automatically by slot (layer behind the top, top high, bottom low, shoes at the foot, a bag to the side); there's no picture until she first opens it in the room, which composes it, and she can rearrange it there. Don't save without her saying so. The result is the outfit as held." +
+			"Keep a combination as a saved outfit — when {user} says {they} likes one you put together ('keep that one'). ids: the pieces; name: short, in {their} words if {they} gave any ('Friday school one'), otherwise a plain one you'd both recognise; occasions optional. The pieces are laid out on the canvas automatically by slot (layer behind the top, top high, bottom low, shoes at the foot, a bag to the side); there's no picture until {they} first opens it in the room, which composes it, and {they} can rearrange it there. Don't save without {them} saying so. The result is the outfit as held." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -622,7 +622,7 @@ export const WARDROBE_TOOLS: WardrobeTool[] = [
 				"jay",
 			);
 			const byId = new Map(items.map((i) => [i.id, i]));
-			return out({ saved: outfitLine(held, byId, today), note: "No picture yet — the room composes it the first time she opens this outfit." });
+			return out({ saved: outfitLine(held, byId, today), note: named("No picture yet — the room composes it the first time {they} opens this outfit.") });
 		},
 	},
 	// Stage 4 (7 Nov 2026): packing lists — trip-tools.ts.

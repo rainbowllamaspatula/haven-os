@@ -316,7 +316,7 @@ const TOOLS = filledAll(HOUSE, [
 	{
 		name: "generate_image",
 		description:
-			"Generate an image in the {house} Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in {companion} & {user}'s canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image {user} added in the Gallery composer's One-off row (the way to use a picture she shared in chat, which you can see but can't send: ask her to add it there first), or 'latest_photo' for the newest photo {user} sent in the {house} Front Room{+own_clothes}. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references ({+ref_names|a person's slug, a room's}).",
+			"Generate an image in the {house} Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in {companion} & {user}'s canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image {user} added in the Gallery composer's One-off row (the way to use a picture {they} shared in chat, which you can see but can't send: ask {them} to add it there first), or 'latest_photo' for the newest photo {user} sent in the {house} Front Room{+own_clothes}. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references ({+ref_names|a person's slug, a room's}).",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -343,7 +343,7 @@ const TOOLS = filledAll(HOUSE, [
 				},
 				reference_note: {
 					type: "string",
-					description: "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\".",
+					description: "Optional: what the reference shows and how to use it — \"{their} new green dress\", \"this café\", \"copy this pose\".",
 				},
 				polish: {
 					type: "boolean",

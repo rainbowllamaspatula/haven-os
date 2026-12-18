@@ -20,6 +20,7 @@
 
 import type { ItemRow } from "./rules";
 import type { WeatherBand } from "./settings";
+import { named } from "../house-place";
 
 export type Occasion = "school" | "home" | "out" | "travel" | "date";
 export type SlotName = "top" | "bottom" | "shoes" | "layer" | "loungewear";
@@ -79,7 +80,7 @@ export function slotsFor(input: Pick<SuggestInput, "band" | "rainChance" | "occa
 	const slots: SlotName[] = ["top", "bottom"];
 	const skipped: { slot: SlotName; why: string }[] = [];
 	if (input.occasion !== "home" || input.goingOut) slots.push("shoes");
-	else skipped.push({ slot: "shoes", why: "a Home day — barefoot in the house (pass going_out if she's heading out)" });
+	else skipped.push({ slot: "shoes", why: named("a Home day — barefoot in the house (pass going_out if {they}'s heading out)") });
 	if (input.band === "cool" || input.band === "cold" || (input.rainChance ?? 0) >= 50) slots.push("layer");
 	if (input.occasion === "home" && !input.goingOut) slots.push("loungewear");
 	return { slots, skipped };

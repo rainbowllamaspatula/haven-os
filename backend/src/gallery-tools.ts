@@ -38,7 +38,7 @@ export const GALLERY_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "generate_image",
 			description:
-				"Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and {user}'s canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): 'latest_photo' for the newest photo {user} sent you in this thread, 'latest_upload' for the newest image {user} added in the Gallery composer, a Gallery image id, or an https image URL{+own_clothes}. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references ({+ref_names|a person's slug, a room's}).",
+				"Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and {user}'s canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell {them} plainly. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): 'latest_photo' for the newest photo {user} sent you in this thread, 'latest_upload' for the newest image {user} added in the Gallery composer, a Gallery image id, or an https image URL{+own_clothes}. It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references ({+ref_names|a person's slug, a room's}).",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -65,7 +65,7 @@ export const GALLERY_TOOLS: ToolEntry[] = [
 					},
 					reference_note: {
 						type: "string",
-						description: "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\".",
+						description: "Optional: what the reference shows and how to use it — \"{their} new green dress\", \"this café\", \"copy this pose\".",
 					},
 					polish: {
 						type: "boolean",
@@ -209,7 +209,7 @@ async function generateImage(
 		if (oneoff) await discardOneoff(env, oneoff.path, oneoffOwned);
 		return err(
 			`The image was NOT started (${result.error}). Nothing was generated or billed. ` +
-				named("Tell {user} plainly; do not describe an image she isn't going to get."),
+				named("Tell {user} plainly; do not describe an image {they} isn't going to get."),
 		);
 	}
 
