@@ -20,7 +20,8 @@ export async function handleWorkshopCircuit(
 
 	if (request.method === "GET" && url.pathname === "/api/fusebox/workshop") {
 		try {
-			return Response.json({ ok: true, mappings: await readPref("workshop.mappings") }, { headers: CORS });
+			// A house that has never saved any starts with none, not "nothing" (Bug Catcher: blocks not mapping).
+			return Response.json({ ok: true, mappings: (await readPref("workshop.mappings")) ?? {} }, { headers: CORS });
 		} catch (e) {
 			return Response.json(
 				{ ok: false, error: e instanceof Error ? e.message : String(e) },
@@ -105,7 +106,7 @@ export async function handleWorkshopCircuit(
 	// ── Generic parent blocks (18 Jul brief) — the composable tier ──
 	if (request.method === "GET" && url.pathname === "/api/fusebox/workshop/blocks") {
 		try {
-			return Response.json({ ok: true, blocks: await readPref("workshop.blocks") }, { headers: CORS });
+			return Response.json({ ok: true, blocks: (await readPref("workshop.blocks")) ?? [] }, { headers: CORS });
 		} catch (e) {
 			return Response.json(
 				{ ok: false, error: e instanceof Error ? e.message : String(e) },
