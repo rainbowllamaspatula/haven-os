@@ -34,7 +34,9 @@ before anyone has chosen a theme).
 
 `backend/test/proof` holds snapshots of what the Worker answers, asks and offers. A change
 to one is a question, not an update: it means the house behaves differently. If that was
-the point, say so in the pull request.
+the point, say so in the pull request, and name which snapshots it was meant to change. A
+room moving in says so before it's built; any other snapshot that moves is a question for
+the owner first.
 
 ## The database
 
@@ -45,8 +47,11 @@ version at the top of a file whenever you change it**, or no house will take the
 run `npm run setup-file` in `supabase/test`.
 
 An update only ever adds. It never drops or renames anything a house might have filled in,
-and `supabase/test/upgrade.test.ts` proves it against a house that's been lived in. It has
-to: the database takes the new files while the old version is still running.
+and two tests prove it against houses that have been lived in: `upgrade.test.ts` (one made
+on 26 September, before releases) and `release-upgrade.test.ts` (one made from v1.0.2, taking
+today's files the way the Update button does). Both put in every room in `ORDER`
+(`supabase/test/rooms.ts`), so a new room is in them as soon as its file is. They have to
+pass: the database takes the new files while the old version is still running.
 
 ## Rooms an owner picks, and updates
 
