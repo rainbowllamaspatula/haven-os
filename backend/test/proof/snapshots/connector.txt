@@ -1,7 +1,7 @@
 [
 	{
 		"name": "generate_image",
-		"description": "Generate an image in the Lantern House Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in Robin & Alex's canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image Alex added in the Gallery composer's One-off row (the way to use a picture she shared in chat, which you can see but can't send: ask her to add it there first), or 'latest_photo' for the newest photo Alex sent in the Lantern House Front Room, or 'outfit:<name>' / 'piece:<name>' to put Alex in her own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them). It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
+		"description": "Generate an image in the Lantern House Gallery (getimg, Nano Banana 2). Give it your intent — what you want a picture of — and the house render pass writes the final prompt, weaving in Robin & Alex's canon references (their faces, their rooms) and wardrobe rules. The image lands in the shared Gallery, source 'chatjay'. Generation takes ~30s: the result returns a pending id — check list_recent_images for completion. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): an https image URL, a Gallery image id, 'latest_upload' for the newest image Alex added in the Gallery composer's One-off row (the way to use a picture Alex shared in chat, which you can see but can't send: ask Alex to add it there first), or 'latest_photo' for the newest photo Alex sent in the Lantern House Front Room, or 'outfit:<name>' / 'piece:<name>' to put Alex in Alex's own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them). It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -23,11 +23,11 @@
 				},
 				"reference_image": {
 					"type": "string",
-					"description": "Optional one-off reference for this image only: an https image URL, a Gallery image id, \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), \"latest_photo\" (the newest photo Alex sent in the Front Room), or her own clothes from the Dressing Room: \"outfit:<name>\" (a saved outfit, e.g. \"outfit:Friday Work\") or \"piece:<name>\" (one piece) — she will be wearing exactly that, and the note is written for you."
+					"description": "Optional one-off reference for this image only: an https image URL, a Gallery image id, \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), \"latest_photo\" (the newest photo Alex sent in the Front Room), or Alex's own clothes from the Dressing Room: \"outfit:<name>\" (a saved outfit, e.g. \"outfit:Friday Work\") or \"piece:<name>\" (one piece) — Alex will be wearing exactly that, and the note is written for you."
 				},
 				"reference_note": {
 					"type": "string",
-					"description": "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\"."
+					"description": "Optional: what the reference shows and how to use it — \"Alex's new green dress\", \"this café\", \"copy this pose\"."
 				},
 				"polish": {
 					"type": "boolean",

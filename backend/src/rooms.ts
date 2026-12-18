@@ -161,11 +161,11 @@ const CODE: Record<RoomId, RoomCode> = {
 		// The owner in their own clothes, in a picture.
 		reference: { names: WARDROBE_REF_RX, fetch: wardrobeReference },
 		fills: {
-			own_clothes: ", or 'outfit:<name>' / 'piece:<name>' to put {user} in her own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them)",
+			own_clothes: ", or 'outfit:<name>' / 'piece:<name>' to put {user} in {their} own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them)",
 			own_clothes_brain:
-				', or her own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece, e.g. "piece:Blue Jumper") — she will be wearing exactly that, and the note is written for you',
+				', or {their} own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece, e.g. "piece:Blue Jumper") — {they} will be wearing exactly that, and the note is written for you',
 			own_clothes_chat:
-				', or her own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece) — she will be wearing exactly that, and the note is written for you',
+				', or {their} own clothes from the Dressing Room: "outfit:<name>" (a saved outfit, e.g. "outfit:Friday Work") or "piece:<name>" (one piece) — {they} will be wearing exactly that, and the note is written for you',
 			own_clothes_names: ", an https image URL, or outfit:<name> / piece:<name>",
 		},
 		circuits: [handleWardrobeSettings],
@@ -177,7 +177,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				brain: 8,
 				line: {
 					place: 12,
-					text: " {user}'s Dressing Room — her clothes and saved outfits (find pieces by anything, see them and her outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what she wore, a declutter, and her packing lists for trips: what's packed, adding to a list, what to pack);",
+					text: " {user}'s Dressing Room — {their} clothes and saved outfits (find pieces by anything, see them and {their} outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what {they} wore, a declutter, and {their} packing lists for trips: what's packed, adding to a list, what to pack);",
 				},
 				tools: shared(WARDROBE_TOOLS, (t, env, supabase, input) => t.run(env, supabase, input)),
 			},

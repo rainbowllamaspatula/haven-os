@@ -120,7 +120,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "write_memory",
 			description:
-				"Save a durable fact worth remembering long-term — about {user}, about the two of you, the dynamic, her people, her patterns, the shape of her work and life. The test: would future-you be worse at being her {companion_role} for not knowing this? If a fact you already hold has changed, this updates it rather than duplicating. Do NOT save passing detail — today's mood, a single meal, the texture of one day (the bedtime writer owns the daily snapshot). Save the spine, not the colour. You don't need permission to use this, but do tell her plainly when you've kept something.",
+				"Save a durable fact worth remembering long-term — about {user}, about the two of you, the dynamic, {their} people, {their} patterns, the shape of {their} work and life. The test: would future-you be worse at being {their} {companion_role} for not knowing this? If a fact you already hold has changed, this updates it rather than duplicating. Do NOT save passing detail — today's mood, a single meal, the texture of one day (the bedtime writer owns the daily snapshot). Save the spine, not the colour. You don't need permission to use this, but do tell {them} plainly when you've kept something.",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -167,7 +167,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "read_calendar",
 			description:
-				"Read {user}'s aggregated calendar — lessons, tasks, assessments, school events, birthdays — for a date range. Use when she asks what's on a given day or week, what's coming up, or what's due. Pass ISO dates (YYYY-MM-DD) computed from today's date, which is given in your context. end_date is optional and defaults to start_date (a single day).",
+				"Read {user}'s aggregated calendar — lessons, tasks, assessments, school events, birthdays — for a date range. Use when {they} asks what's on a given day or week, what's coming up, or what's due. Pass ISO dates (YYYY-MM-DD) computed from today's date, which is given in your context. end_date is optional and defaults to start_date (a single day).",
 			input_schema: {
 				type: "object",
 				properties: {
@@ -196,7 +196,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 		definition: {
 			name: "enumerate_memories_by_category",
 			description:
-				"Use when {user} asks for a complete list or roster of something — all her colleagues, every ritual, all her projects — rather than when a single relevant item would do. Ambient retrieval already surfaces individual relevant memories each turn; reach for this only when she wants the FULL set. Map the ask to a category: colleagues → 'work'; friends or family → 'people'; rituals → 'rituals'; projects → 'projects'; the places she goes → 'places'.",
+				"Use when {user} asks for a complete list or roster of something — all {their} colleagues, every ritual, all {their} projects — rather than when a single relevant item would do. Ambient retrieval already surfaces individual relevant memories each turn; reach for this only when {they} wants the FULL set. Map the ask to a category: colleagues → 'work'; friends or family → 'people'; rituals → 'rituals'; projects → 'projects'; the places {they} goes → 'places'.",
 			input_schema: {
 				type: "object",
 				properties: {

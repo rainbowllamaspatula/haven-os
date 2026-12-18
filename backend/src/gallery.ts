@@ -32,6 +32,7 @@ import { roomsHere } from "./rooms-here";
 import { loadIdentityProfile, resolveIdentityText } from "./identity";
 import { getSecret } from "./secrets";
 import { deadAfterSeconds, gaveUpMessage, SWEEP_DEAD_AFTER_S, sweepVerdict } from "./gallery-sweep";
+import { named } from "./house-place";
 
 // ── The model catalog — curated and hardcoded (Thu's pattern) ────────────────
 // Adding a model is config, not architecture — this list grew from one to five
@@ -1496,7 +1497,7 @@ export async function oneoffFromJay(
 		const key = await latestGalleryUpload(env);
 		return key
 			? { ok: true, path: key, owned: false }
-			: { ok: false, error: "she hasn't added an image in the Gallery composer in the last 24 hours" };
+			: { ok: false, error: named("{they} hasn't added an image in the Gallery composer in the last 24 hours") };
 	}
 	if (ref === ONEOFF_LATEST_PHOTO) {
 		if (!conversationId) return { ok: false, error: "there's no Front Room thread to take a photo from" };
@@ -1512,7 +1513,7 @@ export async function oneoffFromJay(
 		if (error) return { ok: false, error: `photo lookup failed: ${error.message}` };
 		const photos = (data?.metadata as { photos?: { key?: unknown }[] } | null)?.photos ?? [];
 		const key = photos[photos.length - 1]?.key;
-		if (typeof key !== "string") return { ok: false, error: "she hasn't sent a photo in this thread" };
+		if (typeof key !== "string") return { ok: false, error: named("{they} hasn't sent a photo in this thread") };
 		srcKey = key;
 	} else if (UUID_RE.test(ref)) {
 		const { data, error } = await supabase.from("images").select("storage_path").eq("id", ref).maybeSingle();

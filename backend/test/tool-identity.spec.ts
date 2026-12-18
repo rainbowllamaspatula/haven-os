@@ -73,7 +73,7 @@ describe("resolveRegistryText — a house that's been set up", () => {
 	it("write_memory says who it's about", () => {
 		const resolved = resolveRegistryText(defOf("write_memory").description, OUR_CTX);
 		expect(resolved).toContain("about Alex, about the two of you");
-		expect(resolved).toContain("being her companion for not knowing this");
+		expect(resolved).toContain("being Alex's companion for not knowing this");
 		expect(resolved).not.toContain("{");
 	});
 

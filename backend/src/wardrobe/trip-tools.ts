@@ -24,6 +24,7 @@ import { BASIC_QTY_MAX, checkBasic, createBasic, deleteBasic, listBasics, packCo
 import type { SlotName } from "./suggest";
 import { TRIP_PLACES } from "../this-house";
 import type { WardrobeResult, WardrobeTool } from "./tools";
+import { named } from "../house-place";
 import {
 	EXTRA_KINDS,
 	addToTrip,
@@ -41,7 +42,7 @@ import {
 } from "./trips";
 
 const HOUSE =
-	" House facts: {+wardrobe_rules_packing}A packing list is a plan, never a nag: don't chase her about what isn't packed unless she asks. Never pack to a weight or a number she hasn't asked for. A feel word describes the garment, never her body. Only what's in the catalogue: never invent a piece.";
+	" House facts: {+wardrobe_rules_packing}A packing list is a plan, never a nag: don't chase {them} about what isn't packed unless {they} asks. Never pack to a weight or a number {they} hasn't asked for. A feel word describes the garment, never {their} body. Only what's in the catalogue: never invent a piece.";
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const out = (v: unknown): WardrobeResult => ({ text: JSON.stringify(v), images: [] });
@@ -76,7 +77,7 @@ function resolveTrip(trips: Trip[], ref: unknown): Trip {
 	const hits = trips.filter((t) => t.name.toLowerCase() === r.toLowerCase());
 	if (hits.length === 1) return hits[0];
 	if (hits.length > 1) throw new Error(`"${r}" is ${hits.length} trips — use the id.`);
-	throw new Error(`No trip "${r}"${trips.length ? ` (she has: ${trips.map((t) => t.name).join(", ")})` : " — she hasn't made any trips yet"}.`);
+	throw new Error(named(`No trip "${r}"${trips.length ? ` ({they} has: ${trips.map((t) => t.name).join(", ")})` : " — {they} hasn't made any trips yet"}.`));
 }
 
 function tripLine(t: Trip, byId: Map<string, ItemRow>) {
@@ -231,8 +232,8 @@ export function packSuggestion(input: {
 	if (basics.length) {
 		groups.push({
 			group: "basics",
-			why: `from her Basics drawer: one a day plus a spare for ${days} day${days === 1 ? "" : "s"}, never more than she owns`,
-			lines: basics.map(({ b, qty }) => ({ name: `${b.label} ×${qty}`, reason: `she has ${b.qty}` })),
+			why: named(`from {their} Basics drawer: one a day plus a spare for ${days} day${days === 1 ? "" : "s"}, never more than {they} owns`),
+			lines: basics.map(({ b, qty }) => ({ name: `${b.label} ×${qty}`, reason: named(`{they} has ${b.qty}`) })),
 			accept: { basics: basics.map(({ b, qty }) => ({ id: b.id, qty })) },
 		});
 	}
@@ -250,7 +251,7 @@ export function packSuggestion(input: {
 	if (fitting.length) {
 		groups.push({
 			group: "outfits",
-			why: "her saved outfits that suit the trip (their pieces, once each)",
+			why: named("{their} saved outfits that suit the trip (their pieces, once each)"),
 			lines: fitting.map((o) => ({ name: o.name, reason: `${o.layout.length} pieces` })),
 			accept: { outfit_ids: fitting.map((o) => o.id) },
 		});
@@ -266,10 +267,10 @@ export function packSuggestion(input: {
 export const TRIP_TOOLS: WardrobeTool[] = [
 	{
 		name: "wardrobe_trips",
-		blurb: "{user}'s packing lists: her trips, what's packed and what isn't",
+		blurb: "{user}'s packing lists: {their} trips, what's packed and what isn't",
 		keywords: ["trip", "trips", "packing", "pack", "packed", "suitcase", "bag", "travel", "move", "moving", ...TRIP_PLACES],
 		description:
-			"{user}'s packing lists in the Dressing Room. Without trip: every trip (upcoming first) with its dates, place, and how much is packed. With trip (its name or id): that list in full, grouped as the room shows it — pieces by kind, extras by kind (toiletries, meds, electronics, documents, clothing not in the catalogue, other) — each line with its id and whether it's packed; a gone piece (donated, binned, archived) is marked gone.{+wardrobe_move} You can't create or delete trips — that's hers." +
+			"{user}'s packing lists in the Dressing Room. Without trip: every trip (upcoming first) with its dates, place, and how much is packed. With trip (its name or id): that list in full, grouped as the room shows it — pieces by kind, extras by kind (toiletries, meds, electronics, documents, clothing not in the catalogue, other) — each line with its id and whether it's packed; a gone piece (donated, binned, archived) is marked gone.{+wardrobe_move} You can't create or delete trips — that's {theirs}." +
 			HOUSE,
 		input_schema: { type: "object", properties: { trip: { type: "string", description: "A trip's name or id, for its full list." } } },
 		run: async (_env, supabase, input, now = new Date()) => {
@@ -285,7 +286,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 		blurb: "Add to a packing list, tick or untick lines, remove a line",
 		keywords: ["pack", "packed", "add", "tick", "untick", "remove", "list", "trip"],
 		description:
-			"Change one of {user}'s packing lists (trip: its name or id). Any of: add_pieces (piece ids or exact names — each once per trip; ones already on are skipped and named back), add_outfit (a saved outfit: all its pieces), add_extras ([{label, kind, qty?}] — kind is one of toiletries, meds, electronics, documents, clothing, other), add_moving (true: every keep and maybe piece, and the whole Basics drawer — for the move), add_basics ([{basic, qty}] — a drawer basic by name or id and how many to pack, once per trip), tick / untick (lines by id or by name: when she says she's packed something), remove (lines by id or name). To take on a wardrobe_pack_suggest proposal, pass ONLY the accepted groups' items here — never add a group she didn't say yes to. The result is the list as held." +
+			"Change one of {user}'s packing lists (trip: its name or id). Any of: add_pieces (piece ids or exact names — each once per trip; ones already on are skipped and named back), add_outfit (a saved outfit: all its pieces), add_extras ([{label, kind, qty?}] — kind is one of toiletries, meds, electronics, documents, clothing, other), add_moving (true: every keep and maybe piece, and the whole Basics drawer — for the move), add_basics ([{basic, qty}] — a drawer basic by name or id and how many to pack, once per trip), tick / untick (lines by id or by name: when {they} says {they}'s packed something), remove (lines by id or name). To take on a wardrobe_pack_suggest proposal, pass ONLY the accepted groups' items here — never add a group {they} didn't say yes to. The result is the list as held." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -377,16 +378,16 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 	},
 	{
 		name: "wardrobe_pack_suggest",
-		blurb: "Propose what {user} should pack for a trip — grouped, nothing added until she says yes",
+		blurb: "Propose what {user} should pack for a trip — grouped, nothing added until {they} says yes",
 		keywords: ["what do i need", "what should i pack", "pack for", "suggest", "packing", "trip", "suitcase"],
 		description:
-			"PROPOSE what {user} could pack for one of her trips (trip: its name or id), from its length, its place and the forecast there (or `band` when it's too far out for a forecast — ask her what weather to expect rather than guessing). It returns groups — tops, bottoms, shoes, layers (on a Cool, Cold or rainy trip; Away pieces only for a Cold trip), basics (from her Basics drawer, one a day plus a spare, capped at what she owns), outfits (her saved ones that suit it), extras (the never-forget meds, charger, toiletries, ID) — each with its lines and an `accept` payload. It WRITES NOTHING. Tell her the groups, let her say yes to some and no to others, then pass ONLY the accepted groups' accept payloads to wardrobe_pack (item_ids → add_pieces, outfit_ids → add_outfits, extras → add_extras, basics → add_basics as [{basic: id, qty}]). Pieces already on the list and gone pieces are left out." +
+			"PROPOSE what {user} could pack for one of {their} trips (trip: its name or id), from its length, its place and the forecast there (or `band` when it's too far out for a forecast — ask {them} what weather to expect rather than guessing). It returns groups — tops, bottoms, shoes, layers (on a Cool, Cold or rainy trip; Away pieces only for a Cold trip), basics (from {their} Basics drawer, one a day plus a spare, capped at what {they} owns), outfits ({their} saved ones that suit it), extras (the never-forget meds, charger, toiletries, ID) — each with its lines and an `accept` payload. It WRITES NOTHING. Tell {them} the groups, let {them} say yes to some and no to others, then pass ONLY the accepted groups' accept payloads to wardrobe_pack (item_ids → add_pieces, outfit_ids → add_outfits, extras → add_extras, basics → add_basics as [{basic: id, qty}]). Pieces already on the list and gone pieces are left out." +
 			HOUSE,
 		input_schema: {
 			type: "object",
 			properties: {
 				trip: { type: "string" },
-				band: { type: "string", enum: ["hot", "warm", "cool", "cold"], description: "The weather to pack for when there's no forecast (too far out) — from her, not a guess." },
+				band: { type: "string", enum: ["hot", "warm", "cool", "cold"], description: "The weather to pack for when there's no forecast (too far out) — from {them}, not a guess." },
 				days: { type: "number", description: "How many days, when the trip has no dates." },
 			},
 			required: ["trip"],
@@ -396,7 +397,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 			const t = resolveTrip(trips, input.trip);
 			const { starts, ends } = effectiveDates(t);
 			const days = starts ? tripDays(starts, ends ?? starts).length : Number(input.days) > 0 ? Math.round(Number(input.days)) : 0;
-			if (!days) throw new Error(`${t.name} has no dates — ask her how many days, then pass days.`);
+			if (!days) throw new Error(named(`${t.name} has no dates — ask {them} how many days, then pass days.`));
 			const weather = await tripWeather(supabase, t, now);
 			const given = text(input.band) as WeatherBand;
 			const bands = weather.bands.length ? weather.bands : ["hot", "warm", "cool", "cold"].includes(given) ? [given] : [];
@@ -406,7 +407,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 			const slots = slotsFrom(await loadCategories(supabase));
 			const groups = packSuggestion({ trip: t, items, outfits, bands, rainy: weather.rainy, days, away, slots, basics: await listBasics(supabase) });
 			return out({
-				proposal_only: "Nothing has been added. Tell her the groups; add only the ones she accepts, with wardrobe_pack.",
+				proposal_only: named("Nothing has been added. Tell {them} the groups; add only the ones {they} accepts, with wardrobe_pack."),
 				trip: t.name,
 				days,
 				...(t.place ? { place: t.place } : {}),
@@ -414,7 +415,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 					? weather.days.map((d) => `${d.date}: ${d.forecast.low}–${d.forecast.high}°C (feels ${d.forecast.feels_high}), ${d.band}`)
 					: bands.length
 						? `no forecast — packing for ${bands.join("/")} as given`
-						: `${weather.note ?? "No forecast."} Ask her what weather to expect and pass band.`,
+						: named(`${weather.note ?? "No forecast."} Ask {them} what weather to expect and pass band.`),
 				groups,
 				...(groups.length ? {} : { note: "Nothing to propose — the catalogue has nothing more that suits it, or it's all on the list already." }),
 			});
@@ -423,10 +424,10 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 	// ── The Basics drawer (7 Nov 2026) ──────────────────────────────────────
 	{
 		name: "wardrobe_basics",
-		blurb: "{user}'s Basics drawer: how many socks, knickers, bras she has; change a count",
+		blurb: "{user}'s Basics drawer: how many socks, knickers, bras {they} has; change a count",
 		keywords: ["socks", "knickers", "pants", "underwear", "bras", "basics", "drawer", "how many", "multipack", "pairs"],
 		description:
-			"{user}'s Basics drawer: the things she counts rather than photographs (socks, knickers, bras and the like) with how many she owns, so she knows before she buys another multipack. Without changes it reads the drawer. Change counts ONLY on her word: set ([{name, qty}] — the count she gives; a name not in the drawer yet is added), adjust ([{name, by}] — \"I bought a 5-pack\" is by 5, \"binned 3 pairs\" is by -3; never below 0), remove (names to take out of the drawer). Never nudge her to buy more or to throw any out. For a trip, wardrobe_pack takes add_basics." +
+			"{user}'s Basics drawer: the things {they} counts rather than photographs (socks, knickers, bras and the like) with how many {they} owns, so {they} knows before {they} buys another multipack. Without changes it reads the drawer. Change counts ONLY on {their} word: set ([{name, qty}] — the count {they} gives; a name not in the drawer yet is added), adjust ([{name, by}] — \"I bought a 5-pack\" is by 5, \"binned 3 pairs\" is by -3; never below 0), remove (names to take out of the drawer). Never nudge {them} to buy more or to throw any out. For a trip, wardrobe_pack takes add_basics." +
 			HOUSE,
 		input_schema: {
 			type: "object",
@@ -477,7 +478,7 @@ export const TRIP_TOOLS: WardrobeTool[] = [
 				...(changed.length ? { changed: [...new Set(changed)] } : {}),
 				...(removes.length ? { removed: removes } : {}),
 				drawer: now.map((b) => ({ name: b.label, qty: b.qty, ...(b.notes ? { notes: b.notes } : {}) })),
-				...(now.length ? {} : { note: "The drawer is empty — she has not counted anything in yet." }),
+				...(now.length ? {} : { note: named("The drawer is empty — {they} has not counted anything in yet.") }),
 			});
 		},
 	},

@@ -47,7 +47,7 @@ export function pieceWords(i: Pick<ItemRow, "name" | "category" | "colours">): s
 /** The note for an outfit, fitted under the cap: pieces drop from the end before the closing line does. */
 export function outfitNote(name: string, pieces: Pick<ItemRow, "name" | "category" | "colours">[]): string {
 	const head = named(`{user}'s own outfit "${name}": `);
-	const tail = ". She wears exactly these.";
+	const tail = named(". {They} wears exactly these.");
 	const words = pieces.map(pieceWords);
 	for (let n = words.length; n > 0; n--) {
 		const list = words.slice(0, n).join(", ") + (n < words.length ? `, and ${words.length - n} more` : "");
@@ -58,7 +58,7 @@ export function outfitNote(name: string, pieces: Pick<ItemRow, "name" | "categor
 }
 
 export function pieceNote(i: Pick<ItemRow, "name" | "category" | "colours">): string {
-	return named(`{user}'s own ${pieceWords(i)}. She's wearing it.`).slice(0, NOTE_MAX);
+	return named(`{user}'s own ${pieceWords(i)}. {They}'s wearing it.`).slice(0, NOTE_MAX);
 }
 
 /** Names close to what was asked, for an honest "no such" (contains, either way round). */
@@ -102,7 +102,7 @@ export async function wardrobeReference(
 		if (o === "many") return { ok: false, error: `there's more than one outfit called "${ref}" — use its id` };
 		if (!o) {
 			const near = closest(outfits.map((x) => x.name), ref);
-			return { ok: false, error: `no outfit "${ref}"${near.length ? ` (she has: ${near.join(", ")})` : " — she hasn't saved any outfits yet"}` };
+			return { ok: false, error: named(`no outfit "${ref}"${near.length ? ` ({they} has: ${near.join(", ")})` : " — {they} hasn't saved any outfits yet"}`) };
 		}
 		if (!o.picture_key) return { ok: false, error: `"${o.name}" has no picture yet — open it once in the Dressing Room and it makes one` };
 		const byId = new Map(items.map((i) => [i.id, i]));

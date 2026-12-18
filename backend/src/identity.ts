@@ -16,6 +16,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NEUTRAL_PLACE, offsetWords, placeOf, type Place } from "../../shared/place";
+import { OWNER_WORDS } from "./this-house";
 
 export type IdentityProfile = {
 	house_name: string;
@@ -125,6 +126,8 @@ export function resolveIdentityText(text: string, profile: IdentityProfile): str
 		.replaceAll("{companion}", profile.companion_name)
 		.replaceAll("{companion_role}", profile.companion_role)
 		.replaceAll("{house}", profile.house_name)
+		// The owner, in the words this house uses for them (this-house.ts, OWNER_WORDS).
+		.replace(/\{(They|they|Them|them|Their|their|Theirs|theirs|themself)\}/g, (_, w: keyof ReturnType<typeof OWNER_WORDS>) => OWNER_WORDS(profile.user_name)[w])
 		// The house's town, from its timezone: "{place}" in a tool's words (ChatJay's list too, not only the brain's).
 		.replaceAll("{place}", () => tzPlace(profile.timezone))
 		.replaceAll("{utc_offset}", () => offsetWords(Date.now(), profile.timezone));

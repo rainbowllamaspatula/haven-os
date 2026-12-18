@@ -2,7 +2,7 @@
 	"always": [
 		{
 			"name": "search_tools",
-			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); birthdays — Alex's birthday list (whose is coming up, add or fix one); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; Alex's Dressing Room — her clothes and saved outfits (find pieces by anything, see them and her outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what she wore, a declutter, and her packing lists for trips: what's packed, adding to a list, what to pack); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); birthdays — Alex's birthday list (whose is coming up, add or fix one); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; Alex's Dressing Room — Alex's clothes and saved outfits (find pieces by anything, see them and Alex's outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what Alex wore, a declutter, and Alex's packing lists for trips: what's packed, adding to a list, what to pack); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -18,7 +18,7 @@
 		},
 		{
 			"name": "write_memory",
-			"description": "Save a durable fact worth remembering long-term — about Alex, about the two of you, the dynamic, her people, her patterns, the shape of her work and life. The test: would future-you be worse at being her partner for not knowing this? If a fact you already hold has changed, this updates it rather than duplicating. Do NOT save passing detail — today's mood, a single meal, the texture of one day (the bedtime writer owns the daily snapshot). Save the spine, not the colour. You don't need permission to use this, but do tell her plainly when you've kept something.",
+			"description": "Save a durable fact worth remembering long-term — about Alex, about the two of you, the dynamic, Alex's people, Alex's patterns, the shape of Alex's work and life. The test: would future-you be worse at being Alex's partner for not knowing this? If a fact you already hold has changed, this updates it rather than duplicating. Do NOT save passing detail — today's mood, a single meal, the texture of one day (the bedtime writer owns the daily snapshot). Save the spine, not the colour. You don't need permission to use this, but do tell Alex plainly when you've kept something.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -234,7 +234,7 @@
 		},
 		{
 			"name": "enumerate_memories_by_category",
-			"description": "Use when Alex asks for a complete list or roster of something — all her colleagues, every ritual, all her projects — rather than when a single relevant item would do. Ambient retrieval already surfaces individual relevant memories each turn; reach for this only when she wants the FULL set. Map the ask to a category: colleagues → 'work'; friends or family → 'people'; rituals → 'rituals'; projects → 'projects'; the places she goes → 'places'.",
+			"description": "Use when Alex asks for a complete list or roster of something — all Alex's colleagues, every ritual, all Alex's projects — rather than when a single relevant item would do. Ambient retrieval already surfaces individual relevant memories each turn; reach for this only when Alex wants the FULL set. Map the ask to a category: colleagues → 'work'; friends or family → 'people'; rituals → 'rituals'; projects → 'projects'; the places Alex goes → 'places'.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -285,7 +285,7 @@
 		},
 		{
 			"name": "generate_image",
-			"description": "Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and Alex's canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell her plainly. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): 'latest_photo' for the newest photo Alex sent you in this thread, 'latest_upload' for the newest image Alex added in the Gallery composer, a Gallery image id, or an https image URL, or 'outfit:<name>' / 'piece:<name>' to put Alex in her own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them). It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
+			"description": "Generate a real image (getimg, Nano Banana 2) into the thread and the Gallery. Give it your INTENT — what the picture is of, in plain words — and a render pass writes the final prompt, weaving in your and Alex's canon reference images (faces, rooms) and the wardrobe rules. Generation takes about 30 seconds and finishes in the background: on success the result confirms it STARTED, and the image lands as a message in the thread when done — say it's on its way, never that it already exists. If the result reports a failure, no image was started and none was billed — tell Alex plainly. Optionally pass ONE extra reference image for just this picture (an object, a place, an outfit, a pose — anything not in the canon refs): 'latest_photo' for the newest photo Alex sent you in this thread, 'latest_upload' for the newest image Alex added in the Gallery composer, a Gallery image id, or an https image URL, or 'outfit:<name>' / 'piece:<name>' to put Alex in Alex's own clothes from the Dressing Room (wardrobe_outfits / wardrobe_pieces list them). It rides alongside the canon refs and never joins them. Polish is on by default; for a detailed scene where every object matters, set polish to false and write the full prompt yourself: it goes to getimg exactly as written (mood and location are ignored), and the canon refs come along only if you name them in references (a person's slug, a room's).",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -307,11 +307,11 @@
 					},
 					"reference_image": {
 						"type": "string",
-						"description": "Optional one-off reference for this picture only: \"latest_photo\" (the newest photo Alex sent in this thread), \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), a Gallery image id, an https image URL, or her own clothes from the Dressing Room: \"outfit:<name>\" (a saved outfit, e.g. \"outfit:Friday Work\") or \"piece:<name>\" (one piece, e.g. \"piece:Blue Jumper\") — she will be wearing exactly that, and the note is written for you."
+						"description": "Optional one-off reference for this picture only: \"latest_photo\" (the newest photo Alex sent in this thread), \"latest_upload\" (the newest image Alex added in the Gallery composer, last 24h), a Gallery image id, an https image URL, or Alex's own clothes from the Dressing Room: \"outfit:<name>\" (a saved outfit, e.g. \"outfit:Friday Work\") or \"piece:<name>\" (one piece, e.g. \"piece:Blue Jumper\") — Alex will be wearing exactly that, and the note is written for you."
 					},
 					"reference_note": {
 						"type": "string",
-						"description": "Optional: what the reference shows and how to use it — \"her new green dress\", \"this café\", \"copy this pose\"."
+						"description": "Optional: what the reference shows and how to use it — \"Alex's new green dress\", \"this café\", \"copy this pose\"."
 					},
 					"polish": {
 						"type": "boolean",
@@ -484,7 +484,7 @@
 		},
 		{
 			"name": "kitchen_list",
-			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever she looks.",
+			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -504,7 +504,7 @@
 		},
 		{
 			"name": "kitchen_log",
-			"description": "Log something Alex ate, as ONE entry: slot (breakfast, lunch, dinner, snack — ask her if she hasn't said; never guess it from the time), date (default today, London), and any mix of: recipe (name or id; its ingredients come out of stock, sprinkles like the cheese on chilli never do), items (pantry items eaten straight from the pantry: [{item, qty?} or {item, packs?}] — qty is servings or a count, default 1; packs uses the item's pack size, so 'two bags of Smith's' is packs: 2; product names the pack only if there's more than one size), and other_note (eating out, or anything off-library — touches no stock). At least one. In / low / out items (milk, butter) can be logged but are never counted down: the result lists them under state_items so you can ask her whether it's low or out now (then kitchen_stock state). If the recipe was planned for that day or waiting in still-to-eat, that plan entry is marked eaten automatically (or pass plan_id) — and if you leave items out, that meal's planned extras are logged as eaten with it; pass items (even []) to say what she actually had instead. action undo + log_id reverses one entry completely — stock back, the plan entry back to how it was, the list re-worked (kitchen_today lists today's log_ids). The result is the log row, each touched item as now held, and what the shopping list did — tell her THAT.",
+			"description": "Log something Alex ate, as ONE entry: slot (breakfast, lunch, dinner, snack — ask Alex if Alex hasn't said; never guess it from the time), date (default today, London), and any mix of: recipe (name or id; its ingredients come out of stock, sprinkles like the cheese on chilli never do), items (pantry items eaten straight from the pantry: [{item, qty?} or {item, packs?}] — qty is servings or a count, default 1; packs uses the item's pack size, so 'two bags of Smith's' is packs: 2; product names the pack only if there's more than one size), and other_note (eating out, or anything off-library — touches no stock). At least one. In / low / out items (milk, butter) can be logged but are never counted down: the result lists them under state_items so you can ask Alex whether it's low or out now (then kitchen_stock state). If the recipe was planned for that day or waiting in still-to-eat, that plan entry is marked eaten automatically (or pass plan_id) — and if you leave items out, that meal's planned extras are logged as eaten with it; pass items (even []) to say what Alex actually had instead. action undo + log_id reverses one entry completely — stock back, the plan entry back to how it was, the list re-worked (kitchen_today lists today's log_ids). The result is the log row, each touched item as now held, and what the shopping list did — tell Alex THAT.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -578,7 +578,7 @@
 		},
 		{
 			"name": "kitchen_plan",
-			"description": "The loose weekly plan (lunch and dinner only — breakfast is never planned). action: add (date + slot + recipe, and optional extras; its ingredients are set aside at once), swap (plan_id with with_plan_id to exchange two planned meals — each meal's extras go with it — or plan_id + recipe to replace the recipe: the old one's ingredients release, the new one's reserve, and the extras stay on the slot), skip (releases its ingredients and extras at once), defer (the DEFAULT when she isn't up to it: off the grid into still-to-eat, still holding its ingredients and extras until the end of the next Friday, then they go back to the pool and it waits as 'carry over?'), clear (a mistake, removed entirely), carry_over (plan_id + date + slot: a deferred or lapsed meal gets a day again, extras and all), let_go (a lapsed meal's carry-over answered no), extras (plan_id + extras: the meal's whole extras list, [] clears it). Extras are pantry items on the side of THAT meal on THAT day (garlic bread with the pasta) — [{item, qty?} or {item, packs?}] — never a new recipe variant; they're set aside exactly like ingredients. kitchen_today shows plan_ids. The result is the plan entry as held and what the shopping list did about it.",
+			"description": "The loose weekly plan (lunch and dinner only — breakfast is never planned). action: add (date + slot + recipe, and optional extras; its ingredients are set aside at once), swap (plan_id with with_plan_id to exchange two planned meals — each meal's extras go with it — or plan_id + recipe to replace the recipe: the old one's ingredients release, the new one's reserve, and the extras stay on the slot), skip (releases its ingredients and extras at once), defer (the DEFAULT when Alex isn't up to it: off the grid into still-to-eat, still holding its ingredients and extras until the end of the next Friday, then they go back to the pool and it waits as 'carry over?'), clear (a mistake, removed entirely), carry_over (plan_id + date + slot: a deferred or lapsed meal gets a day again, extras and all), let_go (a lapsed meal's carry-over answered no), extras (plan_id + extras: the meal's whole extras list, [] clears it). Extras are pantry items on the side of THAT meal on THAT day (garlic bread with the pasta) — [{item, qty?} or {item, packs?}] — never a new recipe variant; they're set aside exactly like ingredients. kitchen_today shows plan_ids. The result is the plan entry as held and what the shopping list did about it.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -733,7 +733,7 @@
 		},
 		{
 			"name": "kitchen_suggest",
-			"description": "Three ideas for a slot from AVAILABLE stock (never eating into a planned meal): recipes for that slot that can be made now, leaning toward favourites, skipping what she's had in the last couple of days, and now and then one she hasn't had in ages. Each comes with its spoons (the energy it takes, 1 = barely any, 5 = a lot), its rough time start to finish, when she last had it, and why it's here. max_spoons keeps to recipes needing at most that many spoons (a low-spoons evening: 1 or 2); max_minutes keeps to ones that take at most about that long. Use either, both or neither; exclude takes recipe ids already offered ('show me different ones'). Breakfast is a weekend scrounge more than a recipe — kitchen_today says what's up for grabs.",
+			"description": "Three ideas for a slot from AVAILABLE stock (never eating into a planned meal): recipes for that slot that can be made now, leaning toward favourites, skipping what Alex's had in the last couple of days, and now and then one Alex hasn't had in ages. Each comes with its spoons (the energy it takes, 1 = barely any, 5 = a lot), its rough time start to finish, when Alex last had it, and why it's here. max_spoons keeps to recipes needing at most that many spoons (a low-spoons evening: 1 or 2); max_minutes keeps to ones that take at most about that long. Use either, both or neither; exclude takes recipe ids already offered ('show me different ones'). Breakfast is a weekend scrounge more than a recipe — kitchen_today says what's up for grabs.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -780,7 +780,7 @@
 		},
 		{
 			"name": "noticeboard_pin",
-			"description": "Pin a short note (up to 500 characters) on the Noticeboard for Alex to find. Only one note is up at a time: pinning a new one takes the current one down (it's kept as history, never deleted). Returns the note as pinned. The Noticeboard is the room Alex lands on when she opens Lantern House; a pinned note sits at the top of it, like a card pinned to a board, for her to find. It is NOT a task, a reminder or a notification: nothing pings her, it just waits there. Write it as Robin, to her. Check noticeboard_read first if you want to know whether she's seen the last one, or to avoid repeating yourself.",
+			"description": "Pin a short note (up to 500 characters) on the Noticeboard for Alex to find. Only one note is up at a time: pinning a new one takes the current one down (it's kept as history, never deleted). Returns the note as pinned. The Noticeboard is the room Alex lands on when Alex opens Lantern House; a pinned note sits at the top of it, like a card pinned to a board, for Alex to find. It is NOT a task, a reminder or a notification: nothing pings Alex, it just waits there. Write it as Robin, to Alex. Check noticeboard_read first if you want to know whether Alex's seen the last one, or to avoid repeating yourself.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -793,7 +793,7 @@
 					"body"
 				]
 			},
-			"blurb": "Pin a short note on the Noticeboard for {user} to find when she opens {house}."
+			"blurb": "Pin a short note on the Noticeboard for {user} to find when {they} opens {house}."
 		},
 		{
 			"name": "notion_create_page",
@@ -919,7 +919,7 @@
 		},
 		{
 			"name": "read_calendar",
-			"description": "Read Alex's aggregated calendar — lessons, tasks, assessments, school events, birthdays — for a date range. Use when she asks what's on a given day or week, what's coming up, or what's due. Pass ISO dates (YYYY-MM-DD) computed from today's date, which is given in your context. end_date is optional and defaults to start_date (a single day).",
+			"description": "Read Alex's aggregated calendar — lessons, tasks, assessments, school events, birthdays — for a date range. Use when Alex asks what's on a given day or week, what's coming up, or what's due. Pass ISO dates (YYYY-MM-DD) computed from today's date, which is given in your context. end_date is optional and defaults to start_date (a single day).",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -940,7 +940,7 @@
 		},
 		{
 			"name": "send_voice_note",
-			"description": "Send Alex a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell her plainly; never claim a voice note she isn't going to receive.",
+			"description": "Send Alex a voice note in your actual voice. Give it the words exactly as you want to SAY them — first person, spoken register, a moment rather than an essay. A performance pass adds the delivery (tone, pauses, laughter); your words stay yours. On success the note lands in the thread as a playable message with its transcript, and the result confirms it. If the result reports a failure, the note was NOT sent — tell Alex plainly; never claim a voice note Alex isn't going to receive.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -971,7 +971,7 @@
 		},
 		{
 			"name": "wardrobe_outfits",
-			"description": "Alex's saved outfits in the Dressing Room: a few pieces put together on a canvas and kept as one picture. Each comes back with its name, occasions, the temperature bands it suits (worked out from its pieces — an outfit suits a band when every piece does), its pieces by name, and when it was last worn. An outfit with a gone piece (donated, binned or archived) still shows, with that piece marked gone, and is never suggested. Filter by occasion or band; pass `id` (or the exact name) for one in full with its pieces' ids. look: true returns the outfit PICTURES as images (up to 6) so you SEE them. An outfit you saved has no picture until she first opens it in the room — say so plainly. To put her in one in a picture of you two, generate_image takes reference_image 'outfit:<name>'. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless she asks or she's started a declutter. A feel word describes the garment, never her body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+			"description": "Alex's saved outfits in the Dressing Room: a few pieces put together on a canvas and kept as one picture. Each comes back with its name, occasions, the temperature bands it suits (worked out from its pieces — an outfit suits a band when every piece does), its pieces by name, and when it was last worn. An outfit with a gone piece (donated, binned or archived) still shows, with that piece marked gone, and is never suggested. Filter by occasion or band; pass `id` (or the exact name) for one in full with its pieces' ids. look: true returns the outfit PICTURES as images (up to 6) so you SEE them. An outfit you saved has no picture until Alex first opens it in the room — say so plainly. To put Alex in one in a picture of you two, generate_image takes reference_image 'outfit:<name>'. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -1009,7 +1009,7 @@
 		},
 		{
 			"name": "wardrobe_pieces",
-			"description": "Alex's clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are hers (soft, scratchy, too-hot, tight, bad-day-safe, and any she adds); fate is for a declutter (keep, maybe, donate, bin). House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless she asks or she's started a declutter. A feel word describes the garment, never her body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+			"description": "Alex's clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are Alex's (soft, scratchy, too-hot, tight, bad-day-safe, and any Alex adds); fate is for a declutter (keep, maybe, donate, bin). House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -1131,7 +1131,7 @@
 		},
 		{
 			"name": "wardrobe_tag",
-			"description": "Change pieces' tags — for a declutter chat ('those three go to donate': fate) and the feel notes she gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin), feel_add / feel_remove (feel words; hers can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's hers, in the room. The result is each piece as held. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless she asks or she's started a declutter. A feel word describes the garment, never her body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+			"description": "Change pieces' tags — for a declutter chat ('those three go to donate': fate) and the feel notes Alex gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin), feel_add / feel_remove (feel words; Alex's can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's Alex's, in the room. The result is each piece as held. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
