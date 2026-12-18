@@ -58,6 +58,11 @@ export const ROOMS = {
 		needs: NOTION,
 	},
 
+	kitchen: {
+		name: "The Kitchen",
+		rows: ["kitchen"],
+		circuits: ["kitchen"],
+	},
 	gallery: {
 		name: "The Gallery",
 		rows: ["gallery"],

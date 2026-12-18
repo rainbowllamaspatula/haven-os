@@ -57,20 +57,26 @@ export async function everything(db: PGlite): Promise<Record<string, Row[]>> {
 	return out;
 }
 
+/** Rooms that came to Haven after v1.0.2: a house from before gets them new, with their own rows. */
+export const NEW_ROOMS = ["kitchen"];
+
 /**
  * What's gone or changed: every row it had is there, and every column it had says
  * the same. New columns and new rows may have come (a room added brings its own);
- * `sameRows` says none may.
+ * `sameRows` says none may, but for the rows of a room in `added` (its drawer row,
+ * its file, its own settings).
  */
-export function lost(before: Record<string, Row[]>, after: Record<string, Row[]>, sameRows = false): string[] {
+export function lost(before: Record<string, Row[]>, after: Record<string, Row[]>, sameRows = false, added: string[] = []): string[] {
 	const key = (r: Row) => String(r.id ?? r.key ?? r.name ?? r.room ?? r.worker ?? JSON.stringify(r));
+	const theirs = (r: Row) => [r.name, r.room, r.key].some((k) => typeof k === "string" && added.some((room) => k === room || k.startsWith(`${room}.`)));
 	const out: string[] = [];
 	for (const [t, rows] of Object.entries(before)) {
 		if (!after[t]) {
 			out.push(`${t} is gone`);
 			continue;
 		}
-		if (sameRows && after[t].length !== rows.length) out.push(`${t} had ${rows.length} rows and has ${after[t].length}`);
+		const kept = after[t].filter((r) => !theirs(r));
+		if (sameRows && kept.length !== rows.length) out.push(`${t} had ${rows.length} rows and has ${kept.length}`);
 		const now = new Map(after[t].map((r) => [key(r), r]));
 		for (const was of rows) {
 			const is = now.get(key(was));

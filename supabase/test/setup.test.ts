@@ -31,7 +31,7 @@ describe("the one paste", () => {
 
 	it("and with every room added, has a drawer with every room the app has, and no other", async () => {
 		const { rows } = await db.query<{ name: string; status: string }>("select name, status from rooms order by sort_order");
-		assert.deepEqual(rows.map((r) => r.name), ["front_room", "workshop", "hearth", "gallery"]);
+		assert.deepEqual(rows.map((r) => r.name), ["front_room", "workshop", "hearth", "gallery", "kitchen"]);
 		assert.ok(rows.every((r) => r.status === "live"));
 		assert.deepEqual(built.names, ROOM_IDS.flatMap((id) => [...factsOf(id).rows]).sort());
 	});
@@ -52,7 +52,7 @@ describe("the one paste", () => {
 	});
 
 	it("rooms can go in in any order", async () => {
-		const other = await newHouse(["gallery", "core", "hearth"]);
+		const other = await newHouse(["kitchen", "gallery", "core", "hearth"]);
 		await putIn(other, ["workshop"]);
 		assert.deepEqual((await shapeOf(other)).shape, built.shape);
 		await other.close();

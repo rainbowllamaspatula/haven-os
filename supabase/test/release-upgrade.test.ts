@@ -15,7 +15,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
 import { ORDER, bareProject, newHouse, putIn, shapeOf } from "./rooms.ts";
-import { LIVED_IN, everything, lost, type Row } from "./lived-in.ts";
+import { LIVED_IN, NEW_ROOMS, everything, lost, type Row } from "./lived-in.ts";
 
 const RELEASE = new URL("./v1.0.2/", import.meta.url);
 const read = async (url: URL) => (await readFile(fileURLToPath(url), "utf8")).replaceAll("\r\n", "\n");
@@ -70,7 +70,7 @@ describe("a house built from v1.0.2, with every room it had, takes today's", () 
 	});
 
 	it("and loses nothing", () => {
-		assert.deepEqual(lost(before_, after_, true), []);
+		assert.deepEqual(lost(before_, after_, true, NEW_ROOMS), []);
 	});
 
 	it("and is the same shape as a house set up today", async () => {

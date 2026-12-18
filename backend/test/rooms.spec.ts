@@ -77,8 +77,11 @@ describe("which capabilities the house has", () => {
 		return Object.keys(c).filter((k) => c[k as keyof typeof c]).sort();
 	};
 
-	it("with no keys at all: none", () => {
-		expect(caps({})).toEqual([]);
+	// The Kitchen needs no key: it's all the house's own database.
+	const KEYLESS = ["kitchen"];
+
+	it("with no keys at all: only what needs none", () => {
+		expect(caps({})).toEqual(KEYLESS);
 	});
 
 	it("each key, or pair of keys, turns on its own and nothing else", () => {
@@ -89,9 +92,9 @@ describe("which capabilities the house has", () => {
 			[["NOTION_TOKEN"], ["notion"]],
 		];
 		for (const [keys, on] of turnsOn) {
-			expect(caps(Object.fromEntries(keys.map((k) => [k, true]))), keys.join(" + ")).toEqual(on);
+			expect(caps(Object.fromEntries(keys.map((k) => [k, true]))), keys.join(" + ")).toEqual([...on, ...KEYLESS].sort());
 			// All but one of a set does nothing.
-			if (keys.length > 1) expect(caps(Object.fromEntries(keys.slice(1).map((k) => [k, true]))), `without ${keys[0]}`).toEqual([]);
+			if (keys.length > 1) expect(caps(Object.fromEntries(keys.slice(1).map((k) => [k, true]))), `without ${keys[0]}`).toEqual(KEYLESS);
 		}
 	});
 

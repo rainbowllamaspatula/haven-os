@@ -32,6 +32,13 @@ export const HOUSE_ROOMS: readonly HouseRoom[] = [
 		needs: "Needs Home Assistant, and an address and token for it.",
 	},
 	{
+		id: "kitchen",
+		name: "The Kitchen",
+		icon: "ti-tools-kitchen-2",
+		what: "Your recipes, what's in the cupboards, a meal plan and a shopping list, and what's for dinner tonight.",
+		needs: "Needs nothing. With the Hearth, its shopping list is Home Assistant's too.",
+	},
+	{
 		id: "gallery",
 		name: "The Gallery",
 		icon: "ti-photo",

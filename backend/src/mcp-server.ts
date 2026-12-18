@@ -32,7 +32,7 @@ import { loadIdentityProfile, NEUTRAL_PROFILE, resolveIdentityDeep, resolveIdent
 import { houseName } from "./house-place";
 import { HOUSE } from "./rooms";
 import { LET_IN } from "./this-house";
-import { chatTools, filledAll, openRooms, roomOpen } from "./room-code";
+import { chatTools, filled, filledAll, openRooms, roomOpen } from "./room-code";
 
 // ── OAuth 2.1 for the connector (claude.ai offers no bearer field) ───────────
 // A deliberately tiny, single-user, storage-free authorization server on the
@@ -404,8 +404,9 @@ export async function listTools(env: Env, supabase: SupabaseClient | null) {
 		...resolveIdentityDeep(TOOLS, profile),
 		...ROOM_TOOLS.filter(({ room }) => open.has(room.id)).map(({ tool }) => ({
 			name: tool.name,
-			description: resolveIdentityText(tool.description, profile),
-			inputSchema: resolveIdentityDeep(tool.input_schema, profile),
+			// The words the house's rooms fill in ({+name}), then the names.
+			description: resolveIdentityText(filled(HOUSE, tool.description), profile),
+			inputSchema: resolveIdentityDeep(filledAll(HOUSE, tool.input_schema), profile),
 		})),
 	];
 }
