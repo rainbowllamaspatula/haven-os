@@ -89,3 +89,12 @@
 .wizard__room b { display: block; color: var(--tx); }
 .wizard__room small { display: block; font-size: 0.82rem; color: var(--tx3); }
 .wizard__room + .wizard__row { margin-top: 1rem; }
+
+/* The Notion page (NotionCircuit.tsx): one section a kind, each database's columns under it. */
+.fusebox__notionkind { margin: 18px 0 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.fusebox__notionkind > .fusebox__memformrow,
+.fusebox__notionsource,
+.fusebox__notionkind .fusebox__wspicker { align-self: stretch; }
+.fusebox__notionsource { border: 1px solid var(--bd); border-radius: 8px; padding: 6px 10px; }
+.fusebox__notionpick { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--bd); color: var(--tx); padding: 6px 2px; font: inherit; cursor: pointer; }
+.fusebox__notionpick:hover { color: var(--bronze); }

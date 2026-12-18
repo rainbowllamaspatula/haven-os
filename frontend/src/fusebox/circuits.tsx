@@ -16,6 +16,7 @@ import { ReferencesCircuit } from './ReferencesCircuit';
 import { GalleryModelsCircuit } from './GalleryModelsCircuit';
 import { HearthCircuit } from './HearthCircuit';
 import { WorkshopCircuit } from './WorkshopCircuit';
+import { NotionCircuit } from './NotionCircuit';
 import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
 import { RoomsCircuit } from './RoomsCircuit';
@@ -114,15 +115,26 @@ const HOUSE_CIRCUITS: Circuit[] = [
     show: ({ open, ready, onBack }) => <GalleryModelsCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {
-    view: 'workshop',
+    view: 'notion',
     room: 'workshop',
     place: 8,
+    icon: 'ti-brand-notion',
+    name: 'Notion',
+    blurb: 'Which databases are your tasks, projects and journal, and their columns.',
+    title: 'Notion',
+    sub: 'Picked from your own Notion. A column left on "not used" is never touched.',
+    show: ({ open, ready, onBack }) => <NotionCircuit open={open} ready={ready} onBack={onBack} />,
+  },
+  {
+    view: 'workshop',
+    room: 'workshop',
+    place: 8.5,
     icon: 'ti-tool',
-    name: 'Workshop mappings',
-    blurb: 'Where the Workshop points in Notion. Rows, not code.',
-    title: 'Workshop mappings',
-    sub: 'Where the Workshop points in Notion. Repoint with a row, never a deploy.',
-    show: ({ open, ready, onBack }) => <WorkshopCircuit open={open} ready={ready} onBack={onBack} />,
+    name: 'Workshop blocks',
+    blurb: 'Lists of your own from Notion, laid out in the Workshop.',
+    title: 'Workshop blocks',
+    sub: 'One or more databases, one sorted list. A new block is a save, never a deploy.',
+    show: ({ open, ready, onBack }) => <WorkshopCircuit open={open} ready={ready} onBack={onBack} mappings={false} />,
   },
   {
     view: 'decor',

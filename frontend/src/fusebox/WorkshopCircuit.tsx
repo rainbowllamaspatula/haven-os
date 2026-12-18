@@ -41,7 +41,8 @@ const MAPPING_FIELDS: Array<{ key: string; label: string }> = [
 ];
 
 /** `rooms`: the settings of the rooms that keep theirs here (circuits.tsx). */
-export function WorkshopCircuit({ open, ready, onBack, rooms }: CircuitProps & { rooms?: ReactNode }) {
+/** `mappings: false`: a house that sets where its Notion is on a page of its own leaves the form off. */
+export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }: CircuitProps & { rooms?: ReactNode; mappings?: boolean }) {
   const { markSaved, arrive, unsaved, discard } = useSavedCopies();
 
   const [wsMappings, setWsMappings] = useState<WorkshopMappings | null>(null);
@@ -197,9 +198,9 @@ export function WorkshopCircuit({ open, ready, onBack, rooms }: CircuitProps & {
             <i className="ti ti-arrow-left" aria-hidden="true" /> board
           </button>
 
-          {!wsMappings && <div className="fusebox__checking">Reading the mappings…</div>}
+          {mappings && !wsMappings && <div className="fusebox__checking">Reading the mappings…</div>}
 
-          {wsMappings && (
+          {mappings && wsMappings && (
             <>
               {MAPPING_FIELDS.map((f) => (
                 <div key={f.key} className="fusebox__memformrow fusebox__wsrow">

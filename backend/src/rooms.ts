@@ -22,6 +22,7 @@ import { handlePhotos } from "./routes/photos";
 import { handleVoice } from "./routes/voice";
 import { handleCalendar } from "./routes/calendar";
 import { handleWorkshopBlocks } from "./routes/workshop";
+import { handleNotionCircuit } from "./routes/fusebox/notion";
 import { handleProjects } from "./routes/projects";
 import { handleNotionFinder } from "./routes/notion-finder";
 import { handleGallery } from "./routes/gallery";
@@ -70,7 +71,8 @@ const CODE: Record<RoomId, RoomCode> = {
 		],
 	},
 
-	workshop: { open: inWorkshop, doors: [handleWorkshopBlocks] },
+	// Which databases are the owner's tasks, projects and journal, and their columns (notion-choices.ts).
+	workshop: { open: inWorkshop, doors: [handleWorkshopBlocks], circuits: [handleNotionCircuit] },
 
 	calendar: {
 		open: inWorkshop,
