@@ -1,6 +1,11 @@
 {
 	"releases": [
 		{
+			"version": "1.0.5",
+			"date": "2026-12-18",
+			"new": ["A journal whose \"written by\" column doesn't list the companion still gets its entries; that column is just left blank."]
+		},
+		{
 			"version": "1.0.4",
 			"date": "2026-12-18",
 			"new": [
