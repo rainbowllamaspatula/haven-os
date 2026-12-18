@@ -109,6 +109,21 @@ describe("a journal entry the companion writes", () => {
 	});
 });
 
+describe("who wrote a journal entry", () => {
+	it("is left blank when the column is a choice list without the companion's name, and the entry still goes in", async () => {
+		const journal = SCHEMA[JOURNAL] as { properties: Record<string, unknown> };
+		const was = journal.properties.e;
+		journal.properties.e = { name: "By", type: "select", select: { options: [{ name: "Someone else" }] } };
+		try {
+			await writeJournalEntry(env, { entry: "Still written", date: "2026-12-18" } as never);
+			expect(Object.keys(written().properties)).not.toContain("By");
+			expect(Object.keys(written().properties)).toContain("Headline");
+		} finally {
+			journal.properties.e = was;
+		}
+	});
+});
+
 describe("the tasks on the Noticeboard", () => {
 	it("are due today or before, not done by the status's own Complete group, across the owner's columns", async () => {
 		const board = await notionBoardTasks(db(env), { today: "2026-12-18" }, env);

@@ -51,7 +51,13 @@ export async function writeJournalEntry(env: Env, input: JournalInput): Promise<
 	const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean);
 	if (tags.length && col.tags) put("tags", tags.map((t) => oneOf(col.tags, info[col.tags], t)));
 	if (input.notes?.trim()) put("notes", input.notes.trim());
-	if (col.author) put("author", info[col.author]?.type === "select" ? oneOf(col.author, info[col.author], named("{companion}")) : named("{companion}"));
+	// Who wrote it: the companion's name, if that column can take it. A choice list without
+	// that name is left blank rather than stopping the entry (Moonlight Bay, 18 Dec).
+	if (col.author) {
+		const me = named("{companion}");
+		const authors = info[col.author];
+		if (authors?.type !== "select" || authors.options.includes(me)) put("author", me);
+	}
 
 	const body: Record<string, unknown> = { parent: { type: "data_source_id", data_source_id: journal.id }, properties };
 	if (input.content?.trim()) body.children = markdownToBlocks(input.content);
