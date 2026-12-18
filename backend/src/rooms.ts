@@ -53,6 +53,8 @@ import { handleOwnClothes } from "./wardrobe/gallery-door";
 import { WARDROBE_REF_RX, wardrobeReference } from "./wardrobe/reference";
 import { handleWardrobeSettings } from "./routes/fusebox/wardrobe";
 import { WARDROBE_KEYWORDS, WARDROBE_TOOLS } from "./wardrobe/tools";
+import { handleNoticeboard } from "./routes/noticeboard";
+import { NOTICEBOARD_TOOLS } from "./noticeboard-tools";
 
 // ── The rooms ───────────────────────────────────────────────────────────────
 
@@ -66,6 +68,7 @@ const inGallery = isIn("gallery");
 const inHearth = isIn("hearth");
 const inKitchen = isIn("kitchen");
 const inWardrobe = isIn("wardrobe");
+const inNoticeboard = isIn("noticeboard");
 
 const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
@@ -136,6 +139,19 @@ const CODE: Record<RoomId, RoomCode> = {
 			notion_create_page: ["document", "note", "draft"],
 			notion_query_database: ["journal", "entry", "entries"],
 		},
+	},
+
+	noticeboard: {
+		open: inNoticeboard,
+		doors: [handleNoticeboard],
+		tools: [
+			{
+				// The pinned note: one at a time, kept as history when it comes down.
+				capability: "noticeboard",
+				brain: 14,
+				tools: shared(NOTICEBOARD_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
+			},
+		],
 	},
 
 	wardrobe: {

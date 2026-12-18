@@ -17,3 +17,7 @@
 @media (min-width: 880px) {
   .ambient__body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The pinned note on the Noticeboard: this house has no handwriting, so the
+   note is set in its own display face, a touch italic, like a written card. */
+.nb__notebody { font-family: var(--disp); font-style: italic; }

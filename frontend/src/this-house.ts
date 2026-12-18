@@ -72,3 +72,10 @@ export const CUTTER: ((image: Blob, onProgress?: (key: string, fraction: number)
 
 /** No Moving tab: that was one house's move. Keep, maybe, donate and bin are still there for a declutter. */
 export const MOVING_TAB = false
+
+/** The Noticeboard's words that are this house's: its tasks and journal are in Notion, so its cards open the Notion finder. */
+export const NOTICEBOARD_WORDS: { journalSource: string; tasksTool: string; journalTool: string } = {
+  journalSource: 'Notion',
+  tasksTool: 'Notion',
+  journalTool: 'Notion',
+}

@@ -20,6 +20,7 @@ export const PATHS = [
 		"kitchen", "kitchen/save", "wardrobe",
 	]),
 	"/api/decor/active", "/api/message", "/api/history", "/api/chat/photos", `/api/chat/photo/chat/${UUID}.jpg`, `/api/voice/${UUID}`, "/api/voice/say",
+	"/api/noticeboard", "/api/noticeboard/note/seen",
 	"/api/birthdays", ...under("/api/birthdays", ["create", "update", "delete"]),
 	...under("/api/wardrobe", [
 		`file/thumb/${UUID}.webp`,

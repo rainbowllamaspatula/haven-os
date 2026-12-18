@@ -27,6 +27,13 @@ export const ROOMS = {
 		name: "The Front Room",
 		rows: ["front_room"],
 	},
+	// Today at a glance: the house opens on it when it's here. Its tasks come from the Workshop's
+	// Notion choices, its journal from the Notion journal; with either missing, that card goes.
+	noticeboard: {
+		name: "The Noticeboard",
+		rows: ["noticeboard"],
+		reads: ["kitchen", "workshop", "notion_journal"],
+	},
 
 	// ── The Workshop, and the tools inside it ─────────────────────────────────
 	workshop: {
