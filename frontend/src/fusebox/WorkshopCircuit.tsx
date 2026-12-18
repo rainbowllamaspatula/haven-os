@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useOnLeave } from '../hooks';
 import { fbFetch, useSavedCopies, type CircuitProps } from './shared';
+import { inFormWords, notionIdIn } from './notionIds';
 import { UnsavedMark } from './UnsavedMark';
 import { NOTION_PICKS, NOTION_ROOTS } from '../this-house';
 
@@ -162,17 +163,22 @@ export function WorkshopCircuit({ open, ready, onBack, rooms }: CircuitProps & {
     setWsBusy(true);
     setWsMsg(null);
     try {
+      // A copied Notion link, or an id with a stray space or invisible character, goes in as the id.
+      const sent = Object.fromEntries(Object.entries(wsMappings).map(([k, v]) => [k, notionIdIn(v)]));
       const res = await fbFetch('/fusebox/workshop/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(wsMappings),
+        body: JSON.stringify(sent),
       });
       const data = await res.json();
-      if (data.ok) markSaved('workshop', wsMappings);
+      if (data.ok) {
+        setWsMappings(sent);
+        markSaved('workshop', sent);
+      }
       setWsMsg(
         data.ok
           ? { ok: true, text: 'Saved. The Workshop reads the new mappings on its next fetch.' }
-          : { ok: false, text: data.error ?? 'Save failed.' },
+          : { ok: false, text: data.error ? inFormWords(data.error, MAPPING_FIELDS) : 'Save failed.' },
       );
     } catch {
       setWsMsg({ ok: false, text: 'Save failed — the panel is not answering.' });
