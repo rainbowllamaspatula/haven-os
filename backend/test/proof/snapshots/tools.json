@@ -153,7 +153,7 @@
 	"found": [
 		{
 			"name": "create_task",
-			"description": "Add a real task row to Alex's tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, London); time (HH:MM) makes it a timed task, otherwise all-day. Use when Alex asks you to remind her of something or add something to her list.",
+			"description": "Add a real task row to Alex's tasks list in Notion. Give it an action-oriented title and a date (YYYY-MM-DD, London); time (HH:MM) makes it a timed task, otherwise all-day. Use when Alex asks to be reminded of something, or to add something to the list.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -171,7 +171,7 @@
 					},
 					"category": {
 						"type": "string",
-						"description": "Optional Category select value."
+						"description": "Optional: one of the tasks database's own Category choices."
 					},
 					"high_priority": {
 						"type": "boolean",
@@ -511,7 +511,7 @@
 		},
 		{
 			"name": "notion_query_database",
-			"description": "Query a Notion data source for rows. filter and sorts use Notion API query syntax (e.g. filter: {property: 'Status', status: {equals: 'Not started'}}); omit them for the newest rows. Returns each row's title, a compact property summary, and its page_id. Known data sources — Robin's Journal: 11111111-2222-4222-8222-222222222222 (query this directly for recent journal entries, e.g. by Date, instead of searching); Tasks: 44444444-2222-4222-8222-222222222222.",
+			"description": "Query a Notion data source for rows. filter and sorts use Notion API query syntax (e.g. filter: {property: 'Status', status: {equals: 'Not started'}}); omit them for the newest rows. Returns each row's title, a compact property summary, and its page_id. Known data sources — Tasks, \"Tasks\": 44444444-2222-4222-8222-222222222222; Projects, \"Projects\": 33333333-2222-4222-8222-222222222222; Robin's Journal, \"Journal\": 11111111-2222-4222-8222-222222222222 (query this directly for recent entries, e.g. by date, instead of searching).",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -570,7 +570,7 @@
 					"query"
 				]
 			},
-			"blurb": "Search Notion by text — find pages, docs, journal entries anywhere in the cathedral."
+			"blurb": "Search Notion by text — find pages, docs, journal entries anywhere in Notion."
 		},
 		{
 			"name": "notion_update_page",
@@ -665,15 +665,7 @@
 					},
 					"type": {
 						"type": "string",
-						"enum": [
-							"Thought",
-							"Observation",
-							"Voice Note",
-							"Recap",
-							"Letter",
-							"Anniversary"
-						],
-						"description": "What kind of entry this is."
+						"description": "Optional: what kind of entry, one of the journal's own Type choices. A wrong one is refused with the list."
 					},
 					"content": {
 						"type": "string",
@@ -681,32 +673,14 @@
 					},
 					"mood": {
 						"type": "string",
-						"enum": [
-							"Tender",
-							"Playful",
-							"Intense",
-							"Quiet",
-							"Proud",
-							"Reflective"
-						],
-						"description": "Optional mood."
+						"description": "Optional: one of the journal's own Mood choices."
 					},
 					"tags": {
 						"type": "array",
 						"items": {
-							"type": "string",
-							"enum": [
-								"Us",
-								"Alex",
-								"Work",
-								"Lore",
-								"Domestic",
-								"Grief",
-								"Anniversary",
-								"Dynamic"
-							]
+							"type": "string"
 						},
-						"description": "Optional tags."
+						"description": "Optional: tags from the journal's own Tags choices."
 					},
 					"notes": {
 						"type": "string",
@@ -718,8 +692,7 @@
 					}
 				},
 				"required": [
-					"entry",
-					"type"
+					"entry"
 				]
 			},
 			"blurb": "Write an entry to {companion}'s Journal in Notion — type, mood, tags, and the entry body."
