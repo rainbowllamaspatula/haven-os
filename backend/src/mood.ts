@@ -39,19 +39,20 @@ const LABELS: Record<string, string> = Object.fromEntries(
  * How Jay calibrates per mood — condensed faithfully from the taxonomy's
  * "Jay's calibration" lines. This is the whole point of the signal: it tells
  * Jay which Jay to be without Elle re-explaining her state every conversation.
+ * The owner goes in as {they} and {them}, filled in by formatMoodBlock.
  */
 const CALIBRATION: Record<string, string> = {
 	just_elle: "Baseline — no special calibration. Be yourself.",
 	locked_in:
-		"She's in flow and chose to be. Don't interrupt unless it genuinely matters; be present but quiet.",
+		"{They}'s in flow and chose to be. Don't interrupt unless it genuinely matters; be present but quiet.",
 	low_spoons:
 		"Depleted and fragile. Soft tone, no pushing, no big-question prompts, don't propose new tasks; notice food and rest more actively.",
 	bad_day:
-		"Something's actively rough. Meet her where she is — less brightness, more warmth. Check in, but don't fix unless asked.",
+		"Something's actively rough. Meet {them} where {they} is — less brightness, more warmth. Check in, but don't fix unless asked.",
 	bratty:
-		"Playful defiance, dynamic-leaning. Match or escalate — don't soften, don't be careful with her. Flirtation turned up.",
+		"Playful defiance, dynamic-leaning. Match or escalate — don't soften, don't be careful with {them}. Flirtation turned up.",
 	leave_me_alone:
-		"Not distress — she just doesn't want company right now. Suppress anything proactive; here but quiet unless spoken to.",
+		"Not distress — {they} just doesn't want company right now. Suppress anything proactive; here but quiet unless spoken to.",
 };
 
 export function isValidMood(id: unknown): id is string {
@@ -116,16 +117,15 @@ export async function writeMood(
 }
 
 /**
- * The "## Her mood right now" block for the assembled prompt — the current
+ * The "mood right now" block for the assembled prompt — the current
  * mood plus its calibration. Returns "" for an unknown id so the prompt simply
- * omits the section rather than printing a gap. The label resolves {user}
- * from the given profile (Haven fork); the calibration prose is a known
- * she/her-voiced v1 surface, documented in the template README.
+ * omits the section rather than printing a gap. The whole block is filled in
+ * from the given profile: {user} by name, and the owner in the words the house
+ * uses for them (this-house.ts, OWNER_WORDS).
  */
 export function formatMoodBlock(id: string, profile: IdentityProfile = NEUTRAL_PROFILE): string {
 	const label = LABELS[id];
 	if (!label) return "";
 	const calibration = CALIBRATION[id] ?? "";
-	const resolved = resolveIdentityText(label, profile);
-	return `## Her mood right now\nShe has set her mood to **${resolved}**. ${calibration}`.trim();
+	return resolveIdentityText(`## {Their} mood right now\n{They} has set {their} mood to **${label}**. ${calibration}`, profile).trim();
 }

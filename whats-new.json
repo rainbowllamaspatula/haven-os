@@ -1,6 +1,11 @@
 {
 	"releases": [
 		{
+			"version": "1.3.2",
+			"date": "2026-12-20",
+			"new": ["Your companion is told about you by name. Before, the notes about your mood, voice notes and pictures called everyone she."]
+		},
+		{
 			"version": "1.3.1",
 			"date": "2026-12-19",
 			"new": [
