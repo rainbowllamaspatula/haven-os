@@ -57,6 +57,20 @@
 .fusebox__needs a { color: var(--teal-300); }
 .fusebox__needs code { font-family: var(--mono); font-size: 0.92em; }
 
+.fusebox__needs .fusebox__small { margin-top: 10px; font-size: 12.5px; color: var(--tx3); }
+.fusebox__needs .fusebox__housebtn { margin-top: 14px; }
+
+/* Keys waiting to be added, at the top of the Keys page (WaitingKeys.tsx). */
+.fusebox__waitlist { margin-bottom: 26px; }
+.fusebox__waitlist p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--tx2); }
+.fusebox__waitlist .fusebox__works { margin-top: 14px; font-size: 14px; color: var(--teal-300); }
+.fusebox__waitkey { padding: 12px 2px; border-top: 1px solid var(--bd); }
+.fusebox__waitkey .fusebox__keymain { justify-content: space-between; gap: 14px; }
+.fusebox__waitkey .fusebox__needs { border-color: var(--teal); }
+.fusebox__waitfield { display: block; margin-top: 12px; }
+.fusebox__waitfield span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--tx2); }
+.fusebox__waitfield .fusebox__keyinput { width: 100%; box-sizing: border-box; }
+
 .fusebox__rooms { margin: 14px 0 0; padding: 0; list-style: none; }
 .fusebox__room {
   display: grid;

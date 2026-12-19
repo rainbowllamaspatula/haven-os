@@ -21,8 +21,11 @@ type KeyRow = {
   modified: string | null;
   tested: { ok: boolean; tested_at: string; detail?: string } | null;
 };
-/** `connections`: what a room connects some other way than with a key (circuits.tsx). */
-export function KeysCircuit({ open, ready, onBack, connections }: CircuitProps & { connections?: ReactNode }) {
+/**
+ * What a house adds to it (circuits.tsx). `connections`: what a room connects some other way than
+ * with a key. `first`: something above the list, given the way to read it again.
+ */
+export function KeysCircuit({ open, ready, onBack, connections, first }: CircuitProps & { connections?: ReactNode; first?: (reload: () => void) => ReactNode }) {
 
   // ── Keys circuit state ────────────────────────────────────────────────────
   const [keys, setKeys] = useState<KeyRow[] | null>(null);
@@ -120,6 +123,7 @@ export function KeysCircuit({ open, ready, onBack, connections }: CircuitProps &
 
       {keysErr && <div className="fusebox__keyserr">{keysErr}</div>}
       {!keys && !keysErr && <div className="fusebox__checking">Reading the registry…</div>}
+      {first?.(loadKeys)}
 
       {keys?.map((k) => (
         <div key={k.name} className="fusebox__keyrow">

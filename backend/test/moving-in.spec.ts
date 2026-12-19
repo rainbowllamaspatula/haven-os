@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { asksFor, movingIn, settleRooms } from "../src/moving-in";
+import { asksFor } from "../src/house-asks";
+import { handleWaitingKeys } from "../src/routes/fusebox/waiting-keys";
+import { movingIn, settleRooms } from "../src/moving-in";
 import { checkHousePassword, setupRequired } from "../src/setup";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
 
@@ -209,4 +211,56 @@ it("puts in the rooms picked, with what they stand on, and leaves the rest", asy
 	const h = house();
 	await settleRooms(await client(h.env), ["hearth"]);
 	expect([...h.rooms].sort()).toEqual(["front_room", "hearth"]);
+});
+
+describe("keys that wait in the Fuse Box", () => {
+	const keysPage = (h: ReturnType<typeof house>) => async (body?: unknown) => {
+		const url = new URL("https://house.test/api/fusebox/waiting");
+		const res = (await handleWaitingKeys(new Request(url, body ? { method: "POST", body: JSON.stringify(body) } : {}) as never, url, h.env, await client(h.env), {}))!;
+		return { status: res.status, ...((await res.json()) as { ok: boolean; error?: string; waiting?: { id: string }[] }) };
+	};
+	const ids = (said: { waiting?: { id: string }[] }) => said.waiting?.map((a) => a.id);
+
+	it("what was skipped waits, a voice too, and goes when it's added", async () => {
+		const h = house({ "api.anthropic.com": true });
+		const ask = await owner(h);
+		await ask("password", { password: "a-front-door-key" });
+		await ask("rooms", { rooms: ["gallery"], extras: ["voice"] });
+		await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "sk-good" } });
+		await ask("later", { id: "ELEVENLABS_API_KEY" });
+		await ask("later", { id: "GETIMG_API_KEY" });
+		expect(await ask("finish", WHO)).toMatchObject({ ok: true });
+
+		const page = keysPage(h);
+		expect(ids(await page())).toEqual(["ELEVENLABS_API_KEY", "GETIMG_API_KEY"]);
+		// One that doesn't work isn't kept, and goes on waiting.
+		expect(await page({ id: "ELEVENLABS_API_KEY", values: { ELEVENLABS_API_KEY: "sk_bad" } })).toMatchObject({ status: 400, ok: false });
+		expect(h.prefs.has("keys.kept.ELEVENLABS_API_KEY")).toBe(false);
+		expect(ids(await page())).toEqual(["ELEVENLABS_API_KEY", "GETIMG_API_KEY"]);
+		h.good["api.elevenlabs.io"] = true;
+		expect(ids(await page({ id: "ELEVENLABS_API_KEY", values: { ELEVENLABS_API_KEY: "sk_good" } }))).toEqual(["GETIMG_API_KEY"]);
+		expect(h.prefs.has("keys.kept.ELEVENLABS_API_KEY")).toBe(true);
+		expect((await page({ id: "ELEVENLABS_API_KEY", values: { ELEVENLABS_API_KEY: "sk_good" } })).status).toBe(404);
+	});
+	it("a room taken out stops asking, and one added asks for its own", async () => {
+		const h = house();
+		const page = keysPage(h);
+		h.prefs.set("keys.health.ANTHROPIC_API_KEY", { ok: true, tested_at: "2026-12-19T00:00:00Z" });
+		expect(ids(await page())).toEqual([]);
+		h.rooms.add("hearth");
+		expect((await page()).waiting).toEqual([{ id: "HA_MCP_URL", keys: ["HA_MCP_URL", "HA_TOKEN"], rooms: ["hearth"], must: false }]);
+		h.prefs.set("house.rooms_taken_out", ["hearth"]);
+		expect(ids(await page())).toEqual([]);
+	});
+	it("a key that's in and failing isn't waiting: the list under it says so", async () => {
+		const h = house();
+		h.prefs.set("keys.health.ANTHROPIC_API_KEY", { ok: false, tested_at: "2026-12-19T00:00:00Z" });
+		expect(ids(await keysPage(h)())).toEqual([]);
+	});
+	it("a key a new version brought waits under its own name", async () => {
+		const h = house();
+		h.prefs.set("keys.health.ANTHROPIC_API_KEY", { ok: true, tested_at: "2026-12-19T00:00:00Z" });
+		h.prefs.set("keys.wanted", ["SOMETHING_NEW_KEY"]);
+		expect(ids(await keysPage(h)())).toEqual(["SOMETHING_NEW_KEY"]);
+	});
 });

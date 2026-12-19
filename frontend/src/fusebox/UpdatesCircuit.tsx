@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useOnLeave, useOnShow, useRun } from '../hooks';
+import { BuildAddress } from './BuildAddress';
 import { HouseNeeds } from './HouseNeeds';
 import { loadUpdates, useUpdates, type Needs } from './house';
 import { fbFetch, type CircuitProps } from './shared';
@@ -47,14 +48,17 @@ export function UpdatesCircuit({ open, ready, onBack }: CircuitProps) {
     openedOn ??= u?.running ?? null;
   }, [u?.running]);
 
-  const start = async () => {
+  const start = async (address?: string) => {
     setBusy(true);
     setErr(null);
-    setNeeds(null);
     try {
-      const d = await (await fbFetch('/fusebox/updates/start', { method: 'POST' })).json();
+      const init = address === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) };
+      const d = await (await fbFetch('/fusebox/updates/start', { method: 'POST', ...init })).json();
+      setNeeds(d.needs ?? null);
       if (d.ok) await loadUpdates();
-      else if (d.needs) setNeeds(d.needs);
+      // The address it was given is no good: say why, above the box for a new one.
+      else if (d.again) setErr(d.error);
+      else if (d.needs) return;
       else setErr(d.error ?? "The update didn't start.");
     } catch {
       setErr("The update didn't start. The house is not answering.");
@@ -118,7 +122,8 @@ export function UpdatesCircuit({ open, ready, onBack }: CircuitProps) {
             </div>
           )}
 
-          {wants && <HouseNeeds what={wants} />}
+          {wants === 'paste' && <HouseNeeds />}
+          {wants === 'address' && u.waiting && !building && <BuildAddress busy={busy} onGive={(address) => void start(address)} />}
 
           {u.waiting && !building && (
             <>
@@ -132,13 +137,15 @@ export function UpdatesCircuit({ open, ready, onBack }: CircuitProps) {
                   </ul>
                 </section>
               ))}
-              <button
-                className="fusebox__housebtn"
-                disabled={busy || (wants === 'paste' && !needs)}
-                onClick={() => void start()}
-              >
-                {busy ? 'Starting…' : u.now?.state === 'failed' || needs ? 'Try again' : `Update to ${u.newest}`}
-              </button>
+              {wants !== 'address' && (
+                <button
+                  className="fusebox__housebtn"
+                  disabled={busy || (wants === 'paste' && !needs)}
+                  onClick={() => void start()}
+                >
+                  {busy ? 'Starting…' : u.now?.state === 'failed' || needs ? 'Try again' : `Update to ${u.newest}`}
+                </button>
+              )}
             </>
           )}
         </>

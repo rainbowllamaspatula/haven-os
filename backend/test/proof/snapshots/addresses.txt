@@ -439,6 +439,20 @@ POST /api/fusebox/rooms/gallery/remove
 POST /api/fusebox/rooms/cellar/add
     outside 401, in the house 401, Fuse Box open 404
     → {"ok":false,"error":"There's no room called that."}
+GET /api/fusebox/waiting
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"waiting":[]}
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.wanted
+      GET db.test/rest/v1/rooms?select=name
+POST /api/fusebox/waiting
+    outside 401, in the house 401, Fuse Box open 404
+    → {"ok":false,"error":"That key isn't waiting any more. Reload the page."}
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.wanted
+      GET db.test/rest/v1/rooms?select=name
 GET /api/fusebox/kitchen
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"settings":{"ha_list":"Shopping list","pepsi_item":"","repeat_days":2,"ages_days":42,"favourite_days":60,"lunch_until":"14:30","breakfast_until":"11:00","carry_over_days":14,"breakfast_items":["Bread","Eggs","Yoghurt"]}}

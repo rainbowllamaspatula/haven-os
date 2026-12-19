@@ -1,9 +1,10 @@
 /** The Rooms page: every room Haven has, and which of them this house does. */
 import { useState } from 'react';
 import { HOUSE_ROOMS } from '../../../shared/house-rooms';
+import { KEY_HELP } from '../setup/keyHelp';
 import { useOnLeave, useRun } from '../hooks';
 import { HouseNeeds } from './HouseNeeds';
-import { setHouseRooms, type Needs } from './house';
+import { loadWaiting, setHouseRooms, type Needs } from './house';
 import { fbFetch, type CircuitProps } from './shared';
 
 export function RoomsCircuit({ open, ready, onBack }: CircuitProps) {
@@ -41,8 +42,11 @@ export function RoomsCircuit({ open, ready, onBack }: CircuitProps) {
   const change = async (room: (typeof HOUSE_ROOMS)[number], what: 'add' | 'remove') => {
     setBusy(room.id);
     setDone(null);
-    if (await ask(`/fusebox/rooms/${room.id}/${what}`, { method: 'POST' }))
-      setDone(what === 'add' ? `${room.name} is in.` : `${room.name} is out. Everything in it is kept, for if you add it back.`);
+    if (await ask(`/fusebox/rooms/${room.id}/${what}`, { method: 'POST' })) {
+      const key = (await loadWaiting()).find((a) => a.rooms.includes(room.id) && KEY_HELP[a.id]);
+      const needsKey = key ? ` Its ${KEY_HELP[key.id].name} key is waiting for you on the Keys page.` : '';
+      setDone(what === 'add' ? `${room.name} is in.${needsKey}` : `${room.name} is out. Everything in it is kept, for if you add it back.`);
+    }
     setBusy(null);
   };
 
@@ -58,7 +62,7 @@ export function RoomsCircuit({ open, ready, onBack }: CircuitProps) {
           {err}
         </div>
       )}
-      {needs && <HouseNeeds what={needs} />}
+      {needs === 'paste' && <HouseNeeds />}
       {done && (
         <div className="fusebox__houserow" role="status">
           <p>{done} Reload and your drawer will match.</p>

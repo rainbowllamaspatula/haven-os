@@ -8,13 +8,11 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
-import { ROOM_IDS, factsOf } from "../../shared/rooms";
-import { saveKey, testKey } from "./fusebox-keys";
-import { forgetKey } from "./house-keys";
+import { EXTRAS, Refused, asksFor, keepIfItWorks, text, wantKeys, type Extra } from "./house-asks";
 import { addRoom, catchUp, removeRoom, roomsIn } from "./house-rooms";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
-import { recordKeyHealth, readKeyHealth } from "./key-health";
+import { readKeyHealth } from "./key-health";
 import { NOT_OWNER, isOwner, isOwnerHere, ownerPass } from "./owner";
 import type { HouseRequest } from "./routes/door";
 import { handleNotionCircuit } from "./routes/fusebox/notion";
@@ -22,13 +20,6 @@ import { getSecret } from "./secrets";
 import { hashPassword, loadStoredPassword, markSetUp, type StoredPassword } from "./setup";
 
 const PROGRESS = "setup.progress";
-
-/** Things a companion can do that aren't a room, and cost a key all the same. */
-export const EXTRAS = [
-	{ id: "memory", key: "OPENROUTER_API_KEY" },
-	{ id: "voice", key: "ELEVENLABS_API_KEY" },
-] as const;
-type Extra = (typeof EXTRAS)[number]["id"];
 
 type Progress = {
 	password?: StoredPassword;
@@ -50,32 +41,7 @@ async function put(db: SupabaseClient, key: string, value: unknown): Promise<voi
 	if (error) throw new Error(`Couldn't save that: ${error.message}`);
 }
 
-// ── Which keys ──────────────────────────────────────────────────────────────
-
-/** One thing to ask for: a key, or two that are only any good together (an address and its token). */
-export type Ask = { id: string; keys: string[]; rooms: string[]; extra?: Extra; must: boolean };
-
-/** What a room in the drawer needs: its own, and what's inside it. */
-const needsOf = (room: string): string[][] =>
-	ROOM_IDS.map(factsOf)
-		.filter((f) => (f.rows as readonly string[]).includes(room) || f.inside === room)
-		.flatMap((f) => (f.needs ?? []) as readonly (readonly string[])[])
-		.map((group) => [...group]);
-
-/** Anthropic first, because nothing works without it. Then only what these rooms and extras need, each once. */
-export function asksFor(rooms: readonly string[], extras: readonly string[]): Ask[] {
-	const asks: Ask[] = [{ id: "ANTHROPIC_API_KEY", keys: ["ANTHROPIC_API_KEY"], rooms: [], must: true }];
-	for (const e of EXTRAS) if (extras.includes(e.id)) asks.push({ id: e.key, keys: [e.key], rooms: [], extra: e.id, must: false });
-	for (const room of HOUSE_ROOMS) {
-		if (!rooms.includes(room.id)) continue;
-		for (const keys of needsOf(room.id)) {
-			const had = asks.find((a) => a.id === keys[0]);
-			if (!had) asks.push({ id: keys[0], keys, rooms: [room.id], must: false });
-			else if (!had.rooms.includes(room.id)) had.rooms.push(room.id);
-		}
-	}
-	return asks;
-}
+// ── Where they've got to ────────────────────────────────────────────────────
 
 export type At = "password" | "rooms" | "keys" | "notion" | "names";
 async function whereTheyAre(db: SupabaseClient) {
@@ -93,9 +59,6 @@ async function whereTheyAre(db: SupabaseClient) {
 
 // ── The steps ───────────────────────────────────────────────────────────────
 
-/** Something the owner can put right, in words for them. */
-class Refused extends Error {}
-const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 async function choosePassword(db: SupabaseClient, given: unknown): Promise<void> {
@@ -123,32 +86,13 @@ async function chooseRooms(db: SupabaseClient, body: Record<string, unknown>): P
 	await put(db, PROGRESS, { ...(await progressOf(db)), rooms, extras, later: [] } satisfies Progress);
 }
 
-/** The Fuse Box says what a service answered, number and all. That's no help to somebody on their first day. */
-const plainly = (detail: string): string => {
-	const who = /^(.+?) answered (?:401|403)\b/.exec(detail)?.[1];
-	if (who) return `${who} didn't accept that key. Copy it again, all of it, or make a new one.`;
-	return /rejected the token/.test(detail) ? "Home Assistant didn't accept that token. Copy it again, all of it, or make a new one." : detail;
-};
-
-/** Keeps a key only if it works. One that doesn't is taken out again, and it says why. */
 async function tryKeys(env: Env, db: SupabaseClient, body: Record<string, unknown>): Promise<string> {
 	const p = await progressOf(db);
 	const ask = asksFor(p.rooms ?? [], p.extras ?? []).find((a) => a.id === body.id);
 	if (!ask) throw new Refused("That key isn't one your house needs.");
-	const values = (body.values ?? {}) as Record<string, unknown>;
-	if (ask.keys.some((k) => !text(values[k]))) throw new Refused(ask.keys.length > 1 ? "Fill in both boxes first." : "Paste the key first.");
-	for (const k of ask.keys) {
-		const saved = await saveKey(env, db, k, values[k]);
-		if (!saved.ok) throw new Refused(saved.error);
-	}
-	const tested = await testKey(env, ask.keys[0]);
-	if (!tested.ok) {
-		for (const k of ask.keys) await forgetKey(db, k);
-		throw new Refused(plainly(tested.detail));
-	}
-	for (const k of ask.keys) await recordKeyHealth(db, k, true, tested.detail);
+	const detail = await keepIfItWorks(env, db, ask, body.values);
 	if (p.later?.includes(ask.id)) await put(db, PROGRESS, { ...p, later: p.later.filter((id) => id !== ask.id) } satisfies Progress);
-	return tested.detail;
+	return detail;
 }
 
 async function leaveForLater(db: SupabaseClient, id: unknown): Promise<void> {
@@ -181,6 +125,9 @@ async function finish(db: SupabaseClient, body: Record<string, unknown>): Promis
 	if (error) throw new Error(`Couldn't save who your companion is: ${error.message}`);
 	const voice = text(body.voice_id);
 	if (voice) await put(db, "identity.voice", { voice_id: voice, model_id: "eleven_v3" });
+
+	// A room's keys wait for as long as the room's here. These two have no room to remember them by.
+	await wantKeys(db, at.asks.filter((a) => a.extra && !a.done).flatMap((a) => a.keys));
 
 	if (await loadStoredPassword(db)) throw new Refused("This house has been set up already.");
 	await put(db, "auth.password", p.password);

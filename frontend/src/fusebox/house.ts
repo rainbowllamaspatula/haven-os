@@ -1,6 +1,6 @@
 /**
- * What the Updates and Rooms pages, and the board itself, all want to know:
- * which rooms this house has, and whether there's a newer Haven. Asked once and
+ * What the Updates, Rooms and Keys pages, and the board itself, all want to know:
+ * which rooms this house has, which keys are waiting, and whether there's a newer Haven. Asked once and
  * shared, so the board and the page never disagree.
  */
 import { useSyncExternalStore } from 'react';
@@ -41,10 +41,30 @@ export async function loadHouseRooms(): Promise<void> {
   }
 }
 
+// ── Keys waiting ────────────────────────────────────────────────────────────
+
+/** A key to ask for, or two that go together, and what it's for (backend house-asks.ts). */
+export type WaitingKey = { id: string; keys: string[]; rooms: string[]; extra?: 'memory' | 'voice' };
+
+const waiting = shared<WaitingKey[]>();
+export const setWaiting = waiting.set;
+export const useWaiting = () => useSyncExternalStore(waiting.subscribe, waiting.get);
+
+/** Asks the house, and gives the answer back. A failure leaves what was known. */
+export async function loadWaiting(): Promise<WaitingKey[]> {
+  try {
+    const d = await (await fbFetch('/fusebox/waiting')).json();
+    if (d.ok) waiting.set(d.waiting);
+  } catch {
+    // The Keys page still lists every key, set or not.
+  }
+  return waiting.get() ?? [];
+}
+
 // ── Updates ─────────────────────────────────────────────────────────────────
 
 /** Something only the owner can put right, and what: the page says how. */
-export type Needs = 'paste' | 'token';
+export type Needs = 'paste' | 'address';
 
 export type Updates = {
   /** The version that's running. Null in the sandbox. */

@@ -19,6 +19,7 @@ import { WorkshopCircuit } from './WorkshopCircuit';
 import { NotionCircuit } from './NotionCircuit';
 import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
+import { KeysBlurb, WaitingKeys } from './WaitingKeys';
 import { RoomsCircuit } from './RoomsCircuit';
 import { KitchenSettings } from './KitchenSettings';
 import { WardrobeSettings } from './WardrobeSettings';
@@ -69,10 +70,10 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 1,
     icon: 'ti-key',
     name: 'Keys',
-    blurb: 'API keys — status and rotation. Values go in, never come out.',
+    blurb: <KeysBlurb />,
     title: 'Keys',
     sub: 'Values go in, never come out. Rotation is deploy-free.',
-    show: ({ open, ready, onBack }) => <KeysCircuit open={open} ready={ready} onBack={onBack} />,
+    show: ({ open, ready, onBack }) => <KeysCircuit open={open} ready={ready} onBack={onBack} first={(reload) => <WaitingKeys open={open} ready={ready} onAdded={reload} />} />,
   },
   {
     view: 'identity',

@@ -67,6 +67,8 @@ pass: the database takes the new files while the old version is still running.
 - **Merging reaches nobody. A release does.** A release is a tag, `v1.2.3`, the same as
   `version` in the root `package.json`, with its news at the top of `whats-new.json`.
   Write that for the person who lives in the house.
+  A key it brings that no room needs goes in the release's `keys`, by name, with its words in
+  `frontend/src/setup/keyHelp.ts`: it waits on the Keys page. A room's own keys come from the manifest.
 - `scripts/house.mjs` is frozen in every house that's been made, so it only fetches the
   release and hands over. Anything that might change goes in `scripts/house/build.mjs`.
 
