@@ -89,7 +89,7 @@ export async function loadUpdates(): Promise<string | null> {
     const d = await (await fbFetch('/fusebox/updates')).json();
     if (!d.ok) return d.error ?? 'The house is not answering.';
     updates.set(d);
-    setGoing({ running: d.running, building: d.now?.state === 'building' ? d.now.to : null });
+    setGoing({ running: d.running, ready: d.waiting ? d.newest : null, building: d.now?.state === 'building' ? d.now.to : null });
     return null;
   } catch {
     return 'The house is not answering.';
