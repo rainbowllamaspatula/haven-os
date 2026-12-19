@@ -19,15 +19,8 @@ Lines like \"— Sunday 13 December 2026 —\" at the start of a message in the 
 
 GET db.test/rest/v1/memories?select=id,type,category,title,content&active=eq.true&or=(core.eq.true,and(type.eq.daily,entry_date.gte.2026-12-06),and(type.eq.weekly,entry_date.gte.2026-11-15))&order=category.asc
 GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
 GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ANTHROPIC_API_KEY
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ELEVENLABS_API_KEY
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.GETIMG_API_KEY
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.OPENROUTER_API_KEY
-GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.OPENROUTER_API_KEY
 GET db.test/rest/v1/preferences?select=value&key=eq.mood_status
 GET db.test/rest/v1/prompt_versions?select=content&is_active=eq.true&limit=1
 POST openrouter.ai/api/v1/embeddings {"model":"google/gemini-embedding-001","input":"good evening","dimensions":1536}

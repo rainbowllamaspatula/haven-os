@@ -1,6 +1,11 @@
 {
 	"releases": [
 		{
+			"version": "1.2.1",
+			"date": "2026-12-19",
+			"new": ["Your companion answers again. In 1.2.0, a house on Cloudflare's free plan could stop part-way through a reply, because it looked its keys up too many times."]
+		},
+		{
 			"version": "1.2.0",
 			"date": "2026-12-19",
 			"new": [

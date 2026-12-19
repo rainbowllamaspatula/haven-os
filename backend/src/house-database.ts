@@ -7,7 +7,7 @@
  * keys are (house-keys.ts), so a look round Cloudflare doesn't open the house. A
  * house that was given both at Deploy uses those, and never looks here.
  */
-import { seal, unseal } from "./house-keys";
+import { forOneRequest, seal, unseal } from "./house-keys";
 
 const AT = "house/database.json";
 const LOCK = "SUPABASE_SERVICE_ROLE_KEY";
@@ -63,8 +63,9 @@ let known: { with: string; at: number; ref: string; key: string } | null = null;
 
 const withDatabase = (env: Env, url: string, key: string): Env => ({ ...env, SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key }) as Env;
 
-/** The house's settings, with its database put in if it's one that was made later. */
-export async function homeEnv(env: Env): Promise<Env> {
+/** The house's settings for one request, with its database put in if it's one that was made later. */
+export async function homeEnv(given: Env): Promise<Env> {
+	const env = forOneRequest(given);
 	if (hasDatabase(env) || env.ENVIRONMENT !== "production" || !env.SESSION_SECRET) return env;
 	if (!known || known.with !== env.SESSION_SECRET || Date.now() - known.at > FRESH_MS) {
 		const now = await whereItIs(env);
