@@ -1,0 +1,6 @@
+{
+	// Haven's connect service (README.md). Nothing to do with a house: they never deploy this.
+	"name": "haven-connect",
+	"pages_build_output_dir": "site",
+	"compatibility_date": "2026-05-31"
+}

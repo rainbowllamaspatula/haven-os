@@ -33,6 +33,14 @@ const browserTimezone = (): string => {
   }
 };
 
+type Database = 'ready' | 'none' | 'made' | 'shut';
+
+/** Where the house has got to. A house that says nothing of a database has one. */
+async function whereWeAre(): Promise<{ required: boolean; database: Database; owner: boolean }> {
+  const said = (await (await api('/setup/status')).json()) as { setup_required?: boolean; database?: Database; owner?: boolean };
+  return { required: said.setup_required !== false, database: said.database ?? 'ready', owner: !!said.owner };
+}
+
 export function SetupWizard() {
   const [step, setStep] = useState<Step>('welcome');
   const [busy, setBusy] = useState(false);
@@ -52,20 +60,23 @@ export function SetupWizard() {
   const [voiceId, setVoiceId] = useState('');
   const [rooms, setRooms] = useState<string[]>([]);
   // 'shut': this house was lived in, and its secret has changed, so it can't open its database.
-  const [database, setDatabase] = useState<'ready' | 'none' | 'made' | 'shut'>('ready');
+  const [database, setDatabase] = useState<Database>('ready');
 
-  /** Where the house has got to. A house that says nothing of a database has one. */
-  async function whereWeAre(): Promise<{ required: boolean; database: typeof database }> {
-    const said = (await (await api('/setup/status')).json()) as { setup_required?: boolean; database?: typeof database };
-    return { required: said.setup_required !== false, database: said.database ?? 'ready' };
-  }
   useEffect(() => {
-    if (DatabaseStep) whereWeAre().then((now) => setDatabase(now.database), () => {});
+    if (!DatabaseStep) return;
+    whereWeAre().then(
+      (now) => {
+        setDatabase(now.database);
+        // Back from Supabase, or from closing the page: this browser has shown it's the owner's already.
+        if (now.owner && now.database !== 'ready') setStep('database');
+      },
+      () => {},
+    );
   }, []);
 
   /** It has a database now. One that was lived in before is finished: straight to the front door. */
   async function databaseIsReady() {
-    const now = await whereWeAre().catch(() => ({ required: true, database: 'ready' as const }));
+    const now = await whereWeAre().catch(() => ({ required: true, database: 'ready' as const, owner: true }));
     if (!now.required) return location.reload();
     setDatabase(now.database);
     setStep('password');

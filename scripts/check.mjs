@@ -51,6 +51,7 @@ const STEPS = [
 	{ name: "frontend · builds", dir: "frontend", cmd: "npx vite build --logLevel error" },
 	typecheck("supabase/test", "npm run --silent typecheck"),
 	tests("supabase/test", "npm run --silent test"),
+	{ name: "connect · tests", dir: "backend", cmd: "node --test ../connect/connect.test.js" },
 	{ name: "scripts · building a house", dir: "backend", cmd: "node --test ../scripts/house/settings.test.mjs" },
 ];
 

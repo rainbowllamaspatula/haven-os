@@ -13,6 +13,8 @@ const API = "https://api.supabase.com/v1";
 
 /** Something the owner can put right, in words for them. */
 export class Refused extends Error {}
+/** The permission itself is what's wrong: it's run out, or there isn't enough of it. */
+export class Denied extends Refused {}
 
 type Answer = { status: number; ok: boolean; said: unknown };
 async function ask(token: string, method: "GET" | "POST", path: string, body?: unknown, timeoutMs = 30_000): Promise<Answer> {
@@ -32,8 +34,8 @@ const words = (a: Answer): string => {
 
 /** What went wrong, for every call alike. */
 function refusal(a: Answer, doing: string): Refused {
-	if (a.status === 401) return new Refused("Supabase didn't accept that token. Copy it again, all of it, or make a new one.");
-	if (a.status === 403) return new Refused(`That token isn't allowed to ${doing}. Make a new one with every permission on the list.`);
+	if (a.status === 401) return new Denied("Supabase didn't accept that token. Copy it again, all of it, or make a new one.");
+	if (a.status === 403) return new Denied(`That token isn't allowed to ${doing}. Make a new one with every permission on the list.`);
 	if (a.status === 429) return new Refused("Supabase asked us to slow down. Wait a minute, then try again.");
 	return new Refused(`Supabase wouldn't ${doing}: ${words(a)}.`);
 }
@@ -93,7 +95,7 @@ export async function buildDatabase(env: Env, token: string): Promise<Built> {
 
 	const project = await ask(token, "GET", `/projects/${ref}`);
 	if (project.status === 404 || project.status === 403) {
-		if (now.is === "shut") throw new Refused(`That token can't see your house's own project (${ref}). Use one from the Supabase account it's in.`);
+		if (now.is === "shut") throw new Refused(`That Supabase account can't see your house's own project (${ref}). Use the account it's in.`);
 		if (project.status === 404) {
 			await forgetMade(env);
 			throw new Refused("That project isn't in your Supabase account any more. Let's make it again.");
@@ -115,7 +117,7 @@ export async function buildDatabase(env: Env, token: string): Promise<Built> {
 	if (!keys.ok || !Array.isArray(keys.said)) throw refusal(keys, "read your project's keys");
 	const all = keys.said as { type?: string; name?: string; api_key?: string | null }[];
 	const key = all.find((k) => k.type === "secret" && /^sb_secret_[\w-]+$/.test(k.api_key ?? "")) ?? all.find((k) => k.name === "service_role" && /^eyJ[\w.-]+$/.test(k.api_key ?? ""));
-	if (!key?.api_key) throw new Refused("Supabase showed your project's keys with the secret part hidden. Make a new token with every permission on the list.");
+	if (!key?.api_key) throw new Denied("Supabase showed your project's keys with the secret part hidden. Make a new token with every permission on the list.");
 
 	// Only a key that opens it is worth keeping. A new table takes the API a moment to notice.
 	const db = createClient(addressOf(ref), key.api_key, { auth: { persistSession: false, autoRefreshToken: false } });

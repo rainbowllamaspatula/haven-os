@@ -83,3 +83,6 @@ export const OWN_KEYS = houseKeys;
 /** The settings a request works with (index.ts): with the database the wizard made put in, and what the house says before there is one. */
 export { homeEnv } from "./house-database";
 export { firstDay } from "./first-day";
+
+/** Each minute before it has a database (index.ts): nothing but tidying up after a Connect that was left halfway. */
+export { whileWaiting } from "./supabase-connect";

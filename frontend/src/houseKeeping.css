@@ -102,6 +102,8 @@
 .wizard__steps b { color: var(--tx); }
 .wizard__field select { padding: 0.65rem 0.8rem; font: inherit; color: var(--tx); background: var(--bg); border: 1px solid var(--bd); border-radius: 10px; }
 .wizard__field select:focus { outline: none; border-color: var(--teal); }
+.wizard__other { display: block; margin: 1rem auto 0; padding: 0.35rem; font: inherit; font-size: 0.85rem; color: var(--tx3); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.wizard__other:hover { color: var(--tx); }
 .wizard__doing { margin: 0; padding: 0.75rem 1rem; text-align: center; font-size: 0.95rem; color: var(--tx2); animation: wizard-doing 1.8s ease-in-out infinite alternate; }
 @keyframes wizard-doing { to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .wizard__doing { animation: none; } }
