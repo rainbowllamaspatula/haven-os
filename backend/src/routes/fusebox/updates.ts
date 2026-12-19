@@ -1,7 +1,7 @@
 /** The Fuse Box's Updates page: which version this is, what's new, and the button (../../house-updates.ts). */
 import type { Circuit } from "../../room-code";
 import { NeedsPaste } from "../../house-rooms";
-import { NeedsToken, databaseReady, newer, newestRelease, newsSince, progress, startUpdate, type Release } from "../../house-updates";
+import { BadAddress, NeedsAddress, databaseReady, keepAddress, newer, newestRelease, newsSince, progress, startUpdate, type Release } from "../../house-updates";
 
 const said = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -31,10 +31,13 @@ export const handleUpdatesCircuit: Circuit = async (request, url, env, db, cors)
 
 	if (request.method === "POST" && url.pathname === "/api/fusebox/updates/start") {
 		try {
+			// With the address they've just made, the first time.
+			const body = (await request.json().catch(() => null)) as { address?: unknown } | null;
+			if (body?.address !== undefined) await keepAddress(env, db, body.address);
 			return Response.json({ ok: true, now: await startUpdate(env, db) }, { headers: cors });
 		} catch (err) {
-			const needs = err instanceof NeedsPaste ? "paste" : err instanceof NeedsToken ? "token" : undefined;
-			return Response.json({ ok: false, error: said(err), ...(needs ? { needs } : {}) }, { status: 502, headers: cors });
+			const needs = err instanceof NeedsPaste ? "paste" : err instanceof NeedsAddress || err instanceof BadAddress ? "address" : undefined;
+			return Response.json({ ok: false, error: said(err), ...(needs ? { needs } : {}), ...(err instanceof BadAddress ? { again: true } : {}) }, { status: 502, headers: cors });
 		}
 	}
 	return null;

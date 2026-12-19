@@ -2,7 +2,10 @@
 import { HOUSE_ROOMS } from '../../../shared/house-rooms';
 import type { Ask } from './shared';
 
-/** Things a companion can do that aren't a room, and need a key all the same (backend moving-in.ts). */
+/** What's needed to say what a key is for: the wizard's asks have it, and the Fuse Box's. */
+type For = Pick<Ask, 'rooms' | 'extra'>;
+
+/** Things a companion can do that aren't a room, and need a key all the same (backend house-asks.ts). */
 export const EXTRAS = [
   {
     id: 'memory',
@@ -17,4 +20,4 @@ const roomName = (id: string) => HOUSE_ROOMS.find((r) => r.id === id)?.name.repl
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** "the Gallery", "the Workshop and the Hearth", "your companion's voice". */
-export const isFor = (a: Ask): string => (a.extra ? `your companion's ${a.extra}` : a.rooms.length ? listed(a.rooms.map(roomName)) : 'the whole house');
+export const isFor = (a: For): string => (a.extra ? `your companion's ${a.extra}` : a.rooms.length ? listed(a.rooms.map(roomName)) : 'the whole house');

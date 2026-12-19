@@ -1,6 +1,7 @@
 /** One key at a time: what it's for, where to get it, and a test before moving on. */
 import { useState } from 'react';
 import { KEY_HELP } from './keyHelp';
+import { Step } from './Step';
 import { NO_WORDS, ask, type Answer, type Ask } from './shared';
 import { isFor } from './words';
 
@@ -71,7 +72,9 @@ export function KeyStep({ a, place, of, onBack, onDone }: Props) {
           </p>
           <ol className="wizard__steps">
             {help.steps.map((s) => (
-              <li key={s}>{s.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</li>
+              <li key={s}>
+                <Step says={s} />
+              </li>
             ))}
           </ol>
           <p className="wizard__text">{help.cost}</p>
