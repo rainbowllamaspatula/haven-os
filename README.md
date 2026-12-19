@@ -17,9 +17,9 @@ You run it on your own accounts. Your keys, your bill, your canon.
 ## What you need
 
 - A **GitHub** account (the deploy button clones this template into it).
-- A **Cloudflare** account (free tier works) — runs the Worker, stores files,
-  holds your keys.
-- A **Supabase** project (free tier works) — the database.
+- A **Cloudflare** account — runs the Worker and stores files.
+- A **Supabase** account (free tier works) — the database. The house makes its
+  own project there.
 - An **Anthropic API key** — the one key the house can't open without.
 - Optional, each unlocking a room or ability, addable any time later from the
   admin panel: **Notion** (Workshop), **Home Assistant** URL + token (Hearth),
@@ -28,20 +28,18 @@ You run it on your own accounts. Your keys, your bill, your canon.
 
 ## Setting up
 
-1. **Create the Supabase project**, then open its SQL Editor, paste the whole
-   of [`supabase/setup.sql`](supabase/setup.sql), and Run once. That's the
-   entire database step, now and later: the house looks after it from here.
+1. **Make up a session secret**: 30 characters or more. Keep a copy.
 2. **Click Deploy to Cloudflare** (button below). It clones this repo into
-   your GitHub, provisions the two storage buckets and the secrets store, asks
-   you for the three deploy-time values (see [`.env.example`](.env.example) —
-   all copy-paste), builds, and deploys.
-3. **Open your Worker's URL.** A fresh install boots to a short setup wizard:
-   pick the app password, paste the Anthropic key, name the house and the two
-   of you, paste your companion's prompt, choose your rooms. Then the front door
-   works and your companion can talk.
-4. Everything else — more keys, smart-home rosters, Workshop blocks, reference
-   images, a memory seed, the décor — is a panel in **the Fuse Box** (drawer →
-   The Fuse Box, desktop only), flipped whenever you're ready. No deploys.
+   your GitHub, makes two storage buckets, asks you for that one secret, then
+   builds and deploys.
+3. **Open your Worker's URL.** The house asks for the secret once, to know it's
+   you. Press **Connect Supabase** and it builds its own database. Then you
+   choose the password, pick your rooms, add the keys they need one at a time,
+   and say who lives there. Everything is kept as you go, so you can stop and
+   come back.
+4. Everything else — the keys you skipped, smart-home rosters, Workshop blocks,
+   reference images, a memory seed, the décor — is in **the Fuse Box** (drawer →
+   The Fuse Box, desktop only), whenever you're ready. No deploys.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/rainbowllamaspatula/haven-os)
 
@@ -75,7 +73,11 @@ step illustrated, about an hour, no terminal required.
 Press **Update** and the house does the rest: its database first, then it asks
 Cloudflare to build it again from the new release. It carries on as it is until
 the new version is ready. If a build doesn't finish, nothing changes and the page
-says why. Nothing updates by itself.
+says where to look. Nothing updates by itself.
+
+The first time, it asks for your house's **build address**: a Deploy Hook you make
+in Cloudflare, with the steps on the page. A house that has a Cloudflare token from
+before 1.2.0 carries on with that.
 
 **Rooms.** The Front Room is always there. The others are yours to pick, at setup
 and any time after, on the Fuse Box's Rooms page. Adding one makes what it needs.
@@ -83,18 +85,13 @@ Removing one takes it out of the drawer and keeps everything in it.
 
 ### A house from before 1.0.0
 
-It needs three things from you, once. After that it's all in the Fuse Box.
+It needs two things from you, once. After that it's all in the Fuse Box.
 
 1. **The database.** In Supabase's SQL Editor, paste the whole of
    [`supabase/setup.sql`](supabase/setup.sql) and Run. Supabase warns that it
    changes things; that's expected. It adds what's missing and leaves every
    message, memory, picture and setting as it is.
-2. **A Cloudflare token that can start a build.** Make a new one on
-   [your own tokens page](https://dash.cloudflare.com/profile/api-tokens) (one
-   from the account's token page can't do it), with **Account Settings: Read**,
-   **Secrets Store: Edit** and **Workers Builds Configuration: Edit**. Put it in
-   your Worker's settings as `CF_SECRETS_STORE_TOKEN`.
-3. **How it's built.** In your Worker's settings, under Builds, change the build
+2. **How it's built.** In your Worker's settings, under Builds, change the build
    command to the line below, then run the build again.
 
    ```
@@ -111,7 +108,7 @@ It needs three things from you, once. After that it's all in the Fuse Box.
 - `supabase/setup.sql` — the one-paste database setup: the house itself, and
   how it takes an update. `supabase/rooms` has a file for each room.
 - `scripts/house.mjs` — how Cloudflare builds a house: from the newest release,
-  with the house's own name, buckets and key store.
+  with the house's own name and buckets.
 - `npm run check` — every check there is, the same ones GitHub runs.
 
 ## Security posture
@@ -120,7 +117,11 @@ It needs three things from you, once. After that it's all in the Fuse Box.
   admin panel (15-minute sessions).
 - The house's key can do one thing to the shape of its database: put in a room's
   file, through one locked function. Those files come from the release you chose.
-- Outbound API keys live in Cloudflare Secrets Store: write-only from the
-  panel, readable only by the Worker at runtime, rotatable without a deploy.
+- Your keys are kept encrypted in your own database, and the session secret that
+  unlocks them is kept in Cloudflare, so neither is any use without the other.
+  The panel can write a key or test it, and never shows one. A house from before
+  1.2.0 also reads the ones it has in Cloudflare Secrets Store.
+- The permission Supabase gives for building the database is handed back as soon
+  as it's built.
 - The database is service-role only — no anonymous Supabase access exists.
 - R2 buckets are never public; media serves through session-gated routes.

@@ -5,7 +5,7 @@
  * (setup.ts) takes over, and this never answers again.
  */
 import { hasDatabase, whereItIs } from "./house-database";
-import { NOT_OWNER, isOwner, isOwnerHere, ownerPass } from "./owner";
+import { isOwner, isOwnerHere, notOwner, ownerPass } from "./owner";
 import { connected, finishConnect, handBack, startConnect } from "./supabase-connect";
 import { Denied, Refused, buildDatabase, makeProject, organisations } from "./supabase-door";
 
@@ -33,10 +33,10 @@ export async function firstDay(request: Request, env: Env): Promise<Response | n
 
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (what === "owner") {
-		if (!isOwner(env, body?.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+		if (!isOwner(env, body?.session_secret)) return json({ ok: false, error: notOwner(env) }, 403);
 		return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store", "Set-Cookie": await ownerPass(env) } });
 	}
-	if (!(await isOwnerHere(request, env, body?.session_secret))) return json({ ok: false, error: NOT_OWNER }, 403);
+	if (!(await isOwnerHere(request, env, body?.session_secret))) return json({ ok: false, error: notOwner(env) }, 403);
 
 	let pasted = "";
 	try {

@@ -8,6 +8,7 @@ import { KEY_HELP } from '../setup/keyHelp';
 import { Step } from '../setup/Step';
 import { isFor } from '../setup/words';
 import { useRun } from '../hooks';
+import { KeysCircuit } from './KeysCircuit';
 import { loadWaiting, setWaiting, useWaiting, type WaitingKey } from './house';
 import { fbFetch, type CircuitProps } from './shared';
 
@@ -22,7 +23,19 @@ export function KeysBlurb() {
   return <>API keys — status and rotation. Values go in, never come out.</>;
 }
 
-export function WaitingKeys({ open, ready, onAdded }: Pick<CircuitProps, 'open' | 'ready'> & { onAdded: () => void }) {
+/** The Keys page: what's waiting, then the rest. Each key is in one place or the other. */
+export function HouseKeys(props: CircuitProps) {
+  const waiting = explained(useWaiting());
+  return (
+    <KeysCircuit
+      {...props}
+      elsewhere={waiting.flatMap((a) => a.keys)}
+      first={(reload) => <WaitingKeys open={props.open} ready={props.ready} onAdded={reload} />}
+    />
+  );
+}
+
+function WaitingKeys({ open, ready, onAdded }: Pick<CircuitProps, 'open' | 'ready'> & { onAdded: () => void }) {
   const waiting = explained(useWaiting());
   const [adding, setAdding] = useState<string | null>(null);
   const [works, setWorks] = useState<string | null>(null);

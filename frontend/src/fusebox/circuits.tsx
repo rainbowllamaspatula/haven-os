@@ -9,7 +9,6 @@ import { ROOMS, ROOM_IDS, factsOf, isOn, type RoomId } from '../../../shared/roo
 import { HouseWiring } from '../hearth/HouseWiring';
 import { LightScenesSettings } from '../hearth/LightScenesSettings';
 import type { CircuitProps } from './shared';
-import { KeysCircuit } from './KeysCircuit';
 import { IdentityCircuit } from './IdentityCircuit';
 import { MemoriesCircuit } from './MemoriesCircuit';
 import { ReferencesCircuit } from './ReferencesCircuit';
@@ -19,7 +18,7 @@ import { WorkshopCircuit } from './WorkshopCircuit';
 import { NotionCircuit } from './NotionCircuit';
 import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
-import { KeysBlurb, WaitingKeys } from './WaitingKeys';
+import { HouseKeys, KeysBlurb } from './WaitingKeys';
 import { RoomsCircuit } from './RoomsCircuit';
 import { KitchenSettings } from './KitchenSettings';
 import { WardrobeSettings } from './WardrobeSettings';
@@ -73,7 +72,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
     blurb: <KeysBlurb />,
     title: 'Keys',
     sub: 'Values go in, never come out. Rotation is deploy-free.',
-    show: ({ open, ready, onBack }) => <KeysCircuit open={open} ready={ready} onBack={onBack} first={(reload) => <WaitingKeys open={open} ready={ready} onAdded={reload} />} />,
+    show: ({ open, ready, onBack }) => <HouseKeys open={open} ready={ready} onBack={onBack} />,
   },
   {
     view: 'identity',

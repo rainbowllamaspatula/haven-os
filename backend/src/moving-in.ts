@@ -13,7 +13,7 @@ import { addRoom, catchUp, removeRoom, roomsIn } from "./house-rooms";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
 import { readKeyHealth } from "./key-health";
-import { NOT_OWNER, isOwner, isOwnerHere, ownerPass } from "./owner";
+import { isOwner, isOwnerHere, notOwner, ownerPass } from "./owner";
 import type { HouseRequest } from "./routes/door";
 import { handleNotionCircuit } from "./routes/fusebox/notion";
 import { getSecret } from "./secrets";
@@ -149,12 +149,12 @@ export async function movingIn(request: Request, url: URL, env: Env, db: Supabas
 	try {
 		if (how === "POST owner") {
 			const given = (await request.json().catch(() => null)) as { session_secret?: unknown } | null;
-			if (!isOwner(env, given?.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+			if (!isOwner(env, given?.session_secret)) return json({ ok: false, error: notOwner(env) }, 403);
 			return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store", "Set-Cookie": await ownerPass(env) } });
 		}
 		const owner = await isOwnerHere(request, env);
 		if (how === "GET status") return json({ ok: true, setup_required: true, owner, ...(owner ? await whereTheyAre(db) : {}) });
-		if (!owner) return json({ ok: false, error: NOT_OWNER }, 403);
+		if (!owner) return json({ ok: false, error: notOwner(env) }, 403);
 
 		// Choosing their Notion databases is the Fuse Box's own page, opened from here.
 		if (/^notion(\/(save|databases|columns))?$/.test(what)) {

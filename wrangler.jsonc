@@ -3,9 +3,10 @@
  * button (and Workers Builds) looks for it. backend/wrangler.jsonc is the one the
  * tests and the local sandbox use.
  *
- * SUPABASE_URL is deliberately NOT in vars: the deploy screen prompts for it
- * (via .env.example) and stores it as a Worker secret — one field, one value,
- * no precedence question (scratch-run F2).
+ * The Deploy screen asks for one secret (.env.example). The database and the
+ * keys aren't here: the house makes the one and keeps the others itself
+ * (backend/src/house-database.ts, house-keys.ts). A house from before 1.2 has a
+ * key store of Cloudflare's, and keeps it (scripts/house/settings.mjs).
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
@@ -28,23 +29,6 @@
 		// deploy time, change this to match.
 		"GALLERY_BUCKET": "haven-gallery"
 	},
-	/**
-	 * The seven managed keys — Secrets Store bindings, values set in-app
-	 * through the setup wizard and the Fuse Box keys circuit, never here.
-	 * secret_name === binding name on purpose (scratch-run F6): the Deploy
-	 * button creates the store secrets under the binding names, and the
-	 * runtime lookup is case-sensitive. The store_id placeholder is rewritten
-	 * to your account's real store by the Deploy button.
-	 */
-	"secrets_store_secrets": [
-		{ "binding": "ANTHROPIC_API_KEY", "store_id": "00000000000000000000000000000000", "secret_name": "ANTHROPIC_API_KEY" },
-		{ "binding": "ELEVENLABS_API_KEY", "store_id": "00000000000000000000000000000000", "secret_name": "ELEVENLABS_API_KEY" },
-		{ "binding": "GETIMG_API_KEY", "store_id": "00000000000000000000000000000000", "secret_name": "GETIMG_API_KEY" },
-		{ "binding": "HA_MCP_URL", "store_id": "00000000000000000000000000000000", "secret_name": "HA_MCP_URL" },
-		{ "binding": "HA_TOKEN", "store_id": "00000000000000000000000000000000", "secret_name": "HA_TOKEN" },
-		{ "binding": "NOTION_TOKEN", "store_id": "00000000000000000000000000000000", "secret_name": "NOTION_TOKEN" },
-		{ "binding": "OPENROUTER_API_KEY", "store_id": "00000000000000000000000000000000", "secret_name": "OPENROUTER_API_KEY" }
-	],
 	"assets": {
 		"directory": "frontend/dist",
 		"binding": "ASSETS",

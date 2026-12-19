@@ -1,6 +1,16 @@
 {
 	"releases": [
 		{
+			"version": "1.2.0",
+			"date": "2026-12-19",
+			"new": [
+				"Keys you haven't added yet wait at the top of the Keys page, each with the steps to get it. So does the key a new room needs.",
+				"Updates don't need a Cloudflare token any more. If your house has one, it carries on with it, and you have nothing to do.",
+				"A key you add or change from now on is kept scrambled in your house's own database. The ones you have already stay where they are, and go on working.",
+				"Moving in to a new house is much shorter: it builds its own database, and asks for one key at a time. Yours is set up already, so you won't see this one."
+			]
+		},
+		{
 			"version": "1.1.0",
 			"date": "2026-12-18",
 			"new": [
