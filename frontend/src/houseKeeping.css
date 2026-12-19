@@ -93,7 +93,11 @@
 /* Building the house its database (BuildDatabase.tsx). */
 .wizard__steps { margin: 0 0 1.25rem; padding-left: 1.25rem; font-size: 0.92rem; line-height: 1.5; color: var(--tx2); }
 .wizard__steps > li { margin-bottom: 0.6rem; }
-.wizard__steps ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+.wizard__sections { margin: 0.5rem 0 0; border: 1px solid var(--bd); border-radius: 10px; }
+.wizard__sections > div { padding: 0.5rem 0.8rem; }
+.wizard__sections > div + div { border-top: 1px solid var(--bd); }
+.wizard__sections dt { font-weight: 600; color: var(--tx); }
+.wizard__sections dd { margin: 0.1rem 0 0; }
 .wizard__steps a, .wizard__text a { color: var(--teal-300); }
 .wizard__steps b { color: var(--tx); }
 .wizard__field select { padding: 0.65rem 0.8rem; font: inherit; color: var(--tx); background: var(--bg); border: 1px solid var(--bd); border-radius: 10px; }

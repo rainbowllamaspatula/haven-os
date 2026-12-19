@@ -38,13 +38,12 @@ const nearest = (): string => {
 };
 
 const TOKENS = 'https://supabase.com/dashboard/account/tokens';
-const PERMISSIONS: [what: string, how: string][] = [
-  ['Organizations', 'Read'],
-  ['Organization projects', 'Read and write'],
-  ['Project settings', 'Read'],
-  ['Database', 'Read and write'],
-  ['API keys', 'Read'],
-  ['API key secrets', 'Read'],
+/** In the order of Supabase's own page, under the headings it folds them away in (its Generate token page, December 2026). */
+const PERMISSIONS: [section: string, inIt: [what: string, how: string][]][] = [
+  ['Project', [['Project settings', 'Read only']]],
+  ['Database', [['Database', 'Read and write']]],
+  ['Application services', [['API keys', 'Read only'], ['API key secrets', 'Read only']]],
+  ['Account and organization', [['Organizations', 'Read only'], ['Organization projects', 'Read and write']]],
 ];
 
 const SAYS = {
@@ -157,19 +156,31 @@ export function BuildDatabase({ secret, onReady }: { secret: string; onReady: ()
               <a href={TOKENS} target="_blank" rel="noreferrer">
                 your Supabase access tokens
               </a>{' '}
-              and make a new one. Call it Haven, and choose the shortest expiry. It&apos;s only needed for a few minutes.
+              and press <b>Generate new token</b>. Name it <b>Haven</b>. For <b>Expires in</b>, choose the shortest time. It&apos;s
+              only needed for a few minutes.
             </li>
             <li>
-              Choose these permissions, and no others:
-              <ul>
-                {PERMISSIONS.map(([what, how]) => (
-                  <li key={what}>
-                    <b>{what}</b>: {how}
-                  </li>
-                ))}
-              </ul>
+              Under <b>Resource access</b>, choose <b>Organization</b>, then pick yours from the list.
             </li>
-            <li>Copy it, and paste it here. Your house uses it now and doesn&apos;t keep it.</li>
+            <li>
+              Under <b>Permissions</b>, open these four sections and set only these:
+              <dl className="wizard__sections">
+                {PERMISSIONS.map(([section, inIt]) => (
+                  <div key={section}>
+                    <dt>{section}</dt>
+                    {inIt.map(([what, how]) => (
+                      <dd key={what}>
+                        {what}: <b>{how}</b>
+                      </dd>
+                    ))}
+                  </div>
+                ))}
+              </dl>
+            </li>
+            <li>
+              Press <b>Review access</b> and make the token. Copy it, and paste it here. Your house uses it now and doesn&apos;t
+              keep it.
+            </li>
           </ol>
           <label className="wizard__field">
             <span>Supabase access token</span>
