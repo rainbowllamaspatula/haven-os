@@ -1,5 +1,5 @@
 /**
- * The setup wizard's Supabase step: the owner gives leave, picks a city, and the
+ * The setup wizard's Supabase step: the owner gives permission, picks a city, and the
  * house builds its own database (backend supabase-door.ts). The token stays on
  * this page until the database answers, and is never kept.
  */
@@ -50,7 +50,7 @@ const PERMISSIONS: [what: string, how: string][] = [
 const SAYS = {
   project: 'Supabase is getting your project ready…',
   tables: 'Building your database…',
-  key: 'Trying the key in the door…',
+  key: 'Checking that it opens…',
 };
 const PAUSE_MS = 3000;
 const LONG_MS = 5 * 60_000;
@@ -148,7 +148,7 @@ export function BuildDatabase({ secret, onReady }: { secret: string; onReady: ()
       {!found && (
         <>
           <p className="wizard__text">
-            Everything in your house is kept in your own Supabase account. Give the house leave to build in there, once, and it
+            Everything in your house is kept in your own Supabase account. Give the house permission to build there, once, and it
             does the rest.
           </p>
           <ol className="wizard__steps">
@@ -157,10 +157,10 @@ export function BuildDatabase({ secret, onReady }: { secret: string; onReady: ()
               <a href={TOKENS} target="_blank" rel="noreferrer">
                 your Supabase access tokens
               </a>{' '}
-              and make a new one. Call it Haven.
+              and make a new one. Call it Haven, and choose the shortest expiry. It&apos;s only needed for a few minutes.
             </li>
             <li>
-              Give it these, and leave the rest:
+              Choose these permissions, and no others:
               <ul>
                 {PERMISSIONS.map(([what, how]) => (
                   <li key={what}>

@@ -1,7 +1,7 @@
 /**
- * Building the house's database, with leave from its owner's Supabase account.
+ * Building the house's database, with permission from its owner's Supabase account.
  *
- * The leave is a token: one they copied from their account page, or one the
+ * The permission is a token: one they copied from their account page, or one the
  * Connect button got. It's used for these few calls and never kept or logged.
  * What each call needs is in Supabase's API reference (api.supabase.com/api/v1).
  */
