@@ -1,7 +1,7 @@
 /**
  * The first update asks for one thing: the house's build address, a Deploy Hook
  * the owner makes in Cloudflare. Pasted once, kept scrambled, never shown again
- * (backend house-updates.ts). Cloudflare's words, checked in December 2026.
+ * (backend house-updates.ts). Cloudflare's words, walked on the real page on 19 December 2026.
  */
 import { useState } from 'react';
 
@@ -28,12 +28,15 @@ export function BuildAddress({ busy, onGive }: Props) {
           , and choose your house.
         </li>
         <li>
-          Open <b>Settings</b>, then <b>Builds</b>, and find <b>Deploy Hooks</b>.
+          Open <b>Settings</b>, then <b>Builds</b> on the right. Scroll down to <b>Deploy Hooks</b>, and press <b>Add</b>.
         </li>
         <li>
-          Name it <b>Haven updates</b>, choose the branch <b>main</b>, and press <b>Create</b>.
+          For the name, type <b>Haven updates</b>. For the branch, choose <b>main</b>.
         </li>
-        <li>Copy the address it gives you, and paste it here.</li>
+        <li>
+          Press <b>Save</b>, at the bottom of the page.
+        </li>
+        <li>An address appears under the name. Copy it, and paste it here.</li>
       </ol>
       <form
         className="fusebox__keyedit"

@@ -7,12 +7,15 @@
 import { useCallback, useState } from 'react';
 import { api } from './api';
 import { useVisiblePoll } from './hooks';
+import { useGoing } from './updateState';
 
 /** Half an hour: a release is news, not an alarm. The Worker asks GitHub at most every ten minutes. */
 const EVERY_MS = 30 * 60_000;
 
 export function UpdateNotice({ onOpen }: { onOpen: ((view: string) => void) | null }) {
   const [ready, setReady] = useState<string | null>(null);
+  const { running, building } = useGoing();
+  const onItsWay = building === ready;
   const look = useCallback(async () => {
     try {
       const d = await (await api('/house/update')).json();
@@ -24,13 +27,14 @@ export function UpdateNotice({ onOpen }: { onOpen: ((view: string) => void) | nu
   }, []);
   useVisiblePoll(look, EVERY_MS, true);
 
-  if (!ready) return null;
+  // The Updates page can know it's done before this line asks again.
+  if (!ready || ready === running) return null;
   if (!onOpen) {
     return (
       <div className="drawer__update drawer__update--phone" role="status">
         <i className="ti ti-sparkles" aria-hidden="true" />
         <span>
-          Haven {ready} is ready. Update it from the Fuse Box, on a computer.
+          {onItsWay ? `Haven ${ready} is on its way.` : `Haven ${ready} is ready. Update it from the Fuse Box, on a computer.`}
         </span>
       </div>
     );
@@ -38,7 +42,7 @@ export function UpdateNotice({ onOpen }: { onOpen: ((view: string) => void) | nu
   return (
     <button className="room room--live drawer__update" onClick={() => onOpen('updates')}>
       <i className="ti ti-sparkles" aria-hidden="true" />
-      Haven {ready} is ready
+      Haven {ready} is {onItsWay ? 'on its way' : 'ready'}
     </button>
   );
 }
