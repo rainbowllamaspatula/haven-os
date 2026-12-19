@@ -90,6 +90,18 @@
 .wizard__room small { display: block; font-size: 0.82rem; color: var(--tx3); }
 .wizard__room + .wizard__row { margin-top: 1rem; }
 
+/* Building the house its database (BuildDatabase.tsx). */
+.wizard__steps { margin: 0 0 1.25rem; padding-left: 1.25rem; font-size: 0.92rem; line-height: 1.5; color: var(--tx2); }
+.wizard__steps > li { margin-bottom: 0.6rem; }
+.wizard__steps ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+.wizard__steps a, .wizard__text a { color: var(--teal-300); }
+.wizard__steps b { color: var(--tx); }
+.wizard__field select { padding: 0.65rem 0.8rem; font: inherit; color: var(--tx); background: var(--bg); border: 1px solid var(--bd); border-radius: 10px; }
+.wizard__field select:focus { outline: none; border-color: var(--teal); }
+.wizard__doing { margin: 0; padding: 0.75rem 1rem; text-align: center; font-size: 0.95rem; color: var(--tx2); animation: wizard-doing 1.8s ease-in-out infinite alternate; }
+@keyframes wizard-doing { to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .wizard__doing { animation: none; } }
+
 /* The Notion page (NotionCircuit.tsx): one section a kind, each database's columns under it. */
 .fusebox__notionkind { margin: 18px 0 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .fusebox__notionkind > .fusebox__memformrow,

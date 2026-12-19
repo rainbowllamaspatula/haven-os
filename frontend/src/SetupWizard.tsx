@@ -13,14 +13,17 @@
  * new design language.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from './api';
-import { FIRST_ROOMS } from './this-house';
+import { DatabaseStep, FIRST_ROOMS } from './this-house';
 
-type Step = 'welcome' | 'owner' | 'password' | 'key' | 'identity' | 'rooms' | 'done';
+type Step = 'welcome' | 'owner' | 'database' | 'password' | 'key' | 'identity' | 'rooms' | 'done';
 
-/** A house with rooms to pick from asks which ones. One without goes straight on. */
-const STEPS: Step[] = ['welcome', 'owner', 'password', 'key', 'identity', ...(FIRST_ROOMS.length ? (['rooms'] as const) : []), 'done'];
+/**
+ * A house that can build its own database does, before anything's kept in it
+ * (and skips that when it has one). One with rooms to pick from asks which ones.
+ */
+const STEPS: Step[] = ['welcome', 'owner', ...(DatabaseStep ? (['database'] as const) : []), 'password', 'key', 'identity', ...(FIRST_ROOMS.length ? (['rooms'] as const) : []), 'done'];
 
 const browserTimezone = (): string => {
   try {
@@ -48,6 +51,25 @@ export function SetupWizard() {
   const [staticPrompt, setStaticPrompt] = useState('');
   const [voiceId, setVoiceId] = useState('');
   const [rooms, setRooms] = useState<string[]>([]);
+  // 'shut': this house was lived in, and its secret has changed, so it can't open its database.
+  const [database, setDatabase] = useState<'ready' | 'none' | 'made' | 'shut'>('ready');
+
+  /** Where the house has got to. A house that says nothing of a database has one. */
+  async function whereWeAre(): Promise<{ required: boolean; database: typeof database }> {
+    const said = (await (await api('/setup/status')).json()) as { setup_required?: boolean; database?: typeof database };
+    return { required: said.setup_required !== false, database: said.database ?? 'ready' };
+  }
+  useEffect(() => {
+    if (DatabaseStep) whereWeAre().then((now) => setDatabase(now.database), () => {});
+  }, []);
+
+  /** It has a database now. One that was lived in before is finished: straight to the front door. */
+  async function databaseIsReady() {
+    const now = await whereWeAre().catch(() => ({ required: true, database: 'ready' as const }));
+    if (!now.required) return location.reload();
+    setDatabase(now.database);
+    setStep('password');
+  }
 
   async function testKey() {
     setBusy(true);
@@ -109,7 +131,7 @@ export function SetupWizard() {
         body: JSON.stringify({ session_secret: secret }),
       });
       const data = (await res.json()) as { ok: boolean; error?: string };
-      if (data.ok) setStep('password');
+      if (data.ok) setStep(DatabaseStep && database !== 'ready' ? 'database' : 'password');
       else setError(data.error ?? "That isn't this house's session secret.");
     } catch {
       setError("Couldn't reach the setup API — is the Worker deployed?");
@@ -129,7 +151,22 @@ export function SetupWizard() {
           ))}
         </div>
 
-        {step === 'welcome' && (
+        {step === 'welcome' && database === 'shut' && (
+          <>
+            <h1 className="wizard__title">Your house can&apos;t open its database</h1>
+            <p className="wizard__text">
+              Its SESSION_SECRET in Cloudflare isn&apos;t the one it was set up with, and that&apos;s
+              what unlocks it. Everything you&apos;ve put in is still there. If you have the old
+              secret, put it back in Cloudflare and reload this page. If not, go on: you can
+              connect your database again here, then paste your keys again in the Fuse Box.
+            </p>
+            <button className="wizard__go" onClick={() => setStep('owner')}>
+              Connect it again
+            </button>
+          </>
+        )}
+
+        {step === 'welcome' && database !== 'shut' && (
           <>
             <h1 className="wizard__title">Welcome home</h1>
             <p className="wizard__text">
@@ -166,6 +203,8 @@ export function SetupWizard() {
             </button>
           </>
         )}
+
+        {step === 'database' && DatabaseStep && <DatabaseStep secret={secret} onReady={() => void databaseIsReady()} />}
 
         {step === 'password' && (
           <>

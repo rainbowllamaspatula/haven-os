@@ -62,6 +62,7 @@ import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
 import { databaseAway } from "./asleep";
+import { firstDay, homeEnv } from "./this-house";
 import { rightOne, waitFor, waitWords, wrongOne } from "./wrong-passwords";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
@@ -1440,7 +1441,10 @@ const handlers = {
 	// The ones with a timetable start first, each in its own secret scope (a
 	// key is read once per run); the every-minute ones run while they work; then
 	// this waits for all of them. Each looks after its own failures.
-	async scheduled(controller, env, _ctx): Promise<void> {
+	async scheduled(controller, given, _ctx): Promise<void> {
+		const env = await homeEnv(given);
+		// No database yet, in a house that makes its own: nothing to do until it has one.
+		if (!env.SUPABASE_URL) return;
 		await knowThePlace(env);
 		const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
 			auth: { persistSession: false, autoRefreshToken: false },
@@ -1458,8 +1462,11 @@ const handlers = {
 // own failures are unaffected.
 export default {
 	...handlers,
-	async fetch(request, env, ctx): Promise<Response> {
+	async fetch(request, given, ctx): Promise<Response> {
 		try {
+			const env = await homeEnv(given);
+			const early = await firstDay(request, env);
+			if (early) return early;
 			// Everything behind the app's addresses works in the house's own days,
 			// and the page Claude connects through says whose house it is.
 			if (request.method !== "OPTIONS" && /^\/(api|mcp|oauth)(\/|$)/.test(new URL(request.url).pathname)) await knowThePlace(env, ctx);
