@@ -100,7 +100,7 @@ function ask(url) {
 <p class="house">${esc(house.replace(/^https:\/\//, ""))}</p>
 <p>Go on only if that's the address of <b>your own</b> house, and you pressed the button there just now. If somebody sent you a link to this page, close it.</p>
 <form method="post" action="/go"><input type="hidden" name="house" value="${esc(house)}"><input type="hidden" name="nonce" value="${nonce}"><input type="hidden" name="challenge" value="${challenge}"><button>Yes, it's my house</button></form>
-<small>Next, Supabase asks you to sign in and give permission.</small>`,
+<small>Next, Supabase shows you what Haven is asking for. Press <b>Authorize Haven</b> there. It says <b>all projects</b> because yours isn't made yet. Your house gives the permission back as soon as its database is ready.</small>`,
 	);
 }
 
