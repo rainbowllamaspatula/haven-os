@@ -117,7 +117,7 @@ describe("a house with no database yet", () => {
 	it("leaves alone a house that was given one at Deploy", async () => {
 		const given = { SUPABASE_URL: "https://mine.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k" };
 		const { env } = house({ ...given, VOICE_NOTES: null });
-		expect(await homeEnv(env)).toBe(env);
+		expect(await homeEnv(env)).toEqual(env);
 	});
 });
 

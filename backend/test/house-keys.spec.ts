@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { houseKeys, seal, unseal } from "../src/house-keys";
+import { forOneRequest, houseKeys, seal, unseal } from "../src/house-keys";
 import { SecretReadError, getSecret, hasSecret, secretPresence, withSecretScope } from "../src/secrets";
 import { pretendDb } from "./pretend-db";
 
@@ -11,9 +11,9 @@ function house(rows: Record<string, unknown>, more: Record<string, unknown> = {}
 	const asked: string[] = [];
 	vi.stubGlobal("fetch", async (to: Request | string | URL) => {
 		const url = new URL(to instanceof Request ? to.url : String(to));
-		const key = url.searchParams.get("key")?.replace(/^eq\./, "") ?? "";
+		const key = url.searchParams.get("key") ?? "";
 		asked.push(key);
-		return Response.json(key in rows ? [{ value: rows[key] }] : []);
+		return Response.json(Object.entries(rows).filter(([k]) => k.startsWith(key.replace(/^like\.|%$/g, ""))).map(([k, value]) => ({ key: k, value })));
 	});
 	return { asked, env: { SUPABASE_URL: "https://db.test", SUPABASE_SERVICE_ROLE_KEY: "made-up", SESSION_SECRET: SECRET, ...more } as unknown as Env };
 }
@@ -80,13 +80,69 @@ describe("the one door to the keys", () => {
 		expect(await secretPresence(env, "NOTION_TOKEN")).toBe("unreadable");
 	});
 
-	it("asks once for each key in one run", async () => {
+	it("asks once for them all in one run", async () => {
 		const { env, asked } = house({ "keys.kept.NOTION_TOKEN": await seal(SECRET, "NOTION_TOKEN", KEY) });
 		await withSecretScope(async () => {
 			await getSecret(env, "NOTION_TOKEN");
 			await getSecret(env, "NOTION_TOKEN");
 		});
-		expect(asked).toEqual(["keys.kept.NOTION_TOKEN"]);
+		expect(asked).toEqual(["like.keys.kept.%"]);
+	});
+});
+
+// Cloudflare's free plan lets a request ask 50 things, its own key store among them. One message
+// looks at the keys about twenty times: 1.2.0 asked each time, and the companion went quiet.
+describe("a request that looks at the keys over and over", () => {
+	const often = async (env: Env) => {
+		for (let i = 0; i < 4; i++) await Promise.all((["ANTHROPIC_API_KEY", "NOTION_TOKEN", "GETIMG_API_KEY"] as const).map((k) => hasSecret(env, k)));
+	};
+	const counted = (value: string) => {
+		const b = { asked: 0, get: async () => (b.asked++, value) };
+		return b;
+	};
+
+	it("asks the database once, and Cloudflare's store once for each key that's only there", async () => {
+		const [notion, anthropic] = [counted("old"), counted("old")];
+		const { env, asked } = house({ "keys.kept.NOTION_TOKEN": await seal(SECRET, "NOTION_TOKEN", KEY) }, { NOTION_TOKEN: notion, ANTHROPIC_API_KEY: anthropic });
+		const mine = forOneRequest(env);
+		await often(mine);
+		expect(await getSecret(mine, "NOTION_TOKEN")).toBe(KEY);
+		expect([asked.length, notion.asked, anthropic.asked]).toEqual([1, 0, 1]);
+	});
+
+	it("the next request asks again, so a changed key is the one it gets", async () => {
+		const rows: Record<string, unknown> = { "keys.kept.NOTION_TOKEN": await seal(SECRET, "NOTION_TOKEN", "first") };
+		const { env, asked } = house(rows);
+		expect(await getSecret(forOneRequest(env), "NOTION_TOKEN")).toBe("first");
+		rows["keys.kept.NOTION_TOKEN"] = await seal(SECRET, "NOTION_TOKEN", KEY);
+		expect(await getSecret(forOneRequest(env), "NOTION_TOKEN")).toBe(KEY);
+		expect(asked).toHaveLength(2);
+	});
+
+	it("one that's just been saved is the one that's tested", async () => {
+		const rows: Record<string, unknown> = { "keys.kept.NOTION_TOKEN": await seal(SECRET, "NOTION_TOKEN", "first") };
+		const mine = forOneRequest(house(rows).env);
+		expect(await getSecret(mine, "NOTION_TOKEN")).toBe("first");
+		const db = pretendDb({ preferences: [] });
+		await houseKeys.save(mine, db.db(), "NOTION_TOKEN", KEY);
+		rows["keys.kept.NOTION_TOKEN"] = db.setting("keys.kept.NOTION_TOKEN");
+		expect(await getSecret(mine, "NOTION_TOKEN")).toBe(KEY);
+	});
+
+	it("a failed look isn't remembered", async () => {
+		const { env } = house({ "keys.kept.NOTION_TOKEN": await seal(SECRET, "NOTION_TOKEN", KEY) });
+		const mine = forOneRequest(env);
+		const works = globalThis.fetch;
+		vi.stubGlobal("fetch", async () => Response.json({ message: "asleep" }, { status: 400 }));
+		await expect(getSecret(mine, "NOTION_TOKEN")).rejects.toBeInstanceOf(SecretReadError);
+		vi.stubGlobal("fetch", works);
+		expect(await getSecret(mine, "NOTION_TOKEN")).toBe(KEY);
+
+		let down = true;
+		const flaky = forOneRequest(house({}, { GETIMG_API_KEY: { get: async () => { if (down) throw new Error("not now"); return "there"; } } }).env);
+		await expect(getSecret(flaky, "GETIMG_API_KEY")).rejects.toBeInstanceOf(SecretReadError);
+		down = false;
+		expect(await getSecret(flaky, "GETIMG_API_KEY")).toBe("there");
 	});
 });
 
