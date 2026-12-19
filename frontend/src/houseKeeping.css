@@ -73,7 +73,7 @@
 .fusebox__room .fusebox__roomneeds { color: var(--tx3); }
 .fusebox__room .fusebox__housebtn { min-width: 98px; }
 
-/* The same rooms, the day someone moves in (SetupWizard.tsx). */
+/* The same rooms, the day someone moves in (setup/). */
 .wizard__room {
   display: flex;
   gap: 0.75rem;
@@ -90,7 +90,19 @@
 .wizard__room small { display: block; font-size: 0.82rem; color: var(--tx3); }
 .wizard__room + .wizard__row { margin-top: 1rem; }
 
-/* Building the house its database (BuildDatabase.tsx). */
+.wizard__all { width: 100%; margin-bottom: 0.75rem; }
+.wizard__sub { margin: 1rem 0 0.35rem; font-size: 0.85rem; font-weight: 600; color: var(--tx3); }
+.wizard__count { margin: 0 0 0.35rem; font-size: 0.82rem; color: var(--tx3); }
+.wizard__link { margin: 0 0 0.75rem; font-size: 0.95rem; }
+.wizard__link a { color: var(--teal-300); }
+.wizard__card--wide { width: min(94vw, 640px); }
+/* The Fuse Box's Notion page, in the wizard's own hand. */
+.wizard .fusebox__notionkind { margin: 0 0 1.25rem; }
+.wizard .fusebox__seclabel { margin: 0; font: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tx); }
+.wizard .fusebox__foot { margin: 0; font: inherit; font-size: 0.88rem; line-height: 1.45; color: var(--tx3); }
+.wizard .fusebox__keybtn { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; border-radius: 8px; }
+
+/* Building the house its database (setup/BuildDatabase.tsx). */
 .wizard__steps { margin: 0 0 1.25rem; padding-left: 1.25rem; font-size: 0.92rem; line-height: 1.5; color: var(--tx2); }
 .wizard__steps > li { margin-bottom: 0.6rem; }
 .wizard__sections { margin: 0.5rem 0 0; border: 1px solid var(--bd); border-radius: 10px; }

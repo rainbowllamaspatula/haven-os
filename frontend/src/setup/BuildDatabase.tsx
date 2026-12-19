@@ -7,7 +7,7 @@
  * stays on this page until the database answers, and is never kept.
  */
 import { useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api } from '../api';
 
 /** What Supabase's answer left in the address, taken out of it at once. Null: they haven't just been there. */
 function justBack(): { code: string; nonce: string } | 'no' | null {

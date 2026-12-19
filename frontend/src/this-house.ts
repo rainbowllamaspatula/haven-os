@@ -4,8 +4,6 @@
  * the house's own can go here.
  */
 import type { ComponentType } from 'react';
-import { HOUSE_ROOMS } from '../../shared/house-rooms';
-import { BuildDatabase } from './BuildDatabase';
 import { UpdateNotice } from './UpdateNotice';
 import './updateNotice.css';
 
@@ -41,11 +39,8 @@ export const NOTION_PICKS = ['journal_ds', 'tasks_ds', 'projects_ds'] as const;
 /** What the Hearth shows and never controls, as its panel says it. */
 export const READ_ONLY = 'Plugs and alarms';
 
-/** The rooms a new house is offered on its first day. */
-export const FIRST_ROOMS = HOUSE_ROOMS;
-
-/** The setup wizard's step that builds the house's database, when it was deployed without one. */
-export const DatabaseStep: ComponentType<{ secret: string; onReady: () => void }> | null = BuildDatabase;
+/** What a house shows until it's been set up. */
+export { SetupWizard } from './setup';
 
 /**
  * A line in the drawer, under the Fuse Box, when the house has something to tell its owner:

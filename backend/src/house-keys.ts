@@ -72,6 +72,12 @@ export async function keptKey(env: Env, name: string): Promise<Found> {
 	return value === null ? { is: "shut" } : { is: "here", value };
 }
 
+/** Takes one out, with what was said of it when it was tested. */
+export async function forgetKey(db: SupabaseClient, name: string): Promise<void> {
+	const { error } = await db.from("preferences").delete().in("key", [PREFIX + name, `keys.health.${name}`]);
+	if (error) throw new Error(`Couldn't take ${name} out again: ${error.message}`);
+}
+
 /** What the Fuse Box's keys panel needs of them (fusebox-keys.ts). */
 export const houseKeys: OwnKeys = {
 	async list(db) {
