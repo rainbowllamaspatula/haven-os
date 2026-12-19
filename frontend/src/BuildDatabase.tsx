@@ -178,8 +178,9 @@ export function BuildDatabase({ secret, onReady }: { secret: string; onReady: ()
               </dl>
             </li>
             <li>
-              Press <b>Review access</b> and make the token. Copy it, and paste it here. Your house uses it now and doesn&apos;t
-              keep it.
+              Press <b>Review access</b>. Supabase marks the token <b>High risk</b>, because it can make a project and build in it.
+              That&apos;s expected. Press <b>Create token</b>, copy it, and paste it here. Your house uses it now and doesn&apos;t keep
+              it, and you can delete it in Supabase when your database is ready.
             </li>
           </ol>
           <label className="wizard__field">
