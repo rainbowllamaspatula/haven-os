@@ -141,7 +141,7 @@ export function KeysCircuit({ open, ready, onBack, connections }: CircuitProps &
                     ? 'In the store, but failing its test'
                     : k.set
                       ? 'In the store, never tested — could be a deploy-time placeholder'
-                      : 'Not in the Secrets Store yet'
+                      : 'Not set yet'
               }
             />
             <div className="fusebox__keyid">
@@ -217,9 +217,9 @@ export function KeysCircuit({ open, ready, onBack, connections }: CircuitProps &
       {keys && connections}
 
       <div className="fusebox__foot">
-        Tests run against the value the house actually runs on — the Secrets Store
-        binding — and every verdict is recorded: rooms light only on a key that has
-        passed. Rotation is live on the next call; no deploy.
+        Tests run against the value the house actually runs on, and every verdict is
+        recorded: rooms light only on a key that has passed. Rotation is live on the
+        next call; no deploy.
       </div>
     </div>
   );

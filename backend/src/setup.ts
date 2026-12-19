@@ -21,7 +21,7 @@ import { ensureStoreCoordinates, saveKey, testKey } from "./fusebox-keys";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
 import { recordKeyHealth } from "./key-health";
-import { moveIn } from "./this-house";
+import { OWN_KEYS, moveIn } from "./this-house";
 
 const PBKDF2_ITERATIONS = 100_000;
 
@@ -244,7 +244,9 @@ export async function handleSetupRequest(
 		// 1. Store coordinates (account + store ids) — discovered via the deploy
 		//    token and persisted, so the keys circuit can write from now on.
 		const coords = await ensureStoreCoordinates(env, supabase);
-		if (!coords.ok) return json({ ok: false, error: coords.error }, 502);
+		//    A house with a place of its own for keys doesn't need them for that:
+		//    only its Update button does, so going without isn't a reason to stop.
+		if (!coords.ok && !OWN_KEYS) return json({ ok: false, error: coords.error }, 502);
 
 		// 2. The Anthropic key, through the same machinery the keys circuit
 		//    uses — then the REAL test against the stored value, its verdict

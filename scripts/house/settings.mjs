@@ -8,15 +8,19 @@ export function readJsonc(text) {
 }
 
 export function deploySettings(release, house, build) {
-	const store = house.secrets_store_secrets?.[0]?.store_id;
+	// Only a house from before 1.2 has a key store of Cloudflare's. It keeps every key it has
+	// in there, whatever this release asks for: that's the only place some of them are.
+	const kept = house.secrets_store_secrets ?? [];
+	const store = kept[0]?.store_id;
 	if (!house.name) throw new Error("This house's wrangler.jsonc doesn't say what it's called.");
-	if (!store || /^0+$/.test(store)) throw new Error("This house's wrangler.jsonc doesn't say which key store is its own.");
+	if (kept.length && (!store || /^0+$/.test(store))) throw new Error("This house's wrangler.jsonc doesn't say which key store is its own.");
 	const own = new Map((house.r2_buckets ?? []).map((b) => [b.binding, b]));
-	const { $schema: _, ...rest } = release;
+	const { $schema: _, secrets_store_secrets: asked = [], ...rest } = release;
+	const keys = [...asked, ...kept.filter((k) => !asked.some((a) => a.binding === k.binding))].map((s) => ({ ...s, store_id: store }));
 	const settings = {
 		...rest,
 		name: house.name,
-		secrets_store_secrets: (release.secrets_store_secrets ?? []).map((s) => ({ ...s, store_id: store })),
+		...(store ? { secrets_store_secrets: keys } : {}),
 		r2_buckets: (release.r2_buckets ?? []).map((b) => {
 			if (!own.has(b.binding)) throw new Error(`This release wants a bucket this house hasn't got: ${b.binding}.`);
 			return { ...b, ...own.get(b.binding) };

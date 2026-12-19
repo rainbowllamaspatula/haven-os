@@ -33,6 +33,10 @@
  * legacy lowercase rows predate the convention; the case-insensitive match
  * finds them and rotation PATCHes them in place, so they never need renaming.
  *
+ * A house can keep its keys somewhere of its own instead (this-house.ts
+ * OWN_KEYS). Then that's where a saved key goes, and the store is only read,
+ * for the keys it still has in there.
+ *
  * Post-cutover: consumers and test buttons alike resolve values through
  * secrets.ts (the binding), so a test exercises exactly what the house runs
  * on — the store value — and a rotation is testable the second it saves.
@@ -45,6 +49,7 @@ import { probe } from "./key-probe";
 import { HOUSE } from "./rooms";
 import { filled, type KeyVerdict, type RoomKey } from "./room-code";
 import { getSecret } from "./secrets";
+import { OWN_KEYS } from "./this-house";
 
 export type KeyRegistryEntry = {
 	/**
@@ -101,6 +106,13 @@ const KEYS: RoomKey[] = [...HOUSE_KEYS, ...HOUSE.flatMap((r) => r.keys ?? [])].s
 export const KEY_REGISTRY: KeyRegistryEntry[] = KEYS.map((k) => ({ name: k.name, consumer: filled(HOUSE, k.consumer), testable: true }));
 
 const byName = new Map(KEYS.map((e) => [e.name, e]));
+
+/** A place of the house's own for its keys. Null in this-house.ts: they're in the Secrets Store. */
+export type OwnKeys = {
+	/** The keys that are in there, and when each was last saved. Never a value. */
+	list: (supabase: SupabaseClient) => Promise<Map<string, string | null>>;
+	save: (env: Env, supabase: SupabaseClient, name: string, value: string) => Promise<{ ok: true; created: boolean } | { ok: false; error: string }>;
+};
 
 /** Longest plausible secret value — a paste guard, not a real limit. */
 const MAX_VALUE_LENGTH = 5000;
@@ -203,6 +215,12 @@ export type KeyStatusRow = {
 	tested: KeyHealth | null;
 };
 
+async function inTheStore(env: Env, supabase: SupabaseClient): Promise<{ ok: true; result: StoreSecretRow[] } | { ok: false; error: string }> {
+	const cfg = await resolveStoreConfig(env, supabase);
+	if ("missing" in cfg) return { ok: false, error: `The keys circuit is missing ${cfg.missing}.` };
+	return storeFetch<StoreSecretRow[]>(cfg, "/secrets?per_page=100");
+}
+
 /**
  * The registry merged with the store's metadata list. Status and last-updated
  * come straight from the store (Read-visible metadata only — never a value,
@@ -213,11 +231,16 @@ export type KeyStatusRow = {
 export async function listKeys(env: Env, supabase: SupabaseClient): Promise<
 	{ ok: true; keys: KeyStatusRow[] } | { ok: false; error: string }
 > {
-	const cfg = await resolveStoreConfig(env, supabase);
-	if ("missing" in cfg) return { ok: false, error: `The keys circuit is missing ${cfg.missing}.` };
-	const listed = await storeFetch<StoreSecretRow[]>(cfg, "/secrets?per_page=100");
-	if (!listed.ok) return listed;
-	const stored = new Map(listed.result.map((s) => [s.name.toLowerCase(), s]));
+	let own: Map<string, string | null> | null = null;
+	try {
+		own = OWN_KEYS ? await OWN_KEYS.list(supabase) : null;
+	} catch (err) {
+		return { ok: false, error: err instanceof Error ? err.message : String(err) };
+	}
+	const listed = await inTheStore(env, supabase);
+	// With a place of its own, a house needs no store, so one it can't reach is no reason to show nothing.
+	if (!listed.ok && !own) return listed;
+	const stored = new Map((listed.ok ? listed.result : []).map((s) => [s.name.toLowerCase(), s]));
 	// Health flags are best-effort here: a read hiccup shows "unverified", it
 	// never takes the whole circuit view down.
 	const health = await readKeyHealth(supabase).catch((err) => {
@@ -235,8 +258,8 @@ export async function listKeys(env: Env, supabase: SupabaseClient): Promise<
 				secret_name: row?.name ?? entry.name,
 				consumer: entry.consumer,
 				testable: entry.testable,
-				set: row !== undefined,
-				modified: row?.modified ?? row?.created ?? null,
+				set: !!own?.has(entry.name) || row !== undefined,
+				modified: own?.get(entry.name) ?? row?.modified ?? row?.created ?? null,
 				tested: health.get(entry.name) ?? null,
 			};
 		}),
@@ -268,6 +291,7 @@ export async function saveKey(
 	if (clean.length > MAX_VALUE_LENGTH) {
 		return { ok: false, error: "That value is implausibly long for a key." };
 	}
+	if (OWN_KEYS) return OWN_KEYS.save(env, supabase, entry.name, clean);
 
 	const cfg = await resolveStoreConfig(env, supabase);
 	if ("missing" in cfg) return { ok: false, error: `The keys circuit is missing ${cfg.missing}.` };

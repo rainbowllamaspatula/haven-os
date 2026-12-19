@@ -235,6 +235,9 @@ const mem = (id: string, over: Row = {}): Row => ({
 });
 
 describe("memories with no embedding", () => {
+	/** Looking for a key in the house's database isn't the embedder being asked. None there. */
+	const embedderOnly = (answer: typeof fetch) => (async (to, init) => (String(to instanceof Request ? to.url : to).includes("/rest/v1/") ? Response.json([]) : answer(to, init))) as typeof fetch;
+
 	it("the list marks each row and counts every missing one, whatever the filter", async () => {
 		const rows = [mem("a", { embedding: "[0.1]" }), mem("b"), mem("c", { active: false })];
 		const out = await listMemories(memoryTable(rows), { active: "active" });
@@ -251,7 +254,7 @@ describe("memories with no embedding", () => {
 
 	it("embedMissing embeds title + content and writes ONLY the vector", async () => {
 		const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ embedding: [0.1, 0.2] }), { status: 200 }));
-		vi.stubGlobal("fetch", fetchSpy);
+		vi.stubGlobal("fetch", embedderOnly(fetchSpy));
 		const rows = [mem("a", { embedding: "[0.9]" }), mem("b"), mem("c", { active: false })];
 		const out = await embedMissing(ENV, memoryTable(rows));
 		expect(out).toEqual({ ok: true, report: { embedded: 2, failed: [], remaining: 0 } });
@@ -266,7 +269,7 @@ describe("memories with no embedding", () => {
 		let n = 0;
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => (++n === 1 ? new Response("embedder on fire", { status: 500 }) : new Response(JSON.stringify({ embedding: [0.3] }), { status: 200 }))),
+			embedderOnly(async () => (++n === 1 ? new Response("embedder on fire", { status: 500 }) : new Response(JSON.stringify({ embedding: [0.3] }), { status: 200 }))),
 		);
 		const rows = [mem("a"), mem("b")];
 		const out = await embedMissing(ENV, memoryTable(rows));
