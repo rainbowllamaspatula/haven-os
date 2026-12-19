@@ -62,7 +62,7 @@ import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
 import { databaseAway } from "./asleep";
-import { firstDay, homeEnv } from "./this-house";
+import { firstDay, homeEnv, whileWaiting } from "./this-house";
 import { rightOne, waitFor, waitWords, wrongOne } from "./wrong-passwords";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
@@ -1443,8 +1443,8 @@ const handlers = {
 	// this waits for all of them. Each looks after its own failures.
 	async scheduled(controller, given, _ctx): Promise<void> {
 		const env = await homeEnv(given);
-		// No database yet, in a house that makes its own: nothing to do until it has one.
-		if (!env.SUPABASE_URL) return;
+		// No database yet, in a house that makes its own: nothing else to do until it has one.
+		if (!env.SUPABASE_URL) return whileWaiting(env);
 		await knowThePlace(env);
 		const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
 			auth: { persistSession: false, autoRefreshToken: false },

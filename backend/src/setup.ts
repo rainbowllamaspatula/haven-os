@@ -21,7 +21,7 @@ import { ensureStoreCoordinates, saveKey, testKey } from "./fusebox-keys";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
 import { recordKeyHealth } from "./key-health";
-import { NOT_OWNER, isOwner } from "./owner";
+import { NOT_OWNER, isOwner, isOwnerHere, ownerPass } from "./owner";
 import { OWN_KEYS, moveIn } from "./this-house";
 
 const PBKDF2_ITERATIONS = 100_000;
@@ -160,7 +160,8 @@ export async function handleSetupRequest(
 		} catch {
 			return json({ ok: false, error: "Body must be JSON." }, 400);
 		}
-		return isOwner(env, body.session_secret) ? json({ ok: true }) : json({ ok: false, error: NOT_OWNER }, 403);
+		if (!isOwner(env, body.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+		return Response.json({ ok: true }, { headers: { ...CORS, "Set-Cookie": await ownerPass(env) } });
 	}
 
 	if (request.method === "POST" && url.pathname === "/api/setup/test-key") {
@@ -170,7 +171,7 @@ export async function handleSetupRequest(
 		} catch {
 			return json({ ok: false, error: "Body must be JSON." }, 400);
 		}
-		if (!isOwner(env, body.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+		if (!(await isOwnerHere(request, env, body.session_secret))) return json({ ok: false, error: NOT_OWNER }, 403);
 		const key = typeof body.anthropic_key === "string" ? body.anthropic_key.trim() : "";
 		if (!key) return json({ ok: false, error: "Paste the Anthropic key first." }, 400);
 		try {
@@ -208,7 +209,7 @@ export async function handleSetupRequest(
 		} catch {
 			return json({ ok: false, error: "Body must be JSON." }, 400);
 		}
-		if (!isOwner(env, body.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+		if (!(await isOwnerHere(request, env, body.session_secret))) return json({ ok: false, error: NOT_OWNER }, 403);
 
 		const password = typeof body.password === "string" ? body.password : "";
 		if (password.length < 8) {

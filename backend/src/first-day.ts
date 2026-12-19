@@ -5,8 +5,9 @@
  * (setup.ts) takes over, and this never answers again.
  */
 import { hasDatabase, whereItIs } from "./house-database";
-import { NOT_OWNER, isOwner } from "./owner";
-import { Refused, buildDatabase, makeProject, organisations } from "./supabase-door";
+import { NOT_OWNER, isOwner, isOwnerHere, ownerPass } from "./owner";
+import { connected, finishConnect, handBack, startConnect } from "./supabase-connect";
+import { Denied, Refused, buildDatabase, makeProject, organisations } from "./supabase-door";
 
 // Never a 401: the app takes one to mean it's been logged out, and reloads (frontend api.ts).
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -24,26 +25,44 @@ export async function firstDay(request: Request, env: Env): Promise<Response | n
 	}
 
 	if (request.method === "GET" && url.pathname === "/api/setup/status") {
-		return json({ ok: true, setup_required: true, database: (await whereItIs(env)).is });
+		return json({ ok: true, setup_required: true, database: (await whereItIs(env)).is, owner: await isOwnerHere(request, env) });
 	}
 
-	const what = /^\/api\/setup\/(owner|database\/(?:look|make|build))$/.exec(url.pathname)?.[1];
+	const what = /^\/api\/setup\/(owner|connect\/(?:start|finish)|database\/(?:look|make|build))$/.exec(url.pathname)?.[1];
 	if (request.method !== "POST" || !what) return json({ ok: false, error: "This house needs its first-run setup." }, 403);
 
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-	if (!isOwner(env, body?.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
-	if (what === "owner") return json({ ok: true });
+	if (what === "owner") {
+		if (!isOwner(env, body?.session_secret)) return json({ ok: false, error: NOT_OWNER }, 403);
+		return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store", "Set-Cookie": await ownerPass(env) } });
+	}
+	if (!(await isOwnerHere(request, env, body?.session_secret))) return json({ ok: false, error: NOT_OWNER }, 403);
 
-	const token = typeof body?.token === "string" ? body.token.trim() : "";
-	if (!token) return json({ ok: false, error: "Paste the token first." }, 400);
+	let pasted = "";
 	try {
+		if (what === "connect/start") return json({ ok: true, to: await startConnect(env, url.origin) });
+		if (what === "connect/finish") {
+			if (await finishConnect(env, body?.code, body?.nonce)) return json({ ok: true });
+			throw new Refused("The permission didn't get through. Nothing was made. Press Connect Supabase to try again.");
+		}
+
+		// A token they pasted, or the permission the Connect button got.
+		pasted = typeof body?.token === "string" ? body.token.trim() : "";
+		const token = pasted || (await connected(env));
+		if (!token) return json({ ok: false, error: "Your house hasn't got permission from Supabase yet, or it ran out. Press Connect Supabase.", reconnect: true }, 400);
 		if (what === "database/look") return json({ ok: true, database: (await whereItIs(env)).is, organisations: await organisations(token) });
 		if (what === "database/make") {
 			await makeProject(env, token, String(body?.organisation ?? ""), String(body?.city ?? ""));
 			return json({ ok: true });
 		}
-		return json({ ok: true, built: await buildDatabase(env, token) });
+		const built = await buildDatabase(env, token);
+		if (built.is === "ready") await handBack(env).catch((err) => console.error("handing the permission back:", err instanceof Error ? err.message : err));
+		return json({ ok: true, built });
 	} catch (err) {
+		if (err instanceof Denied && !pasted) {
+			await handBack(env).catch(() => {});
+			return json({ ok: false, error: "Supabase didn't accept the permission. Press Connect Supabase to give it again.", reconnect: true }, 400);
+		}
 		if (err instanceof Refused) return json({ ok: false, error: err.message }, 400);
 		console.error("building the database:", err instanceof Error ? err.message : err);
 		return json({ ok: false, error: "Something went wrong on the way to Supabase. Nothing is lost: try again in a moment." }, 502);
