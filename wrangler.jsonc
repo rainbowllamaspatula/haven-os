@@ -3,6 +3,9 @@
  * button (and Workers Builds) looks for it. backend/wrangler.jsonc is the one the
  * tests and the local sandbox use.
  *
+ * Everything here is on the Deploy screen for somebody to wonder about, so what
+ * they needn't see is put in when the house is built (scripts/house/settings.mjs).
+ *
  * The Deploy screen asks for one secret (.env.example). The database and the
  * keys aren't here: the house makes the one and keeps the others itself
  * (backend/src/house-database.ts, house-keys.ts). A house from before 1.2 has a
@@ -21,14 +24,6 @@
 	// defaults-with-warnings never decide either one (scratch-run F14).
 	"workers_dev": true,
 	"preview_urls": false,
-	"vars": {
-		"ENVIRONMENT": "production",
-		"NOTION_VERSION": "2025-09-03",
-		// The gallery bucket's NAME, for presigned reference URLs (the binding
-		// hides it, the S3 URL needs it). If you rename the GALLERY bucket at
-		// deploy time, change this to match.
-		"GALLERY_BUCKET": "haven-gallery"
-	},
 	"assets": {
 		"directory": "frontend/dist",
 		"binding": "ASSETS",

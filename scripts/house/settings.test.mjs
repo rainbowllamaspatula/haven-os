@@ -35,6 +35,12 @@ describe("the settings a house is deployed with", () => {
 		assert.equal(s.vars.HAVEN_VERSION, "1.0.0");
 	});
 
+	it("always have the front door's lock on, whatever the house's own copy says", () => {
+		const own = { ...house(), vars: { ENVIRONMENT: "development", NOTION_VERSION: "1999-01-01" } };
+		const { vars } = deploySettings(HERE, own, {});
+		assert.deepEqual([vars.ENVIRONMENT, vars.NOTION_VERSION], ["production", "2025-09-03"]);
+	});
+
 	it("take everything else from the release, a new job included", () => {
 		const release = structuredClone(HERE);
 		release.compatibility_date = "2027-01-01";
@@ -72,6 +78,9 @@ describe("the Deploy screen", () => {
 	it("asks for one thing", () => {
 		const asked = readFileSync(new URL("../../.env.example", import.meta.url), "utf8").match(/^[A-Z_]+(?==)/gm);
 		assert.deepEqual(asked, ["SESSION_SECRET"]);
+		// These come up as boxes to fill in.
+		assert.equal("vars" in HERE, false);
+		assert.equal("secrets_store_secrets" in HERE, false);
 	});
 	it("says what each thing on it is", () => {
 		const { cloudflare } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));

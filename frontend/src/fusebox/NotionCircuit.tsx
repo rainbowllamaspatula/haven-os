@@ -2,18 +2,18 @@
  * The Notion page (Wave 7b, item 3): which of the owner's databases are their
  * tasks, their projects and the companion's journal, and which column in each
  * is which. Everything is picked from their real Notion; nothing is typed but
- * the two optional pages. A column left on "not used" is never touched.
+ * the two optional pages. A column left on "not used" is never touched. Each
+ * says which kinds of column it can be, because only those are offered.
  */
 import { useCallback, useState, type ReactNode } from 'react';
 import { useOnLeave, useRun } from '../hooks';
+import { kindsOf, likely, type Column, type Role } from './notionColumns';
 import { notionIdIn } from './notionIds';
 import { fbFetch, type CircuitProps } from './shared';
 
 type Kind = 'tasks' | 'projects' | 'journal';
-type Role = { key: string; label: string; types: string[] };
 type Source = { id: string; title: string; columns: Record<string, string> };
 type Choices = Record<Kind, Source[]> & { roots: { companion: string; workspace: string } };
-type Column = { name: string; type: string };
 
 const KINDS: { kind: Kind; name: string; what: string }[] = [
   { kind: 'tasks', name: 'Tasks', what: 'Where your tasks live. New ones the companion adds go in the first.' },
@@ -89,10 +89,10 @@ export function NotionChoices({ base, on, shown = true, foot, children }: Choice
     setPicking(null);
     if (!choices || choices[kind].some((s) => s.id === db.id)) return;
     const cols = await fetchColumns(db.id);
-    // The name column is the database's own title: there's only ever one.
-    const title = cols?.find((c) => c.type === 'title')?.name ?? '';
+    // The name column is the database's own title: there's only ever one. The rest are theirs to check.
+    const matched = cols && roles ? likely(roles[kind], cols) : {};
     setChanged(true);
-    setChoices((c) => c && { ...c, [kind]: [...c[kind], { id: db.id, title: db.title, columns: title ? { title } : {} }] });
+    setChoices((c) => c && { ...c, [kind]: [...c[kind], { id: db.id, title: db.title, columns: matched }] });
   };
   const remove = (kind: Kind, id: string) => {
     setChanged(true);
@@ -164,6 +164,7 @@ export function NotionChoices({ base, on, shown = true, foot, children }: Choice
                                   </option>
                                 ))}
                               </select>
+                              <span className="fusebox__wskind">{fits.length ? `${kindsOf(r)} column` : `Needs a ${kindsOf(r)} column`}</span>
                             </div>
                           );
                         })}
@@ -264,7 +265,7 @@ function Picker({ base, onPick, onClose }: { base: string; onPick: (db: { id: st
           {d.title}
         </button>
       ))}
-      {found && found.length === 0 && <div className="fusebox__checking">None found. In Notion, add the integration to the database under ••• → Connections.</div>}
+      {found && found.length === 0 && <div className="fusebox__checking">None found. In Notion, open your Haven connection, then Content access, then Edit access. Choose the pages your databases are on.</div>}
       {next && (
         <button className="fusebox__keybtn" onClick={() => void look(q, next)}>
           More

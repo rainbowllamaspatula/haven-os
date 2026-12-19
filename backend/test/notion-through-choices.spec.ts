@@ -81,6 +81,38 @@ describe("a task the companion adds", () => {
 		});
 	});
 
+	it("is marked high in a priority column of choices, whatever it calls that", async () => {
+		const was = SCHEMA[TASKS] as { properties: Record<string, unknown> };
+		const withChoices = (...names: string[]) => {
+			forgetColumns();
+			sent = [];
+			SCHEMA[TASKS] = { properties: { ...was.properties, e: { name: "Urgent", type: "select", select: { options: names.map((name) => ({ name })) } } } };
+		};
+		const add = (highPriority: boolean) => createTask(env, { title: "x", date: "2026-12-20", time: null, category: null, highPriority });
+		try {
+			withChoices("Low", "Medium", "High");
+			expect(await add(true)).toEqual({ url: "https://notion.test/new" });
+			expect(written().properties.Urgent).toEqual({ select: { name: "High" } });
+
+			withChoices("Low", "🔥 Urgent!");
+			await add(true);
+			expect(written().properties.Urgent).toEqual({ select: { name: "🔥 Urgent!" } });
+
+			// Not high: the column is left alone, not marked low.
+			withChoices("Low", "High");
+			await add(false);
+			expect(Object.keys(written().properties)).not.toContain("Urgent");
+
+			// Nothing there means high: the task still goes in, and it says so.
+			withChoices("Red", "Blue");
+			expect((await add(true)).note).toContain("Urgent");
+			expect(Object.keys(written().properties)).not.toContain("Urgent");
+		} finally {
+			SCHEMA[TASKS] = was;
+			forgetColumns();
+		}
+	});
+
 	it("leaves the status to the database's own default", async () => {
 		await createTask(env, { title: "x", date: "2026-12-20", time: null, category: null, highPriority: false });
 		expect(Object.keys(written().properties)).not.toContain("Stage");

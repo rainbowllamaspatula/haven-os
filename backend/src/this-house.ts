@@ -71,6 +71,9 @@ export const OWNER_WORDS = (user: string) => {
 /** Where a new key goes (fusebox-keys.ts): scrambled, in the house's own database. */
 export const OWN_KEYS = houseKeys;
 
+/** The login page in this house's own look (index.ts). */
+export { frontDoor } from "./front-door";
+
 /** The settings a request works with (index.ts): with the database the wizard made put in, and what the house says before there is one. */
 export { homeEnv } from "./house-database";
 export { firstDay } from "./first-day";

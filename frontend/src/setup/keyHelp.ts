@@ -1,6 +1,6 @@
 /**
  * What each key is for and how to get one, in the words of the page it's made on.
- * Checked against those pages in December 2026. If a site changes its buttons,
+ * Walked on the real pages on 19 December 2026 (Scratch Test 4), all but Home Assistant. If a site changes its buttons,
  * this is the place to change.
  */
 export type Field = { key: string; label: string; placeholder: string; secret: boolean };
@@ -11,7 +11,7 @@ export type KeyHelp = {
   what: string;
   /** Where to make it. */
   link: { to: string; says: string };
-  /** What to do there, one thing at a time. **Bold** is what it says on the page. */
+  /** What to do there, one thing at a time, as Step.tsx shows it. **Bold** is what it says on the page. */
   steps: string[];
   /** What it costs, said before they've made an account. */
   cost: string;
@@ -24,10 +24,11 @@ export const KEY_HELP: Record<string, KeyHelp> = {
     what: "This is how your companion thinks and talks. It's the only key your house can't open without.",
     link: { to: 'https://platform.claude.com/settings/keys', says: 'your Anthropic keys' },
     steps: [
-      'Sign in, or make an account.',
-      'Press **Create key**, and name it Haven.',
-      'Copy the key, and paste it here.',
-      "Under **Billing**, add some credit. Without any, the key works but your companion can't answer.",
+      "Sign in, or make an account.",
+      "Press **Create key**. If it asks where your code runs, choose **Somewhere else**.",
+      "Name it Haven. Change **Expires** to **Never**, or your companion goes quiet on the day it runs out. The yellow warning is normal.",
+      "Press **Create key**, copy the key, and paste it here.",
+      "On the [billing page](https://platform.claude.com/settings/billing), add some credit. Without any, the key works but your companion can't answer.",
     ],
     cost: 'You pay Anthropic for what you use.',
     fields: [{ key: 'ANTHROPIC_API_KEY', label: 'Anthropic key', placeholder: 'sk-ant-…', secret: true }],
@@ -36,8 +37,14 @@ export const KEY_HELP: Record<string, KeyHelp> = {
     name: 'OpenRouter',
     what: 'With it, your companion keeps memories, and finds the right one again later.',
     link: { to: 'https://openrouter.ai/settings/keys', says: 'your OpenRouter keys' },
-    steps: ['Sign in, or make an account.', 'Make a new key, and name it Haven.', 'Copy the key, and paste it here.', 'Under **Credits**, add a little credit.'],
-    cost: 'Keeping memories costs very little.',
+    steps: [
+      "Sign in, or make an account. If you end up on their front page, open the link above again.",
+      "Press **New key**, and name it Haven.",
+      "For **Expiration**, choose **No expiration**. For **Credit limit**, choose **$50**. That's the most it may ever use, not what you pay.",
+      "Press **Create**, copy the key, and paste it here.",
+      "On the [credits page](https://openrouter.ai/settings/credits), add the smallest amount you can.",
+    ],
+    cost: "Memories cost next to nothing, so a little credit lasts a very long time.",
     fields: [{ key: 'OPENROUTER_API_KEY', label: 'OpenRouter key', placeholder: 'sk-or-…', secret: true }],
   },
   ELEVENLABS_API_KEY: {
@@ -45,9 +52,10 @@ export const KEY_HELP: Record<string, KeyHelp> = {
     what: 'With it, your companion can send you voice notes.',
     link: { to: 'https://elevenlabs.io/app/developers/api-keys', says: 'your ElevenLabs keys' },
     steps: [
-      'Sign in, or make an account.',
-      'Make a new key, and name it Haven. If it asks what the key may do, allow **Text to Speech**, and **Voices** to read.',
-      'Copy the key, and paste it here.',
+      "Sign in, or make an account.",
+      "Press **Create Key**, and name it Haven. Leave **Expire After** on **Never**.",
+      "It shows a long list, and you only need two things from it. Set **Text to Speech** to **Access**. Further down, set **Voices** to **Read**. Leave the rest on **No Access**.",
+      "Press **Create Key**, copy the key, and paste it here.",
     ],
     cost: 'ElevenLabs has a free plan to try it with.',
     fields: [{ key: 'ELEVENLABS_API_KEY', label: 'ElevenLabs key', placeholder: 'sk_…', secret: true }],
@@ -57,10 +65,11 @@ export const KEY_HELP: Record<string, KeyHelp> = {
     what: 'This lets your house read and add to the Notion pages you choose, and no others.',
     link: { to: 'https://app.notion.com/developers/connections', says: "Notion's connections page" },
     steps: [
-      'Press **New connection**, and name it Haven.',
-      'Under **Authentication method**, choose **API token**. Press **Create connection**.',
-      'On the **Content access** tab, choose the pages and databases your house may use.',
-      'On the **Configuration** tab, copy the **API token**, and paste it here.',
+      "Sign in, or make an account.",
+      "Press **New connection**, and name it Haven. Check that the workspace it shows is the one you want, because that can't be changed later.",
+      "Leave **API token** and **No expiration** as they are, and press **Create connection**.",
+      "On the **Content access** tab, press **Edit access**. Choose the pages and databases your house may use, and press **Save**.",
+      "On the **Configuration** tab, copy the **API token**, and paste it here.",
     ],
     cost: "It's free.",
     fields: [{ key: 'NOTION_TOKEN', label: 'Notion token', placeholder: 'ntn_…', secret: true }],
@@ -69,9 +78,14 @@ export const KEY_HELP: Record<string, KeyHelp> = {
     name: 'getimg',
     what: 'This makes the pictures.',
     link: { to: 'https://getimg.ai/app/developer/api-keys', says: 'your getimg keys' },
-    steps: ['Sign in, or make an account.', 'Make a new key, and name it Haven.', 'Copy the key, and paste it here.'],
+    steps: [
+      "Sign in, or make an account.",
+      "Press **Create key**, and name it Haven. Leave the date empty.",
+      "Press **Create secret key**, copy the key, and paste it here.",
+      "Under **Billing**, add some credit for the pictures.",
+    ],
     cost: 'Each picture costs a little.',
-    fields: [{ key: 'GETIMG_API_KEY', label: 'getimg key', placeholder: 'key-…', secret: true }],
+    fields: [{ key: 'GETIMG_API_KEY', label: 'getimg key', placeholder: 'sk_…', secret: true }],
   },
   HA_MCP_URL: {
     name: 'Home Assistant',

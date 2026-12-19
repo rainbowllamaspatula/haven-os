@@ -1218,7 +1218,9 @@ function App() {
       return false;
     }
   }, []);
-  useVisiblePoll(ambientPoll, 30_000, true);
+  // Not before the house is set up: it asks the device where it is, and somebody still
+  // moving in shouldn't be asked that by a page they can't see.
+  useVisiblePoll(ambientPoll, 30_000, setupState === 'ready');
 
   // Interleave day dividers + cluster times through the chat feed for render.
   // Recomputed when the thread changes.

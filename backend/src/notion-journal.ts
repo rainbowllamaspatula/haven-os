@@ -70,7 +70,8 @@ export async function writeJournalEntry(env: Env, input: JournalInput): Promise<
 // The first tasks database they picked. The date goes in the due-date column,
 // and the start-date column too if they matched one (a time makes both timed).
 // Status is left to the database's own default; category and high priority go
-// in only if those columns are matched.
+// in only if those columns are matched. High priority is a tick, or the choice
+// that says so: High, Urgent or the like, whatever their column calls it.
 export type TaskInput = {
 	title: string;
 	date: string; // YYYY-MM-DD ({place}), resolved by the model from the ask
@@ -79,7 +80,12 @@ export type TaskInput = {
 	highPriority: boolean;
 };
 
-export async function createTask(env: Env, t: TaskInput): Promise<{ url: string }> {
+const HIGH = ["high priority", "high", "urgent", "critical", "important", "top"];
+/** The choice in their priority column that means high, if it has one. */
+export const highOf = (options: readonly string[]): string | undefined =>
+	HIGH.map((word) => options.find((o) => o.replace(/[^\p{L} ]/gu, "").trim().toLowerCase() === word)).find(Boolean);
+
+export async function createTask(env: Env, t: TaskInput): Promise<{ url: string; note?: string }> {
 	const tasks = firstOf(await choicesOf(env), "tasks", "tasks");
 	const col = tasks.columns;
 	const info = await columnsOf(env, tasks.id);
@@ -92,13 +98,20 @@ export async function createTask(env: Env, t: TaskInput): Promise<{ url: string 
 	if (t.category && col.category) {
 		properties[col.category] = cell(info[col.category]?.type, oneOf(col.category, info[col.category], t.category));
 	}
-	if (col.priority && info[col.priority]?.type === "checkbox") properties[col.priority] = cell("checkbox", t.highPriority);
+	let note: string | undefined;
+	const priority = col.priority ? info[col.priority] : undefined;
+	if (priority?.type === "checkbox") properties[col.priority] = cell("checkbox", t.highPriority);
+	else if (priority && t.highPriority) {
+		const high = highOf(priority.options);
+		if (high) properties[col.priority] = cell(priority.type, high);
+		else note = `It isn't marked high priority: the ${col.priority} column has no choice that says so.`;
+	}
 
 	const page = (await notionFetch(env, "pages", {
 		method: "POST",
 		body: { parent: { type: "data_source_id", data_source_id: tasks.id }, properties },
 	})) as { url: string };
-	return { url: page.url };
+	return { url: page.url, ...(note ? { note } : {}) };
 }
 
 export const NOTION_JOURNAL_TOOLS: ToolEntry[] = [
@@ -174,7 +187,7 @@ export const NOTION_JOURNAL_TOOLS: ToolEntry[] = [
 						: null,
 				highPriority: input.high_priority === true,
 			});
-			return ok(JSON.stringify({ action: "task_created", title, date, url: r.url }));
+			return ok(JSON.stringify({ action: "task_created", title, date, url: r.url, ...(r.note ? { note: r.note } : {}) }));
 		},
 	},
 ];

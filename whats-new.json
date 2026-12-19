@@ -1,6 +1,17 @@
 {
 	"releases": [
 		{
+			"version": "1.3.0",
+			"date": "2026-12-19",
+			"new": [
+				"The front door wears the house's own colours.",
+				"The Notion page says which kind of column each choice needs, and fills in the ones it recognises for you to check.",
+				"High priority can be a Select column in your tasks, like the Priority one in Notion's own template.",
+				"The steps for each key follow the real pages, button by button.",
+				"A new house doesn't ask where you are until you've moved in, and has less to fill in before that."
+			]
+		},
+		{
 			"version": "1.2.1",
 			"date": "2026-12-19",
 			"new": ["Your companion answers again. In 1.2.0, a house on Cloudflare's free plan could stop part-way through a reply, because it looked its keys up too many times."]
