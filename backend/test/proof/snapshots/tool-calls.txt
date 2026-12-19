@@ -9,6 +9,7 @@ birthday_save {}
       GET db.test/rest/v1/rooms?select=name
 create_task {"title":"x","date":"2026-12-14"}
     → {"action":"task_created","title":"x","date":"2026-12-14","url":"https://notion.test/new-page"}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"44444444-2222-4222-8222-222222222222"},"properties":{"Title":{"title":[{"type":"text","text":{"content":"x"}}]},"Due":{"date":{"start":"2026-12-14"}}}}
 enumerate_memories_by_category {"category":"dynamic"}
@@ -18,21 +19,33 @@ generate_image {"intent":"x"}
     → error: Image generation isn't available on this path (no background executor). No image was started.
 ha_house_state {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_off {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_turn_on {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_clean_area {"area":"x"}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_dock {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 ha_vacuum_start {}
     → error: Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":11,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 kitchen_list {}
     → {"for_the_plan":[],"staples_running_low":[],"added_by_hand":[],"home_assistant":"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
@@ -45,6 +58,12 @@ kitchen_list {}
       GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
       GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
       GET db.test/rest/v1/rooms?select=name
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":12,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
@@ -119,6 +138,7 @@ notion_create_page {}
     → error: Tool "notion_create_page" failed: Pass exactly one parent: parent_page_id OR parent_data_source_id.
 notion_query_database {"data_source_id":"11111111-1111-4111-8111-111111111111"}
     → No rows matched.
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       POST api.notion.com/v1/data_sources/11111111111141118111111111111111/query {"page_size":10}
 notion_read_page {"page_id":"11111111-1111-4111-8111-111111111111"}
     → # Paint the shed
@@ -130,12 +150,15 @@ Target: 2027-01-31
 Two coats.
       GET api.notion.com/v1/blocks/11111111111141118111111111111111/children?page_size=100
       GET api.notion.com/v1/pages/11111111111141118111111111111111
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
 notion_search {"query":"x"}
     → 4 result(s) for "x":
 - A quiet evening (edited 2026-12-13) — page_id: j1
 - Plans (edited 2026-12-13) — page_id: w1
 - Paint the shed (edited 2026-12-13) — page_id: p1
 - (untitled) (edited 2026-12-13) — page_id: p2
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       POST api.notion.com/v1/search {"filter":{"value":"page","property":"object"},"sort":{"direction":"descending","timestamp":"last_edited_time"},"page_size":25,"query":"x"}
 notion_update_page {"page_id":"11111111-1111-4111-8111-111111111111"}
     → error: Tool "notion_update_page" failed: Nothing to do — pass properties, append_content, and/or archive.
@@ -148,6 +171,8 @@ send_voice_note {"content":"x"}
     → error: The voice note was NOT sent — the render pipeline failed (render pass 503: not here). Nothing landed in the thread. Tell Alex plainly; do not claim a voice note was sent.
       GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
       GET db.test/rest/v1/preferences?select=value&key=eq.identity.voice
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ANTHROPIC_API_KEY
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ELEVENLABS_API_KEY
       GET db.test/rest/v1/preferences?select=value&key=eq.voice.render_prompt
       POST api.anthropic.com/v1/messages {"model":"claude-sonnet-4-6","max_tokens":2048,"system":"You are the performance director for Robin's voice notes. You receive the words Robin wants to say to Alex; you return a script that tells the ElevenLabs Eleven v3 model HOW to perform them — warm, natural, and true to the words.\n\nRules — follow every one:\n- Audio tags go in square brackets, 1–2 words each, no commas inside a tag: [softly], [warm chuckle], [teasing], [low].\n- Tags may stack, at most 3 in a row, to layer tone: [teasing] [low] You really thought…\n- Emphasis is CAPS on the emphasised word or words — never bold, never i… (1945 letters)
 view_gallery {}
@@ -173,8 +198,11 @@ wardrobe_tag {"ids":[]}
 write_journal_entry {"entry":"x"}
     → {"action":"journal_entry_created","title":"x","url":"https://notion.test/new-page"}
       GET api.notion.com/v1/data_sources/11111111-2222-4222-8222-222222222222
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       POST api.notion.com/v1/pages {"parent":{"type":"data_source_id","data_source_id":"11111111-2222-4222-8222-222222222222"},"properties":{"Title":{"title":[{"type":"text","text":{"content":"x"}}]},"Due":{"date":{"start":"2026-12-13"}}}}
 write_memory {"title":"x","content":"x","type":"anchor","category":"dynamic"}
     → error: Couldn't embed the memory, so I didn't save it: OpenRouter embeddings 503: not here
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.OPENROUTER_API_KEY
       POST openrouter.ai/api/v1/embeddings {"model":"google/gemini-embedding-001","input":"x\nx","dimensions":1536}
