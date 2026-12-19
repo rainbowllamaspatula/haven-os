@@ -7,6 +7,13 @@ export function readJsonc(text) {
 	return JSON.parse(plain.replace(new RegExp(String.raw`(${quoted})|,(?=\s*[}\]])`, "g"), (_, q) => q ?? ""));
 }
 
+/**
+ * What every house is told about itself. Not in wrangler.jsonc, because the Deploy screen
+ * shows what's there as boxes to fill in. ENVIRONMENT is what turns the front door's lock on,
+ * so nothing a house has of its own can change it.
+ */
+const ALWAYS = { ENVIRONMENT: "production", NOTION_VERSION: "2025-09-03" };
+
 export function deploySettings(release, house, build) {
 	// Only a house from before 1.2 has a key store of Cloudflare's. It keeps every key it has
 	// in there, whatever this release asks for: that's the only place some of them are.
@@ -25,9 +32,9 @@ export function deploySettings(release, house, build) {
 			if (!own.has(b.binding)) throw new Error(`This release wants a bucket this house hasn't got: ${b.binding}.`);
 			return { ...b, ...own.get(b.binding) };
 		}),
-		vars: { ...release.vars, ...build },
+		vars: { ...release.vars, ...ALWAYS, ...build },
 	};
-	// The Gallery's bucket is named twice, and the Deploy button only renames one of them.
+	// The Gallery's bucket by name, for the addresses that need it (backend gallery.ts).
 	if (own.has("GALLERY")) settings.vars.GALLERY_BUCKET = own.get("GALLERY").bucket_name;
 	// An address of its own, if the owner has given it one.
 	for (const key of ["routes", "route", "workers_dev"]) if (house[key] !== undefined) settings[key] = house[key];

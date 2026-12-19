@@ -62,7 +62,7 @@ import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
 import { databaseAway } from "./asleep";
-import { firstDay, homeEnv, movingIn, whileWaiting } from "./this-house";
+import { firstDay, frontDoor, homeEnv, movingIn, whileWaiting } from "./this-house";
 import { rightOne, waitFor, waitWords, wrongOne } from "./wrong-passwords";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
@@ -715,20 +715,22 @@ function dressHtmlIdentity(html: string, houseName: string): string {
 		.replaceAll('content="Haven OS"', `content="${safe}"`);
 }
 
-/** The login page, wearing the configured house name. Best-effort — a failed
- * profile read serves the untouched page rather than costing the front door. */
+/** The login page, wearing the configured house name and the house's own look
+ * (this-house.ts). Best-effort — a failed profile read serves the page without
+ * the name rather than costing the front door. */
 async function dressedLoginPage(env: Env, supabase: SupabaseClient): Promise<Response> {
-	const page = loginPage();
+	const page = frontDoor(await loginPage().text());
+	const serve = (html: string) => new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 	try {
 		const profile = await loadIdentityProfile(env, supabase);
 		const safe = escapeHtml(profile.house_name);
-		const html = (await page.text())
+		const html = page
 			.replace(/<title>[^<]*<\/title>/, () => `<title>${safe}</title>`)
 			.replace(/<h1>[^<]*<\/h1>/, () => `<h1>${safe}</h1>`);
-		return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+		return serve(html);
 	} catch (err) {
 		console.error("login page identity dressing failed (serving plain):", err);
-		return loginPage();
+		return serve(page);
 	}
 }
 

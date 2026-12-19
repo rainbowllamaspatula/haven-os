@@ -17,7 +17,8 @@ You run it on your own accounts. Your keys, your bill, your canon.
 ## What you need
 
 - A **GitHub** account (the deploy button clones this template into it).
-- A **Cloudflare** account — runs the Worker and stores files.
+- A **Cloudflare** account (free plan works) — runs the Worker and stores files.
+  Storing files needs a card on the account. It's $0 a month for up to 10 GB.
 - A **Supabase** account (free tier works) — the database. The house makes its
   own project there.
 - An **Anthropic API key** — the one key the house can't open without.
@@ -31,8 +32,11 @@ You run it on your own accounts. Your keys, your bill, your canon.
 1. **Make up a session secret**: 30 characters or more. Keep a copy.
 2. **Click Deploy to Cloudflare** (button below). It clones this repo into
    your GitHub, makes two storage buckets, asks you for that one secret, then
-   builds and deploys.
-3. **Open your Worker's URL.** The house asks for the secret once, to know it's
+   builds and deploys. If it says **Upgrade now**, that's for the storage. Delete
+   the example in the secret's box before you paste yours. If you land on **Select
+   a repository** after connecting GitHub, press the button above again.
+3. **Open your house.** When it's built, press **Domains** at the top, switch on
+   **Production**, then press **Visit**. The house asks for the secret once, to know it's
    you. Press **Connect Supabase** and it builds its own database. Then you
    choose the password, pick your rooms, add the keys they need one at a time,
    and say who lives there. Everything is kept as you go, so you can stop and

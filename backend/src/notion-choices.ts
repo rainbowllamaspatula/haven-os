@@ -15,26 +15,29 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const KINDS = ["tasks", "projects", "journal"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** A column the house can use, and which Notion column types can be it. */
-export type Role = { key: string; label: string; types: readonly string[] };
+/**
+ * A column the house can use, and which Notion column types can be it. `called`: names
+ * it usually goes by, so the page can fill in the plain ones for the owner to check.
+ */
+export type Role = { key: string; label: string; types: readonly string[]; called?: readonly string[] };
 
 /** What each kind can use. The title is a database's own title column, always there. */
 export const ROLES: Record<Kind, readonly Role[]> = {
 	tasks: [
 		{ key: "title", label: "Name", types: ["title"] },
-		{ key: "due", label: "Due date", types: ["date"] },
+		{ key: "due", label: "Due date", types: ["date"], called: ["due", "deadline"] },
 		{ key: "start", label: "Start date", types: ["date"] },
 		{ key: "status", label: "Status", types: ["status", "select", "checkbox"] },
-		{ key: "category", label: "Category", types: ["select", "multi_select"] },
-		{ key: "priority", label: "High priority", types: ["checkbox"] },
+		{ key: "category", label: "Category", types: ["select", "multi_select"], called: ["task type", "type"] },
+		{ key: "priority", label: "High priority", types: ["checkbox", "select", "status"], called: ["priority", "urgent", "important"] },
 	],
 	projects: [
 		{ key: "title", label: "Name", types: ["title"] },
 		{ key: "status", label: "Status", types: ["status", "select"] },
 		{ key: "priority", label: "Priority", types: ["select", "status"] },
-		{ key: "category", label: "Category", types: ["select", "multi_select"] },
-		{ key: "target", label: "Target date", types: ["date"] },
-		{ key: "completed", label: "Date completed", types: ["date"] },
+		{ key: "category", label: "Category", types: ["select", "multi_select"], called: ["type"] },
+		{ key: "target", label: "Target date", types: ["date"], called: ["target", "due date", "due", "deadline"] },
+		{ key: "completed", label: "Date completed", types: ["date"], called: ["completed", "completion date", "finished"] },
 	],
 	journal: [
 		{ key: "title", label: "Entry", types: ["title"] },
@@ -43,7 +46,7 @@ export const ROLES: Record<Kind, readonly Role[]> = {
 		{ key: "mood", label: "Mood", types: ["select"] },
 		{ key: "tags", label: "Tags", types: ["multi_select"] },
 		{ key: "notes", label: "Notes", types: ["rich_text"] },
-		{ key: "author", label: "Written by", types: ["select", "rich_text"] },
+		{ key: "author", label: "Written by", types: ["select", "rich_text"], called: ["author", "by"] },
 	],
 };
 

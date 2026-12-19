@@ -212,8 +212,12 @@ export function BuildDatabase({ secret, onReady }: { secret: string; onReady: ()
             permission. Your house then makes its database by itself.
           </p>
           <p className="wizard__text">
-            No account yet? You can make a free one on the way. The permission goes through Haven&apos;s own connect service, which
-            keeps nothing, and your house gives it back when the database is ready.
+            <b>No account yet?</b> Make a free one on the way. Supabase will ask you for an <b>organization</b>, which is only a
+            folder for your projects. Give it any name, and press <b>Create organization</b>.
+          </p>
+          <p className="wizard__text">
+            The permission goes through Haven&apos;s own connect service, which keeps nothing. Your house gives it back when the
+            database is ready.
           </p>
         </>
       )}

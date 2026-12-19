@@ -168,8 +168,8 @@ export function Notion({ onBack, onDone }: { onBack: () => void; onDone: (now: A
     <>
       <h1 className="wizard__title">Your Notion</h1>
       <p className="wizard__text">
-        Choose where your tasks, your projects and your companion&apos;s journal are, and which column is which in each. Leave out
-        anything you don&apos;t have. You can change it later in the Fuse Box.
+        Choose where your tasks, your projects and your companion&apos;s journal are. Haven fills in the columns it recognises, so
+        check them, and choose any it missed. Leave out anything you don&apos;t have. You can change it later in the Fuse Box.
       </p>
       <Suspense fallback={<p className="wizard__doing">Asking Notion…</p>}>
         <NotionChoices

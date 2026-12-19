@@ -1,6 +1,6 @@
 {
   "name": "haven-os",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "description": "A self-hosted home for one person and their AI companion — one Cloudflare Worker, one Supabase project, every personal fact config.",
   "scripts": {
@@ -12,7 +12,7 @@
   "cloudflare": {
     "bindings": {
       "SESSION_SECRET": {
-        "description": "**Make up a long one, 30 characters or more, and keep a copy somewhere safe.** It proves the house is yours, and your keys are scrambled with it. Your house asks you for it once, when you move in."
+        "description": "**Delete what's in the box first: those dots are only an example.** Then paste in one you've made up, 30 characters or more, and keep a copy somewhere safe. It proves the house is yours, and your keys are scrambled with it. Your house asks you for it once, when you move in."
       },
       "VOICE_NOTES": {
         "description": "Where your companion's voice notes are kept. Nobody else can open it. The name that's here is fine."
