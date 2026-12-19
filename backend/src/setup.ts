@@ -21,6 +21,7 @@ import { ensureStoreCoordinates, saveKey, testKey } from "./fusebox-keys";
 import { fetchWithTimeout } from "./http";
 import { validateIdentityProfile } from "./identity";
 import { recordKeyHealth } from "./key-health";
+import { NOT_OWNER, isOwner } from "./owner";
 import { OWN_KEYS, moveIn } from "./this-house";
 
 const PBKDF2_ITERATIONS = 100_000;
@@ -123,16 +124,6 @@ const SET_UP = "house.set_up";
 async function markSetUp(supabase: SupabaseClient): Promise<void> {
 	await supabase.from("preferences").upsert({ key: SET_UP, value: { at: new Date().toISOString() } }, { onConflict: "key", ignoreDuplicates: true });
 }
-
-/**
- * Only the person who deployed the house can set it up (Wave 7b, Elle's pick):
- * they pasted the session secret into Cloudflare when they pressed Deploy, and
- * the wizard asks for it once more. Someone who only knows the address hasn't got it.
- */
-function isOwner(env: Env, given: unknown): boolean {
-	return typeof given === "string" && !!env.SESSION_SECRET && passwordMatches(given.trim(), env.SESSION_SECRET);
-}
-const NOT_OWNER = "That isn't this house's session secret. It's the long string you made up and pasted into Cloudflare as SESSION_SECRET when you pressed Deploy.";
 
 // The wizard surface's own CORS block (index.ts's constant would be a cycle).
 const CORS = {
