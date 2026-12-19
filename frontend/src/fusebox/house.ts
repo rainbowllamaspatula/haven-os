@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { api } from '../api';
+import { setGoing } from '../updateState';
 import { fbFetch } from './shared';
 
 /** One answer, and everyone who's waiting for it. */
@@ -88,6 +89,7 @@ export async function loadUpdates(): Promise<string | null> {
     const d = await (await fbFetch('/fusebox/updates')).json();
     if (!d.ok) return d.error ?? 'The house is not answering.';
     updates.set(d);
+    setGoing({ running: d.running, building: d.now?.state === 'building' ? d.now.to : null });
     return null;
   } catch {
     return 'The house is not answering.';
