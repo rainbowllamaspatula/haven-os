@@ -6,7 +6,7 @@ import { deploySettings, readJsonc } from "./settings.mjs";
 // As Haven ships it. This also runs in an owner's copy, where the file has their own names in it.
 const HERE = readJsonc(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8"));
 HERE.name = "haven-os";
-for (const s of HERE.secrets_store_secrets) s.store_id = "0".repeat(32);
+for (const s of HERE.secrets_store_secrets ?? []) s.store_id = "0".repeat(32);
 HERE.r2_buckets = HERE.r2_buckets.map(({ binding }) => ({ binding, bucket_name: `haven-${binding.toLowerCase().replace("_", "-")}` }));
 const STORE = "abcdefabcdefabcdefabcdefabcdefab";
 /** What the Deploy button leaves in an owner's copy. */
@@ -51,6 +51,22 @@ describe("the settings a house is deployed with", () => {
 		const own = { ...house(), routes: [{ pattern: "lantern.test", custom_domain: true }], workers_dev: false };
 		const s = deploySettings(HERE, own, {});
 		assert.deepEqual([s.routes, s.workers_dev], [own.routes, false]);
+	});
+
+	it("need no key store in a house that never had one", () => {
+		const own = house();
+		delete own.secrets_store_secrets;
+		const s = deploySettings(HERE, own, {});
+		assert.equal("secrets_store_secrets" in s, false);
+		assert.equal(s.name, "lantern-house");
+	});
+
+	it("leave an older house every key it has in its store, when the release asks for none", () => {
+		const release = structuredClone(HERE);
+		delete release.secrets_store_secrets;
+		const own = house();
+		const s = deploySettings(release, own, {});
+		assert.deepEqual(s.secrets_store_secrets, own.secrets_store_secrets);
 	});
 
 	it("stop when the house is missing something, and say what", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveStoreConfig, listKeys, saveKey, testKey, KEY_REGISTRY } from "../src/fusebox-keys";
+import { unseal } from "../src/house-keys";
 
 // The three pieces the store client needs. Values are inert test strings.
 const ENV = {
@@ -20,7 +21,7 @@ const dbWithRows = (
 		from: () => ({
 			select: () => ({
 				in: async () => ({ data: rows, error: null }),
-				like: async () => ({ data: healthRows, error: null }),
+				like: async (_c: string, what: string) => ({ data: what.startsWith("keys.health.") ? healthRows : [], error: null }),
 			}),
 		}),
 	}) as unknown as SupabaseClient;
@@ -143,15 +144,24 @@ describe("listKeys - registry merged with store metadata", () => {
 		expect(notion?.tested).toBeNull();
 	});
 
-	it("fails loud with the missing config name, without calling the API", async () => {
+	it("shows the house's own keys when there's no Cloudflare store to ask", async () => {
 		const spy = stubFetch(() => envelope([]));
-		const listed = await listKeys({ ...ENV, CF_STORE_ID: "" } as unknown as Env, EMPTY_DB);
-		expect(listed).toEqual({ ok: false, error: "The keys circuit is missing CF_STORE_ID." });
+		const db = {
+			from: () => ({
+				select: () => ({
+					in: async () => ({ data: [], error: null }),
+					like: async (_c: string, what: string) => ({ data: what.startsWith("keys.kept.") ? [{ key: "keys.kept.NOTION_TOKEN", updated_at: "2026-12-19T06:00:00Z" }] : [], error: null }),
+				}),
+			}),
+		} as unknown as SupabaseClient;
+		const listed = await listKeys({ SESSION_SECRET: "x" } as unknown as Env, db);
+		if (!listed.ok) throw new Error(listed.error);
+		expect(listed.keys.filter((k) => k.set).map((k) => [k.name, k.modified])).toEqual([["NOTION_TOKEN", "2026-12-19T06:00:00Z"]]);
 		expect(spy).not.toHaveBeenCalled();
 	});
 });
 
-describe("saveKey - fixed registry, update-by-id, create-with-scopes", () => {
+describe("saveKey - fixed registry, kept in the house", () => {
 	it("refuses a name outside the registry without touching the API", async () => {
 		const spy = stubFetch(() => envelope([]));
 		const saved = await saveKey(ENV, EMPTY_DB, "GALLERY_MCP_TOKEN", "sneaky");
@@ -164,68 +174,24 @@ describe("saveKey - fixed registry, update-by-id, create-with-scopes", () => {
 		expect(saved).toEqual({ ok: false, error: "A new value is required." });
 	});
 
-	it("PATCHes an existing secret by id, with the pasted value trimmed", async () => {
-		const calls: Array<{ url: string; init?: RequestInit }> = [];
-		stubFetch((url, init) => {
-			calls.push({ url, init });
-			if (!init?.method || init.method === "GET") {
-				return envelope([{ id: "id-n", name: "notion_token", modified: "x" }]);
-			}
-			return envelope({ id: "id-n", name: "notion_token" });
-		});
-		const saved = await saveKey(ENV, EMPTY_DB, "NOTION_TOKEN", "  secret-value\n");
-		expect(saved).toEqual({ ok: true, created: false });
-		const patch = calls.find((c) => c.init?.method === "PATCH");
-		expect(patch).toBeDefined();
-		expect(patch!.url).toContain("/secrets_store/stores/store-1/secrets/id-n");
-		expect(JSON.parse(String(patch!.init!.body))).toEqual({ value: "secret-value" });
-	});
-
-	it("PATCHes a button-created UPPERCASE secret instead of creating a duplicate (F5)", async () => {
-		// The scratch-run crash: the store held ANTHROPIC_API_KEY (the deploy
-		// button's casing), the app looked for lowercase, found "nothing", tried
-		// to create — and the store's case-insensitive uniqueness rejected it.
-		// The fix: any case-variant is THE secret, and is updated in place.
-		const calls: Array<{ url: string; init?: RequestInit }> = [];
-		stubFetch((url, init) => {
-			calls.push({ url, init });
-			if (!init?.method || init.method === "GET") {
-				return envelope([{ id: "id-A", name: "ANTHROPIC_API_KEY", modified: "x" }]);
-			}
-			return envelope({ id: "id-A", name: "ANTHROPIC_API_KEY" });
-		});
-		const saved = await saveKey(ENV, EMPTY_DB, "ANTHROPIC_API_KEY", "sk-ant-real");
-		expect(saved).toEqual({ ok: true, created: false });
-		expect(calls.some((c) => c.init?.method === "POST")).toBe(false);
-		const patch = calls.find((c) => c.init?.method === "PATCH");
-		expect(patch!.url).toContain("/secrets/id-A");
-	});
-
-	it("POSTs a new secret as an array, workers scope, under the binding name, when genuinely absent", async () => {
-		const calls: Array<{ url: string; init?: RequestInit }> = [];
-		stubFetch((url, init) => {
-			calls.push({ url, init });
-			if (!init?.method || init.method === "GET") return envelope([]);
-			return envelope([{ id: "id-new", name: "GETIMG_API_KEY" }]);
-		});
-		const saved = await saveKey(ENV, EMPTY_DB, "GETIMG_API_KEY", "key-123");
+	it("keeps it in the house's own place, trimmed, and never asks Cloudflare", async () => {
+		const spy = stubFetch(() => envelope([]));
+		const put: Array<{ key: string; value: unknown }> = [];
+		const db = {
+			from: () => ({
+				select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+				upsert: async (row: { key: string; value: unknown }) => {
+					put.push(row);
+					return { error: null };
+				},
+			}),
+		} as unknown as SupabaseClient;
+		const saved = await saveKey({ ...ENV, SESSION_SECRET: "a-made-up-secret" } as unknown as Env, db, "NOTION_TOKEN", "  made-up-value\n");
 		expect(saved).toEqual({ ok: true, created: true });
-		const post = calls.find((c) => c.init?.method === "POST");
-		expect(post).toBeDefined();
-		expect(JSON.parse(String(post!.init!.body))).toEqual([
-			{ name: "GETIMG_API_KEY", value: "key-123", scopes: ["workers"] },
-		]);
-	});
-
-	it("surfaces the API's own error message on a failed write", async () => {
-		stubFetch((url, init) => {
-			if (!init?.method || init.method === "GET") {
-				return envelope([{ id: "id-h", name: "ha_token" }]);
-			}
-			return envelope(null, false, [{ message: "secret value too large" }]);
-		});
-		const saved = await saveKey(ENV, EMPTY_DB, "HA_TOKEN", "v");
-		expect(saved).toEqual({ ok: false, error: "secret value too large" });
+		expect(put[0].key).toBe("keys.kept.NOTION_TOKEN");
+		expect(await unseal("a-made-up-secret", "NOTION_TOKEN", put[0].value)).toBe("made-up-value");
+		expect(JSON.stringify(put)).not.toContain("made-up-value");
+		expect(spy).not.toHaveBeenCalled();
 	});
 });
 
@@ -267,7 +233,7 @@ describe("testKey", () => {
 			"ELEVENLABS_API_KEY",
 		);
 		expect(tested.ok).toBe(false);
-		expect(tested.detail).toContain("no Secrets Store binding");
+		expect(tested.detail).toContain("isn't set");
 		expect(spy).not.toHaveBeenCalled();
 	});
 });

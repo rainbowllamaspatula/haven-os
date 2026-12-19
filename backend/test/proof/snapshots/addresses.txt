@@ -152,9 +152,11 @@ GET /api/fusebox/status
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"unlocked":true,"remaining_seconds":900}
 GET /api/fusebox/keys
-    outside 401, in the house 401, Fuse Box open 500
-    → {"ok":false,"error":"Secrets Store API answered 503."}
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"keys":[{"name":"ANTHROPIC_API_KEY","secret_name":"ANTHROPIC_API_KEY","consumer":"the brain · voice render · Polish","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"ELEVENLABS_API_KEY","secret_name":"ELEVENLABS_API_KEY","consumer":"voice notes","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"GETIMG_API_KEY","secret_name":"GETIMG_API_KEY","consumer":"the Gallery","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"HA_MCP_URL","secret_name":"HA_MCP_URL","co… (1495 letters)
       GET api.cloudflare.com/client/v4/accounts/account/secrets_store/stores/store/secrets?per_page=100
+      GET db.test/rest/v1/preferences?select=key,updated_at&key=like.keys.kept.%
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
 POST /api/fusebox/keys/NOTION_TOKEN/save
     outside 401, in the house 401, Fuse Box open 400
     → {"ok":false,"error":"A new value is required."}
@@ -162,6 +164,7 @@ POST /api/fusebox/keys/NOTION_TOKEN/test
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"detail":"Notion accepted the key."}
       GET api.notion.com/v1/users/me
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       POST db.test/rest/v1/preferences?on_conflict=key {"key":"keys.health.NOTION_TOKEN","value":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":"Notion accepted the key."}}
 GET /api/fusebox/prompt
     outside 401, in the house 401, Fuse Box open 200
@@ -190,6 +193,7 @@ POST /api/fusebox/voice/validate
     → {"ok":true,"valid":false,"detail":"ElevenLabs answered 503 — the key looks wrong or revoked."}
       GET api.elevenlabs.io/v1/voices
       GET db.test/rest/v1/preferences?select=value&key=eq.identity.voice
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ELEVENLABS_API_KEY
 GET /api/fusebox/identity
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"identity":{"house_name":"Lantern House","companion_name":"Robin","user_name":"Alex","companion_role":"partner","timezone":"Europe/London","locale":"en-GB","currency":"GBP"}}
@@ -213,10 +217,12 @@ GET /api/fusebox/brain-model
     → {"ok":false,"error":"Anthropic models 503: not here"}
       GET api.anthropic.com/v1/models?limit=1000
       GET db.test/rest/v1/preferences?select=value&key=eq.brain.model
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ANTHROPIC_API_KEY
 POST /api/fusebox/brain-model/save
     outside 401, in the house 401, Fuse Box open 500
     → {"ok":false,"error":"Anthropic models 503: not here"}
       GET api.anthropic.com/v1/models?limit=1000
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ANTHROPIC_API_KEY
 GET /api/fusebox/memories
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"memories":[],"missing_embeddings":0,"spine":{"core_count":0,"always_on_count":0,"approx_tokens":0}}
@@ -262,10 +268,12 @@ GET /api/fusebox/gallery/models
     → {"ok":false,"error":"getimg 503: not here"}
       GET api.getimg.ai/v2/models?type=image
       GET db.test/rest/v1/preferences?select=value&key=eq.gallery.shown_models
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.GETIMG_API_KEY
 POST /api/fusebox/gallery/models/save
     outside 401, in the house 401, Fuse Box open 500
     → {"ok":false,"error":"getimg 503: not here"}
       GET api.getimg.ai/v2/models?type=image
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.GETIMG_API_KEY
 POST /api/fusebox/gallery/models/delete
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"shown":["gemini-3-1-flash-image","gemini-3-1-flash-lite-image","gpt-image-2","wan-2-7-image","z-image-turbo"]}
@@ -285,6 +293,10 @@ GET /api/fusebox/hearth/available
     outside 401, in the house 401, Fuse Box open 502
     → {"ok":false,"error":"Home Assistant states read failed (503)."}
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
 GET /api/fusebox/hearth/vacuums
@@ -308,6 +320,10 @@ GET /api/fusebox/hearth/house
     outside 401, in the house 401, Fuse Box open 502
     → {"ok":false,"error":"Home Assistant states read failed (503)."}
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
 POST /api/fusebox/hearth/house/save
@@ -332,6 +348,7 @@ POST /api/fusebox/workshop/save
 GET /api/fusebox/workshop/databases
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"databases":[{"id":"33333333-2222-4222-8222-222222222222","title":"Projects"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       POST api.notion.com/v1/search {"filter":{"property":"object","value":"data_source"},"page_size":50}
 GET /api/fusebox/workshop/blocks
     outside 401, in the house 401, Fuse Box open 200
@@ -347,6 +364,7 @@ GET /api/fusebox/workshop/schema?id=11111111-1111-4111-8111-111111111111
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"properties":[{"name":"Due","type":"date","supported":true},{"name":"Tag","type":"multi_select","supported":true},{"name":"Sum","type":"formula","supported":false}]}
       GET api.notion.com/v1/data_sources/11111111-1111-4111-8111-111111111111
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
 GET /api/fusebox/decor
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"versions":[],"registry":{"colors":[{"key":"bg","label":"App background","group":"Surfaces","neutral":{"dark":"#12100E","light":"#FAF4E9"}},{"key":"surface","label":"Chrome / header","group":"Surfaces","neutral":{"dark":"#1E1A16","light":"#FFFDF8"}},{"key":"surface-2","label":"Raised cards","group":"Surfaces","neutral":{"dark":"#2A241E","light":"#F2E9D8"}},{"key":"jay","label":"Robin's bubble","group":"Surfaces","neutral":{"dark":"#1E1A16","light":"#FFFDF8"}},{"key":"jay-border","label":"Robin's bubble border","group":"Surfaces","neutral":{"dark":"#322A22","light":"#E4D8C3"}},{"key":"bd","label":"Borders","group":"Surfaces","neutral":{"dark":"#322A22","light":"#E4D8C3"}},{"key":"d… (3614 letters)
@@ -381,11 +399,13 @@ POST /api/fusebox/notion/save
 GET /api/fusebox/notion/databases
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"databases":[{"id":"33333333-2222-4222-8222-222222222222","title":"Projects"}],"next":null}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       POST api.notion.com/v1/search {"filter":{"property":"object","value":"data_source"},"page_size":100}
 GET /api/fusebox/notion/columns?id=11111111-1111-4111-8111-111111111111
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"title":"A source","columns":[{"name":"Due","type":"date"},{"name":"Sum","type":"formula"},{"name":"Tag","type":"multi_select"},{"name":"Title","type":"title"}]}
       GET api.notion.com/v1/data_sources/11111111-1111-4111-8111-111111111111
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
 GET /api/fusebox/updates
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"running":null,"newest":null,"waiting":false,"news":[],"now":null,"needs":null,"problem":"GitHub didn't say what the newest version is (it answered 503)."}
@@ -471,6 +491,9 @@ GET /api/noticeboard
       GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
       GET db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at&unpinned_at=is.null&order=pinned_at.desc&limit=1
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
@@ -649,6 +672,12 @@ GET /api/kitchen/list
       GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
       GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
       GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 POST /api/kitchen/log
@@ -727,6 +756,8 @@ POST /api/kitchen/list/add
       GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
       GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
       GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
 POST /api/kitchen/list/tick
     outside 401, in the house 400, Fuse Box open 400
@@ -738,6 +769,8 @@ POST /api/kitchen/list/tick
       GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
       GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
       GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
 POST /api/gallery/generate
     outside 401, in the house 400, Fuse Box open 400
@@ -785,6 +818,13 @@ GET /api/readiness
     → {"ok":true,"readiness":{"anthropic":true,"elevenlabs":true,"notion":true,"openrouter":true,"getimg":true,"ha":true,"hearth_rosters":true,"workshop_mappings":true}}
       GET db.test/rest/v1/preferences?select=key&key=in.(hearth.registry,hearth.vacuums,hearth.audio,workshop.mappings)
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ANTHROPIC_API_KEY
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.ELEVENLABS_API_KEY
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.GETIMG_API_KEY
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.OPENROUTER_API_KEY
 GET /api/rooms
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"rooms":[{"id":"11111111-1111-4111-8111-111111111111","name":"front_room","display_name":"Front Room","icon":"ti-message-circle","sort_order":1,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"workshop","display_name":"Workshop","icon":"ti-tools","sort_order":2,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"hearth","display_name":"The Hearth","icon":"ti-home","sort_order":3,"status":"live","state":{},"last_entered_at":null},{"id":"11111111-1111-4111-8111-111111111111","name":"gallery","display_name":"Gallery","icon":"ti-photo","sort_order":4,"status":"live","state":{},"l… (1297 letters)
@@ -821,6 +861,7 @@ GET /api/calendar/agenda
 GET /api/projects
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"projects":[{"id":"p1","project":"Paint the shed","status":"In progress","priority":"High","category":["Home"],"target":"2027-01-31","completion_date":null,"url":"https://notion.test/p1"},{"id":"p2","project":"(untitled)","status":null,"priority":null,"category":[],"target":null,"completion_date":null,"url":"https://notion.test/p2"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       POST api.notion.com/v1/data_sources/33333333-2222-4222-8222-222222222222/query {"page_size":100}
 GET /api/workshop/blocks
@@ -833,17 +874,20 @@ GET /api/workshop/block
 GET /api/workshop/block?name=Reading
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"tiles":[{"id":"b2","url":"https://notion.test/b2","title":"Chapter one","source":"55555555-2222-4222-8222-222222222222","props":[{"name":"Due","kind":"date","value":"2026-12-14"},{"name":"Tag","kind":"chips","chips":[{"label":"Poem","color":"red"}]}]},{"id":"b1","url":"https://notion.test/b1","title":"Chapter two","source":"55555555-2222-4222-8222-222222222222","props":[{"name":"Due","kind":"date","value":"2026-12-20"},{"name":"Tag","kind":"chips","chips":[{"label":"Novel","color":"blue"}]}]}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.blocks
       POST api.notion.com/v1/data_sources/55555555-2222-4222-8222-222222222222/query {"page_size":100}
 GET /api/notion
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"results":[{"id":"j1","title":"A quiet evening","url":"https://notion.test/j1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"journal","breadcrumb":null},{"id":"w1","title":"Plans","url":"https://notion.test/w1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"else","breadcrumb":null}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.finder_excludes
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       POST api.notion.com/v1/search {"filter":{"value":"page","property":"object"},"sort":{"direction":"descending","timestamp":"last_edited_time"},"page_size":25}
 GET /api/notion?q=shed
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"results":[{"id":"j1","title":"A quiet evening","url":"https://notion.test/j1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"journal","breadcrumb":null},{"id":"w1","title":"Plans","url":"https://notion.test/w1","last_edited_time":"2026-12-13T14:10:00.000Z","area":"else","breadcrumb":null}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.NOTION_TOKEN
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.finder_excludes
       GET db.test/rest/v1/preferences?select=value&key=eq.workshop.notion
       POST api.notion.com/v1/search {"filter":{"value":"page","property":"object"},"sort":{"direction":"descending","timestamp":"last_edited_time"},"page_size":25,"query":"shed"}
@@ -860,6 +904,10 @@ GET /api/home
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.audio
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.vacuums
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
 POST /api/home/light
@@ -888,6 +936,10 @@ POST /api/home/vacuum
     outside 401, in the house 502, Fuse Box open 502
     → {"ok":false,"error":"Home Assistant states read failed (503)."}
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
 POST /api/home/media
@@ -898,6 +950,14 @@ POST /api/home/all-off
     → {"ok":false,"error":"Home Assistant states read failed (503)."}
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       GET ha-mcp.test/api/states
       POST ha-mcp.test/api/template {"template":"{%- set ns = namespace(e=[]) -%}{%- for s in states -%}{%- set a = area_name(s.entity_id) -%}{%- if a -%}{%- set ns.e = ns.e + [[s.entity_id, a]] -%}{%- endif -%}{%- endfor -%}{{ {\"areas\": areas() | map('area_name') | list, \"ids\": areas(), \"entities\": ns.e} | tojson }}"}
@@ -908,6 +968,16 @@ POST /api/home/goodnight
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.house
       GET db.test/rest/v1/preferences?select=value&key=eq.hearth.registry
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_MCP_URL
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
+      GET db.test/rest/v1/preferences?select=value&key=eq.keys.kept.HA_TOKEN
       GET ha-mcp.test/api/states
       GET ha-mcp.test/api/states
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}

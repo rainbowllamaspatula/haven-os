@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
+import { houseKeys } from "./house-keys";
 import { addRoom, catchUp } from "./house-rooms";
 import { loadChoices } from "./notion-choices";
 import { inFolder, type WardrobeBucket } from "./wardrobe/bucket";
@@ -75,3 +76,6 @@ export const OWNER_WORDS = (user: string) => {
 	const Own = own.charAt(0).toUpperCase() + own.slice(1);
 	return { they: name, They: Name, them: name, Them: Name, their: own, Their: Own, theirs: own, Theirs: Own, themself: name };
 };
+
+/** Where a new key goes (fusebox-keys.ts): scrambled, in the house's own database. */
+export const OWN_KEYS = houseKeys;
