@@ -211,8 +211,8 @@ export function SetupWizard() {
             <h1 className="wizard__title">The front-door key</h1>
             <p className="wizard__text">
               One password unlocks the whole house. At least 8 characters — a
-              password manager's suggestion is perfect. It can't be recovered,
-              only reset by re-running setup against a fresh database, so keep it
+              password manager's suggestion is perfect. If you lose it, the only
+              way back is to set the house up again from scratch, so keep it
               somewhere safe.
             </p>
             <label className="wizard__field">
