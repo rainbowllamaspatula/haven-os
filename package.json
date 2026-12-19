@@ -1,6 +1,6 @@
 {
   "name": "haven-os",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "A self-hosted home for one person and their AI companion — one Cloudflare Worker, one Supabase project, every personal fact config.",
   "scripts": {
@@ -11,32 +11,14 @@
   },
   "cloudflare": {
     "bindings": {
+      "SESSION_SECRET": {
+        "description": "**Make up a long one, 30 characters or more, and keep a copy somewhere safe.** It proves the house is yours, and your keys are scrambled with it. Your house asks you for it once, when you move in."
+      },
       "VOICE_NOTES": {
-        "description": "R2 bucket for voice-note audio. Never public — served only through the app's session-gated route."
+        "description": "Where your companion's voice notes are kept. Nobody else can open it. The name that's here is fine."
       },
       "GALLERY": {
-        "description": "R2 bucket for generated images and reference photos. Never public."
-      },
-      "ANTHROPIC_API_KEY": {
-        "description": "Managed in-app (Secrets Store). The setup wizard writes the value — create the secret with the placeholder value UNSET and move on."
-      },
-      "ELEVENLABS_API_KEY": {
-        "description": "Managed in-app (Secrets Store) — the admin panel sets it when you're ready for voice. Create the secret with the placeholder value UNSET and move on."
-      },
-      "GETIMG_API_KEY": {
-        "description": "Managed in-app (Secrets Store) — the admin panel sets it when you're ready for images. Create the secret with the placeholder value UNSET and move on."
-      },
-      "HA_MCP_URL": {
-        "description": "Managed in-app (Secrets Store) — the admin panel sets it if you connect Home Assistant. Create the secret with the placeholder value UNSET and move on."
-      },
-      "HA_TOKEN": {
-        "description": "Managed in-app (Secrets Store) — the admin panel sets it if you connect Home Assistant. Create the secret with the placeholder value UNSET and move on."
-      },
-      "NOTION_TOKEN": {
-        "description": "Managed in-app (Secrets Store) — the admin panel sets it if you connect Notion. Create the secret with the placeholder value UNSET and move on."
-      },
-      "OPENROUTER_API_KEY": {
-        "description": "Managed in-app (Secrets Store) — powers memory embeddings; the admin panel sets it. Create the secret with the placeholder value UNSET and move on."
+        "description": "Where your pictures are kept. Nobody else can open it. The name that's here is fine."
       }
     }
   },

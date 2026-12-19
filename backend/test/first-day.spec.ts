@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { forgetKnown, homeEnv, whereItIs } from "../src/house-database";
 import { unseal } from "../src/house-keys";
+import EXAMPLE from "../../.env.example?raw";
 
 const SECRET = "the-owners-made-up-secret-of-thirty-chars";
 const TOKEN = "sbp_made_up_token";
@@ -241,5 +242,22 @@ describe("a lived-in house whose secret has changed", () => {
 		const { env, kept } = house();
 		kept.set("house/database.json", "{}");
 		await expect(whereItIs(env)).rejects.toThrow();
+	});
+});
+
+describe("a secret anybody could guess", () => {
+	it("doesn't make whoever has it the owner, and says what to do", async () => {
+		const { isOwner, isOwnerHere, notOwner, ownerPass } = await import("../src/owner");
+		const example = /^SESSION_SECRET=(.+)$/m.exec(EXAMPLE)![1];
+		for (const easy of [example, "short", "               "]) {
+			const env = { SESSION_SECRET: easy } as Env;
+			expect(isOwner(env, easy), easy).toBe(false);
+			const pass = await ownerPass(env);
+			expect(await isOwnerHere(new Request("https://house.test", { headers: { Cookie: pass.split(";")[0] } }), env), easy).toBe(false);
+			expect(notOwner(env)).toContain("30 characters or more");
+		}
+		const env = { SESSION_SECRET: SECRET } as Env;
+		expect(isOwner(env, SECRET)).toBe(true);
+		expect(notOwner(env)).toContain("isn't this house's session secret");
 	});
 });
