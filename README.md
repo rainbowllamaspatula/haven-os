@@ -67,8 +67,6 @@ step illustrated, about an hour, no terminal required.
   stable internal identifiers from the source house — every visible surface
   resolves the names *you* configure. Code comments likewise carry the source
   house's build history.
-- **The mood system's calibration prose currently uses she/her** for the user —
-  a known v1 limitation.
 - The admin panel (Fuse Box) is **desktop-only**, deliberately.
 
 ## Updates and rooms
