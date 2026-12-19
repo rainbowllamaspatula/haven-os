@@ -7,19 +7,20 @@
 import { useCallback, useState } from 'react';
 import { api } from './api';
 import { useVisiblePoll } from './hooks';
-import { useGoing } from './updateState';
+import { drawerVersion, useGoing } from './updateState';
 
 /** Half an hour: a release is news, not an alarm. The Worker asks GitHub at most every ten minutes. */
 const EVERY_MS = 30 * 60_000;
 
 export function UpdateNotice({ onOpen }: { onOpen: ((view: string) => void) | null }) {
-  const [ready, setReady] = useState<string | null>(null);
-  const { running, building } = useGoing();
-  const onItsWay = building === ready;
+  const [heard, setHeard] = useState<string | null>(null);
+  const going = useGoing();
+  const ready = drawerVersion(heard, going);
+  const onItsWay = going.building === ready;
   const look = useCallback(async () => {
     try {
       const d = await (await api('/house/update')).json();
-      setReady(d?.ok && typeof d.ready === 'string' ? d.ready : null);
+      setHeard(d?.ok && typeof d.ready === 'string' ? d.ready : null);
       return true;
     } catch {
       return false;
@@ -27,8 +28,7 @@ export function UpdateNotice({ onOpen }: { onOpen: ((view: string) => void) | nu
   }, []);
   useVisiblePoll(look, EVERY_MS, true);
 
-  // The Updates page can know it's done before this line asks again.
-  if (!ready || ready === running) return null;
+  if (!ready) return null;
   if (!onOpen) {
     return (
       <div className="drawer__update drawer__update--phone" role="status">
