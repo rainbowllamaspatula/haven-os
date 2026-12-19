@@ -47,7 +47,7 @@ import {
 	type PhotoAttachment,
 } from "./persistence";
 import { sessionStatus, sessionCookie, loginPage } from "./auth";
-import { checkHousePassword, setupRequired, handleSetupRequest } from "./setup";
+import { checkHousePassword, setupRequired } from "./setup";
 import { fuseboxStatus, fuseboxCookie, FUSEBOX_TTL_MS } from "./fusebox";
 import { resolveDecor, decorCss, loadActiveDecor, injectDecor } from "./decor";
 import { getSecret, withSecretScope } from "./secrets";
@@ -62,7 +62,7 @@ import type { Door } from "./routes/door";
 import { handleHouse } from "./routes/house";
 import { handleAmbient } from "./routes/ambient";
 import { databaseAway } from "./asleep";
-import { firstDay, homeEnv, whileWaiting } from "./this-house";
+import { firstDay, homeEnv, movingIn, whileWaiting } from "./this-house";
 import { rightOne, waitFor, waitWords, wrongOne } from "./wrong-passwords";
 import { CHAT_PHOTO_KEY_RX, CHAT_PHOTO_MAX_PER_MESSAGE, photoMediaType } from "./chat-photos";
 
@@ -796,15 +796,16 @@ const handlers = {
 
 		// The doorbell every boot rings: answers pre-gate on purpose (it reveals
 		// only whether setup has run — the same fact the login page reveals).
-		if (request.method === "GET" && url.pathname === "/api/setup/status") {
+		// A house being set up says more, to its owner (movingIn, below).
+		if (request.method === "GET" && url.pathname === "/api/setup/status" && !setupRequiredNow) {
 			return Response.json(
-				{ ok: true, setup_required: setupRequiredNow },
+				{ ok: true, setup_required: false },
 				{ headers: CORS },
 			);
 		}
 
 		if (setupRequiredNow) {
-			const handled = await handleSetupRequest(request, url, env, gateDb);
+			const handled = await movingIn(request, url, env, gateDb);
 			if (handled) return handled;
 			if (isApi) {
 				return Response.json(

@@ -4,7 +4,7 @@
  * is which. Everything is picked from their real Notion; nothing is typed but
  * the two optional pages. A column left on "not used" is never touched.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useOnLeave, useRun } from '../hooks';
 import { notionIdIn } from './notionIds';
 import { fbFetch, type CircuitProps } from './shared';
@@ -22,29 +22,55 @@ const KINDS: { kind: Kind; name: string; what: string }[] = [
 ];
 
 export function NotionCircuit({ open, ready, onBack }: CircuitProps) {
+  return (
+    <NotionChoices base="/fusebox/notion" on={open && ready} shown={open}>
+      <button className="fusebox__back" onClick={onBack}>
+        <i className="ti ti-arrow-left" aria-hidden="true" /> board
+      </button>
+    </NotionChoices>
+  );
+}
+
+type ChoicesProps = {
+  /** Where it asks. The setup wizard has this page too, at an address of its own. */
+  base: string;
+  /** It may ask now. */
+  on: boolean;
+  shown?: boolean;
+  /**
+   * The wizard's own buttons, in place of Save. It leaves out the optional
+   * pages too: there's enough to choose that day.
+   */
+  foot?: (s: { changed: boolean; busy: boolean; save: () => Promise<boolean> }) => ReactNode;
+  children?: ReactNode;
+};
+
+/** The page itself. */
+export function NotionChoices({ base, on, shown = true, foot, children }: ChoicesProps) {
   const [choices, setChoices] = useState<Choices | null>(null);
   const [roles, setRoles] = useState<Record<Kind, Role[]> | null>(null);
   const [columns, setColumns] = useState<Record<string, Column[] | 'loading' | 'failed'>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<Kind | null>(null);
+  const [changed, setChanged] = useState(false);
 
   const fetchColumns = useCallback(async (id: string) => {
     setColumns((c) => ({ ...c, [id]: 'loading' }));
     try {
-      const d = await (await fbFetch(`/fusebox/notion/columns?id=${encodeURIComponent(id)}`)).json();
+      const d = await (await fbFetch(`${base}/columns?id=${encodeURIComponent(id)}`)).json();
       setColumns((c) => ({ ...c, [id]: d.ok ? d.columns : 'failed' }));
       return d.ok ? (d.columns as Column[]) : null;
     } catch {
       setColumns((c) => ({ ...c, [id]: 'failed' }));
       return null;
     }
-  }, []);
+  }, [base]);
 
   useRun(() => {
     void (async () => {
       try {
-        const d = await (await fbFetch('/fusebox/notion')).json();
+        const d = await (await fbFetch(base)).json();
         if (!d.ok) return setMsg({ ok: false, text: d.error ?? 'The Notion page is not answering.' });
         setChoices(d.choices);
         setRoles(d.roles);
@@ -53,8 +79,8 @@ export function NotionCircuit({ open, ready, onBack }: CircuitProps) {
         setMsg({ ok: false, text: 'The Notion page is not answering.' });
       }
     })();
-  }, open && ready ? 'open' : null);
-  useOnLeave(open, () => {
+  }, on ? 'open' : null);
+  useOnLeave(shown, () => {
     setMsg(null);
     setPicking(null);
   });
@@ -65,34 +91,43 @@ export function NotionCircuit({ open, ready, onBack }: CircuitProps) {
     const cols = await fetchColumns(db.id);
     // The name column is the database's own title: there's only ever one.
     const title = cols?.find((c) => c.type === 'title')?.name ?? '';
+    setChanged(true);
     setChoices((c) => c && { ...c, [kind]: [...c[kind], { id: db.id, title: db.title, columns: title ? { title } : {} }] });
   };
-  const remove = (kind: Kind, id: string) => setChoices((c) => c && { ...c, [kind]: c[kind].filter((s) => s.id !== id) });
-  const match = (kind: Kind, id: string, role: string, column: string) =>
+  const remove = (kind: Kind, id: string) => {
+    setChanged(true);
+    setChoices((c) => c && { ...c, [kind]: c[kind].filter((s) => s.id !== id) });
+  };
+  const match = (kind: Kind, id: string, role: string, column: string) => {
+    setChanged(true);
     setChoices((c) => c && { ...c, [kind]: c[kind].map((s) => (s.id === id ? { ...s, columns: { ...s.columns, [role]: column } } : s)) });
+  };
 
-  const save = async () => {
-    if (!choices || busy) return;
+  const save = async (): Promise<boolean> => {
+    if (!choices || busy) return false;
     setBusy(true);
     setMsg(null);
     const sent = { ...choices, roots: { companion: notionIdIn(choices.roots.companion), workspace: notionIdIn(choices.roots.workspace) } };
     try {
-      const d = await (await fbFetch('/fusebox/notion/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-      if (d.ok) setChoices(d.choices);
+      const d = await (await fbFetch(`${base}/save`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+      if (d.ok) {
+        setChoices(d.choices);
+        setChanged(false);
+      }
       setMsg(d.ok ? { ok: true, text: 'Saved. The companion and the Workshop use it from now on.' } : { ok: false, text: d.error ?? 'Save failed.' });
+      return !!d.ok;
     } catch {
       setMsg({ ok: false, text: 'Save failed: the panel is not answering.' });
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  if (!open) return null;
+  if (!shown) return null;
   return (
     <div className="fusebox__workshop">
-      <button className="fusebox__back" onClick={onBack}>
-        <i className="ti ti-arrow-left" aria-hidden="true" /> board
-      </button>
+      {children}
       {!choices && !msg && <div className="fusebox__checking">Reading your Notion choices…</div>}
       {choices && roles && (
         <>
@@ -136,7 +171,7 @@ export function NotionCircuit({ open, ready, onBack }: CircuitProps) {
                 );
               })}
               {picking === kind ? (
-                <Picker onPick={(db) => void add(kind, db)} onClose={() => setPicking(null)} />
+                <Picker base={base} onPick={(db) => void add(kind, db)} onClose={() => setPicking(null)} />
               ) : (
                 <button className="fusebox__keybtn" onClick={() => setPicking(kind)}>
                   + Add a database
@@ -145,42 +180,47 @@ export function NotionCircuit({ open, ready, onBack }: CircuitProps) {
             </section>
           ))}
 
-          <section className="fusebox__notionkind">
-            <div className="fusebox__seclabel">Pages (optional)</div>
-            <div className="fusebox__foot">If you set these, the Workshop's Notion search groups what it finds under them. Paste each page's link.</div>
-            {(
-              [
-                ['companion', "The companion's page"],
-                ['workspace', 'Your workspace page'],
-              ] as const
-            ).map(([key, label]) => (
-              <div key={key} className="fusebox__memformrow fusebox__wsrow">
-                <span className="fusebox__wslabel">{label}</span>
-                <input
-                  className="fusebox__keyinput fusebox__wsid"
-                  value={choices.roots[key]}
-                  spellCheck={false}
-                  onChange={(e) => setChoices((c) => c && { ...c, roots: { ...c.roots, [key]: e.target.value } })}
-                />
-              </div>
-            ))}
-          </section>
+          {!foot && (
+            <>
+              <section className="fusebox__notionkind">
+                <div className="fusebox__seclabel">Pages (optional)</div>
+                <div className="fusebox__foot">If you set these, the Workshop's Notion search groups what it finds under them. Paste each page's link.</div>
+                {(
+                  [
+                    ['companion', "The companion's page"],
+                    ['workspace', 'Your workspace page'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="fusebox__memformrow fusebox__wsrow">
+                    <span className="fusebox__wslabel">{label}</span>
+                    <input
+                      className="fusebox__keyinput fusebox__wsid"
+                      value={choices.roots[key]}
+                      spellCheck={false}
+                      onChange={(e) => setChoices((c) => c && { ...c, roots: { ...c.roots, [key]: e.target.value } })}
+                    />
+                  </div>
+                ))}
+              </section>
 
-          <div className="fusebox__memformrow">
-            <span className="fusebox__memformspacer" />
-            <button className="fusebox__keybtn fusebox__keybtn--primary" disabled={busy} onClick={() => void save()}>
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          </div>
+              <div className="fusebox__memformrow">
+                <span className="fusebox__memformspacer" />
+                <button className="fusebox__keybtn fusebox__keybtn--primary" disabled={busy} onClick={() => void save()}>
+                  {busy ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </>
+          )}
         </>
       )}
       {msg && <div className={`fusebox__keynote ${msg.ok ? '' : 'fusebox__keynote--bad'}`}>{msg.text}</div>}
+      {foot?.({ changed, busy, save })}
     </div>
   );
 }
 
 /** The databases the Notion token can see: a search, and a page at a time. */
-function Picker({ onPick, onClose }: { onPick: (db: { id: string; title: string }) => void; onClose: () => void }) {
+function Picker({ base, onPick, onClose }: { base: string; onPick: (db: { id: string; title: string }) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ id: string; title: string }[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
@@ -190,14 +230,14 @@ function Picker({ onPick, onClose }: { onPick: (db: { id: string; title: string 
     setErr(null);
     try {
       const params = new URLSearchParams({ ...(query ? { q: query } : {}), ...(cursor ? { cursor } : {}) });
-      const d = await (await fbFetch(`/fusebox/notion/databases?${params}`)).json();
+      const d = await (await fbFetch(`${base}/databases?${params}`)).json();
       if (!d.ok) return setErr(d.error ?? 'Notion is not answering.');
       setFound((f) => (cursor && f ? [...f, ...d.databases] : d.databases));
       setNext(d.next);
     } catch {
       setErr('Notion is not answering.');
     }
-  }, []);
+  }, [base]);
   useRun(() => void look('', null), 'first');
 
   return (

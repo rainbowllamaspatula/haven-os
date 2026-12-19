@@ -20,6 +20,9 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useCircuits } from './fusebox/circuits';
 import { fbFetch } from './fusebox/shared';
 
+/** A page the setup wizard shows too, handed out from here so that this stays the one file the panel's code is in. */
+export { ForSetup } from './fusebox/forSetup';
+
 type Gate = 'checking' | 'locked' | 'unlocked';
 
 /** The board itself: every circuit, before one is opened. */

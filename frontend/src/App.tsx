@@ -43,8 +43,7 @@ import {
   type Identity,
 } from './identity';
 import { dayOf, houseFormat } from '../../shared/place';
-import { SetupWizard } from './SetupWizard';
-import { DrawerNotice } from './this-house';
+import { DrawerNotice, SetupWizard } from './this-house';
 import { monthDay } from './monthDay.ts';
 import { useWorkshopTools } from './workshop';
 
@@ -1805,7 +1804,7 @@ function App() {
   // A virgin install renders the wizard, not the house (Haven fork). Placed
   // after every hook (so the hook order never changes between modes) and
   // BEFORE any derived render state — nothing below may assume loaded data.
-  if (setupState === 'required') {
+  if (setupState === 'required' && SetupWizard) {
     return <SetupWizard />;
   }
 

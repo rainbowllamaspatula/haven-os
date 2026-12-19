@@ -4,7 +4,7 @@ import { FILES, roomFile } from "../src/house-files";
 import { NeedsPaste, TAKEN_OUT, addRoom, behind, catchUp, isIn, keepLevel, removeRoom, roomsIn, withNeeds } from "../src/house-rooms";
 import { HOUSE, hiddenRows } from "../src/rooms";
 import { openRooms, roomCapabilities } from "../src/room-code";
-import { moveIn } from "../src/this-house";
+import { settleRooms } from "../src/moving-in";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
 import { ROOM_IDS, factsOf } from "../../shared/rooms";
 
@@ -119,14 +119,14 @@ describe("keeping the database level with the code", () => {
 
 describe("moving in", () => {
 	it("puts in the rooms that were picked, and passes over a name it doesn't know", async () => {
-		expect(await moveIn(house.db(), ["hearth", "cellar"])).toEqual({ ok: true });
+		await settleRooms(house.db(), ["hearth", "cellar"]);
 		expect([...(await roomsIn(house.db()))].sort()).toEqual(["front_room", "hearth"]);
 	});
 	it("none picked is a house with just the Front Room", async () => {
-		expect(await moveIn(house.db(), [])).toEqual({ ok: true });
+		await settleRooms(house.db(), []);
 		expect([...(await roomsIn(house.db()))]).toEqual(["front_room"]);
 	});
 	it("stops setup when the database hasn't had its paste", async () => {
-		expect(await moveIn(older().db(), [])).toMatchObject({ ok: false, error: expect.stringContaining("paste") });
+		await expect(settleRooms(older().db(), [])).rejects.toThrow(/paste/);
 	});
 });
