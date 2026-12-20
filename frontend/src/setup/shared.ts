@@ -1,8 +1,8 @@
 /** What the setup screens share: where the house has got to, and asking it things. */
 import { api } from '../api';
 
-export type Ask = { id: string; keys: string[]; rooms: string[]; extra?: 'memory' | 'voice'; must: boolean; done: boolean; later: boolean };
-export type At = 'password' | 'rooms' | 'keys' | 'notion' | 'names';
+export type Ask = { id: string; keys: string[]; rooms: string[]; extra?: 'memory' | 'voice'; done: boolean; later: boolean };
+export type At = 'password' | 'rooms' | 'brain' | 'keys' | 'notion' | 'names';
 export type Where = {
   setup_required?: boolean;
   owner?: boolean;
@@ -12,6 +12,8 @@ export type Where = {
   password?: boolean;
   rooms?: string[] | null;
   extras?: string[];
+  /** The companion has something to think with. */
+  thinks?: boolean;
   asks?: Ask[];
   voice?: boolean;
 };

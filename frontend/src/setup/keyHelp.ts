@@ -21,7 +21,7 @@ export type KeyHelp = {
 export const KEY_HELP: Record<string, KeyHelp> = {
   ANTHROPIC_API_KEY: {
     name: 'Anthropic',
-    what: "This is how your companion thinks and talks. It's the only key your house can't open without.",
+    what: 'This is how your companion thinks and talks.',
     link: { to: 'https://platform.claude.com/settings/keys', says: 'your Anthropic keys' },
     steps: [
       "Sign in, or make an account.",
@@ -102,4 +102,16 @@ export const KEY_HELP: Record<string, KeyHelp> = {
       { key: 'HA_TOKEN', label: 'Long-lived access token', placeholder: 'paste the token', secret: true },
     ],
   },
+};
+
+/** The same OpenRouter key, when the companion thinks with it as well: it's used with every message, so a small limit would stop it. */
+export const OPENROUTER_TO_THINK: Pick<KeyHelp, 'steps' | 'cost'> = {
+  steps: [
+    'Sign in, or make an account. If you end up on their front page, open the link above again.',
+    'Press **New key**, and name it Haven.',
+    'For **Expiration**, choose **No expiration**. For **Credit limit**, choose the most you would want to spend. When the key reaches it, your companion goes quiet.',
+    'Press **Create**, copy the key, and paste it here.',
+    'On the [credits page](https://openrouter.ai/settings/credits), add some credit. Without any, the key works but your companion can\'t answer.',
+  ],
+  cost: 'You pay OpenRouter for what you use. You will see about what a message costs when you choose a model.',
 };

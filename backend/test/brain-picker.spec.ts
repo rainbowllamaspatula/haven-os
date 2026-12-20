@@ -7,7 +7,9 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { brainOf } from "../src/brain/choice";
 import { choiceFrom } from "../src/brain-picker";
+import { waitingKeys } from "../src/house-asks";
 import { seal } from "../src/house-keys";
+import { movingIn } from "../src/moving-in";
 import { handleBrain } from "../src/routes/fusebox/brain";
 import { keyForAddress } from "../src/service-key";
 
@@ -85,6 +87,7 @@ beforeEach(async () => {
 		const req = new Request(to, init);
 		const url = new URL(req.url);
 		if (url.host === "db.test") {
+			if (url.pathname !== "/rest/v1/preferences") return Response.json([]); // No rooms yet.
 			const want = url.searchParams.get("key") ?? "";
 			const match = (k: string) => (want.startsWith("eq.") ? k === want.slice(3) : want.startsWith("in.") ? want.slice(4, -1).split(",").map((x) => x.replaceAll('"', "")).includes(k) : want.startsWith("like.") ? k.startsWith(want.slice(5, -1)) : true);
 			if (req.method === "POST") {
@@ -283,17 +286,49 @@ describe("going back", () => {
 	});
 });
 
-describe("adding the OpenRouter key here", () => {
-	it("one that works is kept, and a wrong one is taken out again", async () => {
-		for (const k of [...prefs.keys()]) if (k.includes("OPENROUTER")) prefs.delete(k);
-		expect((await ask("/key", { key: "a-wrong-key" })).error).toContain("OpenRouter didn't accept that key");
-		expect(prefs.has("keys.kept.OPENROUTER_API_KEY")).toBe(false);
-		expect((await ask("/key", { key: "another-key" })).ok).toBe(true);
-		expect(await ask("")).toMatchObject({ keys: { openrouter: true } });
+describe("adding a key here", () => {
+	it("one that works is kept, for either of the two we know", async () => {
+		for (const k of [...prefs.keys()]) if (k.startsWith("keys.")) prefs.delete(k);
+		expect(await ask("")).toMatchObject({ keys: { anthropic: false, openrouter: false } });
+		expect((await ask("/key", { service: "openrouter", key: " another-key \n" })).ok).toBe(true);
+		expect(await ask("")).toMatchObject({ keys: { anthropic: false, openrouter: true } });
+		expect((await ask("/key", { service: "anthropic", key: "and-another" })).ok).toBe(true);
+		expect(await ask("")).toMatchObject({ keys: { anthropic: true, openrouter: true } });
+		expect(asked.map((a) => a.key)).toEqual(["another-key", "and-another"]);
 	});
 
-	it("can't knock out the one the memories use", async () => {
-		expect((await ask("/key", { key: "a-wrong-key" })).error).toContain("go to Keys");
-		expect(prefs.has("keys.kept.OPENROUTER_API_KEY")).toBe(true);
+	it("a wrong one never knocks out one that works: the memories use OpenRouter's too", async () => {
+		const before = JSON.stringify([...prefs]);
+		expect((await ask("/key", { service: "openrouter", key: "a-wrong-key" })).error).toContain("OpenRouter didn't accept that key");
+		expect((await ask("/key", { service: "anthropic", key: "a-wrong-key" })).error).toContain("Anthropic didn't accept that key");
+		expect((await ask("/key", { service: "other", key: "x" })).ok).toBe(false);
+		expect(JSON.stringify([...prefs])).toBe(before);
+	});
+});
+
+describe("a house that has never had an Anthropic key", () => {
+	it("moves in on OpenRouter: one key, a model, and nothing waiting", async () => {
+		prefs = new Map<string, unknown>([["setup.progress", { password: { v: 1 }, rooms: [], extras: ["memory"] }]]);
+		const e = env();
+		const db = () => createClient(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+		const pass = (await movingIn(new Request("https://house.test/api/setup/owner", { method: "POST", body: JSON.stringify({ session_secret: SECRET }) }), new URL("https://house.test/api/setup/owner"), e, db()))!.headers.get("Set-Cookie")!.split(";")[0];
+		const setup = async (path: string, body?: object) => {
+			const url = new URL(`https://house.test/api/setup/${path}`);
+			const res = (await movingIn(new Request(url, { headers: { Cookie: pass }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) }), url, env(), db()))!;
+			return (await res.json()) as Record<string, unknown>;
+		};
+		expect(await setup("status")).toMatchObject({ at: "brain", thinks: false });
+		expect(await setup("brain/key", { service: "openrouter", key: "a-good-key" })).toEqual({ ok: true });
+		// A key by itself isn't a choice.
+		expect(await setup("status")).toMatchObject({ at: "brain", thinks: false });
+		model = { uses: false };
+		expect(await setup("brain/choose", { service: "openrouter", model: "deepseek/deepseek-v4.1-flash" })).toMatchObject({ ok: false, error: expect.stringContaining("can't use your house") });
+		expect(await setup("status")).toMatchObject({ at: "brain" });
+		model = {};
+		expect(await setup("brain/choose", { service: "openrouter", model: "deepseek/deepseek-v4.1-flash" })).toMatchObject({ ok: true });
+		// The memories' key is the same one, so it isn't asked for twice.
+		expect(await setup("status")).toMatchObject({ at: "names", thinks: true, asks: [] });
+		expect(await waitingKeys(db())).toEqual([]);
+		expect(asked.some((a) => a.host.includes("anthropic"))).toBe(false);
 	});
 });

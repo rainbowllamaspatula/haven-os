@@ -2,13 +2,16 @@
  * Identity's "What they think with": the service, its model, and trying one for
  * real before it's kept (backend brain-picker.ts). Nothing changes until the
  * test has passed, so a wrong key or model can't leave the companion silent.
+ *
+ * The setup wizard has it too, at an address of its own. There it's the first
+ * time of asking, so nothing is in use yet, and Anthropic only needs a key.
  */
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, type FormEvent, type ReactNode } from 'react';
 import { houseFormat } from '../../../shared/place';
 import { useIdentity } from '../identity';
 import { useOnLeave, useRun } from '../hooks';
 import { Step } from '../setup/Step';
-import { KEY_HELP } from '../setup/keyHelp';
+import { KEY_HELP, OPENROUTER_TO_THINK } from '../setup/keyHelp';
 import { inWords } from '../this-house';
 import { costWords, find, type ModelChoice } from './brainModels';
 import { fbFetch, type CircuitProps } from './shared';
@@ -30,10 +33,10 @@ type Tried = { sees: boolean };
 
 const NOT_ANSWERING = 'The house is not answering. Try again in a minute.';
 
-async function ask<T>(path: string, body?: object): Promise<{ ok: true } & T> {
+async function askAt<T>(base: string, path: string, body?: object): Promise<{ ok: true } & T> {
   let d: ({ ok: true } & T) | { ok: false; error?: string };
   try {
-    const res = await fbFetch(`/fusebox/brain${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fbFetch(`${base}${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     d = await res.json();
   } catch {
     throw new Error(NOT_ANSWERING);
@@ -42,15 +45,32 @@ async function ask<T>(path: string, body?: object): Promise<{ ok: true } & T> {
   return d;
 }
 
+/** Where it asks: the Fuse Box's address, or the wizard's. */
+const Base = createContext('/fusebox/brain');
+function useAsk() {
+  const base = useContext(Base);
+  return useCallback(<T,>(path: string, body?: object) => askAt<T>(base, path, body), [base]);
+}
+
 const SERVICES: { id: Service; name: string; line: string }[] = [
   { id: 'anthropic', name: 'Anthropic', line: 'Claude, from the people who make it. Haven was written for it.' },
   { id: 'openrouter', name: 'OpenRouter', line: 'One key, hundreds of models, at many prices.' },
   { id: 'other', name: 'Another service', line: "For people who already have one. You'll need its address, a key and a model." },
 ];
 
-export function BrainPicker({ open, ready }: Pick<CircuitProps, 'open' | 'ready'>) {
+export const BrainPicker = ({ open, ready }: Pick<CircuitProps, 'open' | 'ready'>) => <Picker open={open} ready={ready} />;
+
+/** The wizard's. `onKept` is told once there's something to think with. */
+export const FirstBrain = ({ onKept }: { onKept: () => void }) => (
+  <Base value="/setup/brain">
+    <Picker open ready first={onKept} />
+  </Base>
+);
+
+function Picker({ open, ready, first }: Pick<CircuitProps, 'open' | 'ready'> & { first?: () => void }) {
+  const ask = useAsk();
   const identity = useIdentity();
-  const name = inWords(identity.companion_name).he;
+  const name = first ? 'your companion' : inWords(identity.companion_name).he;
   const Name = name.charAt(0).toUpperCase() + name.slice(1);
   const [now, setNow] = useState<Thinking | null>(null);
   const [at, setAt] = useState<Service | null>(null);
@@ -64,7 +84,7 @@ export function BrainPicker({ open, ready }: Pick<CircuitProps, 'open' | 'ready'
     } catch (e) {
       setError((e as Error).message);
     }
-  }, []);
+  }, [ask]);
   useRun(() => void load(), open && ready ? 'open' : null);
   useOnLeave(open, () => {
     setAt(null);
@@ -73,26 +93,25 @@ export function BrainPicker({ open, ready }: Pick<CircuitProps, 'open' | 'ready'
 
   const kept = (tried: Tried, what: string) => {
     setAt(null);
-    setDone(`It works. ${Name}'s next answer comes from ${what}.${tried.sees ? '' : ` It can't see pictures, so ${name} can't either.`}`);
+    setDone(`It works. ${first ? `${Name} will think with ${what}.` : `${Name}'s next answer comes from ${what}.`}${tried.sees ? '' : ` It can't see pictures, so ${name} can't either.`}`);
     void load();
+    first?.();
   };
-  const props = now && { now, name, Name, onKept: kept, reload: load };
+  const props = now && { now, name, Name, first: !!first, onKept: kept, reload: load };
+  /** On the first day, nothing's in use until its key is in. */
+  const inUse = (s: Service) => !!now && now.service === s && (!first || now.keys[s]);
 
   return (
     <section className="brain">
-      <div className="fusebox__seclabel">What {name} thinks with</div>
-      {now && (
+      {!first && <div className="fusebox__seclabel">What {name} thinks with</div>}
+      {now && inUse(now.service) && (!first || !done) && (
         <p className="brain__now">
-          Now: <b>{now.label ?? (now.model || 'nothing chosen')}</b>
+          {first ? 'You chose' : 'Now'}: <b>{now.label ?? (now.model || 'nothing chosen')}</b>
           {now.service === 'anthropic' ? ', with your Anthropic key.' : now.service === 'openrouter' ? ', through OpenRouter.' : `, at ${now.name || 'another service'}.`}
           {now.sees === false && " It can't see pictures."}
         </p>
       )}
-      {error && (
-        <div className="fusebox__keyserr" role="alert">
-          {error}
-        </div>
-      )}
+      <Trouble says={error} />
       {done && (
         <p className="brain__works" role="status">
           {done}
@@ -106,20 +125,21 @@ export function BrainPicker({ open, ready }: Pick<CircuitProps, 'open' | 'ready'
                 <div>
                   <div className="brain__name">
                     {s.name}
-                    {now.service === s.id && <span className="brain__tag">in use</span>}
+                    {inUse(s.id) && <span className="brain__tag">{first ? 'chosen' : 'in use'}</span>}
                   </div>
                   <p>{s.line}</p>
                 </div>
                 <button
+                  type="button"
                   className={`fusebox__housebtn ${at === s.id ? 'fusebox__housebtn--quiet' : ''}`}
                   aria-expanded={at === s.id}
-                  aria-label={`${at === s.id ? 'Close' : now.service === s.id ? 'Change the model at' : 'Choose'} ${s.name}`}
+                  aria-label={`${at === s.id ? 'Close' : inUse(s.id) ? 'Change the model at' : 'Choose'} ${s.name}`}
                   onClick={() => {
                     setDone('');
                     setAt(at === s.id ? null : s.id);
                   }}
                 >
-                  {at === s.id ? 'Close' : now.service === s.id ? 'Change' : 'Choose'}
+                  {at === s.id ? 'Close' : inUse(s.id) ? 'Change' : 'Choose'}
                 </button>
               </div>
               {at === s.id && props && (s.id === 'anthropic' ? <WithAnthropic {...props} /> : s.id === 'openrouter' ? <WithOpenRouter {...props} /> : <WithAnother {...props} />)}
@@ -131,10 +151,11 @@ export function BrainPicker({ open, ready }: Pick<CircuitProps, 'open' | 'ready'
   );
 }
 
-type PanelProps = { now: Thinking; name: string; Name: string; onKept: (tried: Tried, what: string) => void; reload: () => Promise<void> };
+type PanelProps = { now: Thinking; name: string; Name: string; first: boolean; onKept: (tried: Tried, what: string) => void; reload: () => Promise<void> };
 
 /** Sends the choice, and says how it went. One at a time. */
 function useChoose(onKept: PanelProps['onKept']) {
+  const ask = useAsk();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const choose = async (body: object, what: string) => {
@@ -160,6 +181,7 @@ const Trouble = ({ says }: { says: string }) =>
 
 /** Something the house has to fetch first. */
 function useFetched<T>(path: string) {
+  const ask = useAsk();
   const [got, setGot] = useState<T | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -169,12 +191,23 @@ function useFetched<T>(path: string) {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [path]);
+  }, [ask, path]);
   useRun(() => void load(), 'once');
   return { got, error, load };
 }
 
-function WithAnthropic({ now, onKept }: PanelProps) {
+function WithAnthropic(props: PanelProps) {
+  const { now, first, onKept, reload } = props;
+  const send = useChoose(onKept);
+  if (now.keys.anthropic) return <ClaudeModels {...props} />;
+  return (
+    <KeyFirst service="anthropic" error={send.error} busy={send.busy} onIn={() => (first ? send.choose({ service: 'anthropic' }, 'Claude') : reload())}>
+      {!first && <p>First, a key.</p>}
+    </KeyFirst>
+  );
+}
+
+function ClaudeModels({ now, onKept }: PanelProps) {
   const { got, error } = useFetched<{ models: { id: string; name: string }[] }>('/anthropic');
   const [model, setModel] = useState(now.service === 'anthropic' ? now.model : (now.picks.anthropic?.model ?? ''));
   const send = useChoose(onKept);
@@ -215,43 +248,58 @@ const RealTest = ({ busy }: { busy: boolean }) => (
 );
 
 function WithOpenRouter(props: PanelProps) {
-  return props.now.keys.openrouter ? <OpenRouterModels {...props} /> : <OpenRouterKey {...props} />;
+  if (props.now.keys.openrouter) return <OpenRouterModels {...props} />;
+  return (
+    <KeyFirst service="openrouter" onIn={props.reload}>
+      <p>First, a key. It does two jobs: {props.name} thinks with it, and keeps memories with it.</p>
+    </KeyFirst>
+  );
 }
 
-function OpenRouterKey({ reload }: PanelProps) {
-  const help = KEY_HELP.OPENROUTER_API_KEY;
+const KEYS = {
+  anthropic: { help: KEY_HELP.ANTHROPIC_API_KEY, steps: KEY_HELP.ANTHROPIC_API_KEY.steps, cost: KEY_HELP.ANTHROPIC_API_KEY.cost },
+  openrouter: { help: KEY_HELP.OPENROUTER_API_KEY, steps: OPENROUTER_TO_THINK.steps, cost: OPENROUTER_TO_THINK.cost },
+};
+
+/** Getting a key and pasting it, before there's anything to choose. It's kept only if it works. */
+function KeyFirst({ service, onIn, children, busy: more = false, error: theirs = '' }: { service: 'anthropic' | 'openrouter'; onIn: () => Promise<unknown>; children?: ReactNode; busy?: boolean; error?: string }) {
+  const ask = useAsk();
+  const { help, steps, cost } = KEYS[service];
+  const [field] = help.fields;
   const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [trying, setTrying] = useState(false);
   const [error, setError] = useState('');
+  const busy = trying || more;
   const send = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setTrying(true);
     setError('');
     try {
-      await ask('/key', { key });
-      await reload();
+      await ask('/key', { service, key });
+      await onIn();
     } catch (err) {
       setError((err as Error).message);
-      setBusy(false);
     }
+    setTrying(false);
   };
   return (
     <form className="fusebox__needs" onSubmit={(e) => void send(e)}>
-      <p>First, a key. It's the same one your companion's memories use.</p>
+      {children}
       <p>
         <a href={help.link.to} target="_blank" rel="noreferrer">
           Open {help.link.says}
         </a>
       </p>
       <ol>
-        {help.steps.map((s) => (
+        {steps.map((s) => (
           <li key={s}>
             <Step says={s} />
           </li>
         ))}
       </ol>
-      <Field label="OpenRouter key" value={key} onChange={setKey} placeholder="sk-or-…" secret />
-      <Trouble says={error} />
+      <p className="fusebox__small">{cost}</p>
+      <Field label={field.label} value={key} onChange={setKey} placeholder={field.placeholder} secret />
+      <Trouble says={error || theirs} />
       <button type="submit" className="fusebox__housebtn" disabled={busy || !key.trim()}>
         {busy ? 'Testing…' : 'Test the key'}
       </button>
@@ -259,7 +307,7 @@ function OpenRouterKey({ reload }: PanelProps) {
   );
 }
 
-function OpenRouterModels({ now, name, Name, onKept }: PanelProps) {
+function OpenRouterModels({ now, name, Name, first, onKept }: PanelProps) {
   const { got, error } = useFetched<{ models: ModelChoice[]; room: Room }>('/openrouter');
   const [model, setModel] = useState(now.service === 'openrouter' ? now.model : (now.picks.openrouter?.model ?? ''));
   const [search, setSearch] = useState('');
@@ -279,7 +327,7 @@ function OpenRouterModels({ now, name, Name, onKept }: PanelProps) {
         </Warn>
       )}
       <p>
-        {identity.house_name || 'Your house'} only uses companies there that say they don't keep your messages. That's their promise, and the house can't check it.
+        {(!first && identity.house_name) || 'Your house'} only uses companies there that say they don't keep your messages. That's their promise, and the house can't check it.
       </p>
       {got.room && (
         <p>
@@ -353,6 +401,7 @@ function Field({ label, value, onChange, placeholder, secret, list }: { label: s
 }
 
 function WithAnother({ now, name, onKept }: PanelProps) {
+  const ask = useAsk();
   const had = now.picks.other;
   const [called, setCalled] = useState(had?.name ?? '');
   const [base, setBase] = useState(had?.base ?? '');

@@ -4,8 +4,9 @@ import { HOUSE_ROOMS } from '../../../shared/house-rooms';
 import { NO_WORDS, ask, type Answer, type Where } from './shared';
 import { EXTRAS } from './words';
 
-// The Fuse Box's own page. It comes in the Fuse Box's file, which phones don't keep (vite.config.ts).
-const NotionChoices = lazy(() => import('../FuseBox').then((m) => ({ default: m.ForSetup })));
+// The Fuse Box's own pages. They come in the Fuse Box's file, which phones don't keep (vite.config.ts).
+const NotionChoices = lazy(() => import('../FuseBox').then((m) => ({ default: m.ForSetup.Notion })));
+const FirstBrain = lazy(() => import('../FuseBox').then((m) => ({ default: m.ForSetup.Brain })));
 
 export function Welcome({ shut, onGo }: { shut: boolean; onGo: () => void }) {
   return shut ? (
@@ -153,6 +154,29 @@ export function Rooms({ where, onBack, onDone }: { where: Where; onBack: () => v
         </button>
       </div>
       {error && <p className="wizard__err">{error}</p>}
+    </>
+  );
+}
+
+export function Brain({ thinks, onBack, onChosen, onNext }: { thinks: boolean; onBack: () => void; onChosen: () => void; onNext: () => void }) {
+  return (
+    <>
+      <h1 className="wizard__title">How will your companion think?</h1>
+      <p className="wizard__text">
+        Your companion thinks at an AI service, with a key of your own. Choose one to begin with. You can change it whenever you like, in
+        the Fuse Box. Not sure? Choose Anthropic.
+      </p>
+      <Suspense fallback={<p className="wizard__doing">One moment…</p>}>
+        <FirstBrain onKept={onChosen} />
+      </Suspense>
+      <div className="wizard__row">
+        <button className="wizard__test" onClick={onBack}>
+          Back
+        </button>
+        <button className="wizard__go" disabled={!thinks} onClick={onNext}>
+          {thinks ? 'Next' : 'Choose one first'}
+        </button>
+      </div>
     </>
   );
 }

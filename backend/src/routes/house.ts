@@ -3,6 +3,7 @@
  * here, which keys it holds, and the rooms.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { brainOf } from "../brain/choice";
 import { decorCss, loadActiveDecor } from "../decor";
 import { keyCapabilities } from "../key-health";
 import { loadIdentityProfile } from "../identity";
@@ -10,8 +11,16 @@ import { landingRoom } from "../landing";
 import { withBlipsForgiven } from "../sync-runs";
 import { HOUSE, hiddenRows } from "../rooms";
 import { vouchedFor } from "../room-code";
+import { OTHER_BRAINS } from "../this-house";
 import { met } from "../../../shared/room-facts";
 import type { Cors, HouseRequest } from "./door";
+
+/** Is the key in, and passed, for whoever this house thinks with? A choice that's gone wrong is a no. */
+async function canThink(env: Env, supabase: SupabaseClient, caps: Record<string, boolean>): Promise<boolean> {
+	if (!OTHER_BRAINS) return caps.ANTHROPIC_API_KEY;
+	const brain = await brainOf(env, supabase).catch(() => null);
+	return !!brain && !!caps[{ anthropic: "ANTHROPIC_API_KEY", openrouter: "OPENROUTER_API_KEY", other: "BRAIN_API_KEY" }[brain.service]];
+}
 
 export async function handleHouse(
 	request: HouseRequest,
@@ -96,7 +105,8 @@ export async function handleHouse(
 				{
 					ok: true,
 					readiness: {
-						anthropic: caps.ANTHROPIC_API_KEY,
+						// Whether he can think at all. The name is from when only Anthropic could do it.
+						anthropic: await canThink(env, supabase, caps),
 						elevenlabs: caps.ELEVENLABS_API_KEY,
 						notion: caps.NOTION_TOKEN,
 						openrouter: caps.OPENROUTER_API_KEY,

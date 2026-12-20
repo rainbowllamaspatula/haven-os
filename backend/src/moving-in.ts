@@ -1,6 +1,6 @@
 /**
- * Setting a house up, once it has a database: a password, the rooms, a key at a
- * time, and who lives here. Before that it's first-day.ts.
+ * Setting a house up, once it has a database: a password, the rooms, what the
+ * companion thinks with, a key at a time, and who lives here. Before that it's first-day.ts.
  *
  * Every step is kept as it's done, so closing the page loses nothing: the owner
  * comes back to the step they'd got to. The house isn't set up until the last
@@ -8,6 +8,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOUSE_ROOMS } from "../../shared/house-rooms";
+import { canThink, thinking } from "./brain-picker";
 import { EXTRAS, Refused, asksFor, keepIfItWorks, text, wantKeys, type Extra } from "./house-asks";
 import { addRoom, catchUp, removeRoom, roomsIn } from "./house-rooms";
 import { fetchWithTimeout } from "./http";
@@ -15,6 +16,7 @@ import { validateIdentityProfile } from "./identity";
 import { readKeyHealth } from "./key-health";
 import { isOwner, isOwnerHere, notOwner, ownerPass } from "./owner";
 import type { HouseRequest } from "./routes/door";
+import { handleBrain } from "./routes/fusebox/brain";
 import { handleNotionCircuit } from "./routes/fusebox/notion";
 import { getSecret } from "./secrets";
 import { hashPassword, loadStoredPassword, markSetUp, type StoredPassword } from "./setup";
@@ -43,18 +45,21 @@ async function put(db: SupabaseClient, key: string, value: unknown): Promise<voi
 
 // ── Where they've got to ────────────────────────────────────────────────────
 
-export type At = "password" | "rooms" | "keys" | "notion" | "names";
+export type At = "password" | "rooms" | "brain" | "keys" | "notion" | "names";
 async function whereTheyAre(db: SupabaseClient) {
-	const [p, health] = await Promise.all([progressOf(db), readKeyHealth(db)]);
-	const asks = asksFor(p.rooms ?? [], p.extras ?? []).map((a) => ({
+	const [p, health, brain] = await Promise.all([progressOf(db), readKeyHealth(db), thinking(db)]);
+	const thinks = canThink(brain);
+	// OpenRouter's key is the memories' too. If it's what the companion thinks with, it's in already.
+	const inAlready = thinks && brain.service === "openrouter" ? "OPENROUTER_API_KEY" : null;
+	const asks = asksFor(p.rooms ?? [], p.extras ?? []).filter((a) => a.id !== inAlready).map((a) => ({
 		...a,
 		done: a.keys.every((k) => health.get(k)?.ok),
-		later: !a.must && !!p.later?.includes(a.id),
+		later: !!p.later?.includes(a.id),
 	}));
 	const next = asks.find((a) => !a.done && !a.later);
 	const notion = asks.some((a) => a.id === "NOTION_TOKEN" && a.done);
-	const at: At = !p.password ? "password" : !p.rooms ? "rooms" : next ? "keys" : notion && !p.notion ? "notion" : "names";
-	return { at, password: !!p.password, rooms: p.rooms ?? null, extras: p.extras ?? [], asks, voice: asks.some((a) => a.extra === "voice" && a.done) };
+	const at: At = !p.password ? "password" : !p.rooms ? "rooms" : !thinks ? "brain" : next ? "keys" : notion && !p.notion ? "notion" : "names";
+	return { at, password: !!p.password, rooms: p.rooms ?? null, extras: p.extras ?? [], thinks, asks, voice: asks.some((a) => a.extra === "voice" && a.done) };
 }
 
 // ── The steps ───────────────────────────────────────────────────────────────
@@ -98,7 +103,7 @@ async function tryKeys(env: Env, db: SupabaseClient, body: Record<string, unknow
 async function leaveForLater(db: SupabaseClient, id: unknown): Promise<void> {
 	const p = await progressOf(db);
 	const ask = asksFor(p.rooms ?? [], p.extras ?? []).find((a) => a.id === id);
-	if (!ask || ask.must) throw new Refused("Your house can't open without this one.");
+	if (!ask) throw new Refused("That key isn't one your house needs.");
 	await put(db, PROGRESS, { ...p, later: [...new Set([...(p.later ?? []), ask.id])] } satisfies Progress);
 }
 
@@ -114,7 +119,7 @@ async function finish(db: SupabaseClient, body: Record<string, unknown>): Promis
 	const at = await whereTheyAre(db);
 	const p = await progressOf(db);
 	if (!p.password || !p.rooms) throw new Refused("There's a step before this one. Reload the page and it'll take you there.");
-	if (at.asks.some((a) => a.must && !a.done)) throw new Refused("Your house can't open without its Anthropic key.");
+	if (!at.thinks) throw new Refused("Your companion has nothing to think with yet. Reload the page and it'll take you to that step.");
 	const prompt = text(body.static_prompt);
 	if (!prompt) throw new Refused("Write something about who your companion is. You can change it later.");
 	const who = validateIdentityProfile(body);
@@ -161,6 +166,13 @@ export async function movingIn(request: Request, url: URL, env: Env, db: Supabas
 			const there = new URL(url);
 			there.pathname = `/api/fusebox/${what}`;
 			const said = await handleNotionCircuit(new Request(there, request) as HouseRequest, there, env, db, {});
+			return said && json(await said.json(), said.status);
+		}
+		// So is choosing what the companion thinks with.
+		if (/^brain(\/(key|anthropic|openrouter|models|choose))?$/.test(what)) {
+			const there = new URL(url);
+			there.pathname = `/api/fusebox/${what}`;
+			const said = await handleBrain(new Request(there, request) as HouseRequest, there, env, db, {});
 			return said && json(await said.json(), said.status);
 		}
 		if (how === "GET voices") return json({ ok: true, voices: await voices(env) });

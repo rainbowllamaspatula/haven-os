@@ -43,7 +43,7 @@ import {
   type Identity,
 } from './identity';
 import { dayOf, houseFormat } from '../../shared/place';
-import { DrawerNotice, SetupWizard } from './this-house';
+import { THINKS_WITH, DrawerNotice, SetupWizard } from './this-house';
 import { monthDay } from './monthDay.ts';
 import { useWorkshopTools } from './workshop';
 
@@ -2061,14 +2061,14 @@ function App() {
             </div>
           )}
 
-          {/* Degradation (Haven): without the Anthropic key there is no one on
+          {/* Degradation (Haven): with nothing to think with there is no one on
               the other end — say so honestly instead of letting a send 500. */}
           {readiness && !readiness.anthropic && (
             <RoomNeeds
               icon="ti-message-circle"
               room="The Front Room"
-              needs="the Anthropic key — it's how the companion talks"
-              circuit="Keys"
+              needs={THINKS_WITH.needs}
+              circuit={THINKS_WITH.circuit}
               onOpenFuseBox={openFuseBox}
             />
           )}

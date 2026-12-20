@@ -125,6 +125,28 @@ const keptKeyFor = (env: Env, base: string): Promise<string> =>
 		throw new Refused("Paste the key for this address. A changed address always needs its key again.");
 	});
 
+// ── A key for one of the two we know ────────────────────────────────────────
+
+const KNOWN = {
+	anthropic: { key: "ANTHROPIC_API_KEY", who: "Anthropic", at: "https://api.anthropic.com/v1/models", headers: (k: string) => ({ "x-api-key": k, "anthropic-version": "2023-06-01" }) },
+	openrouter: { key: "OPENROUTER_API_KEY", who: "OpenRouter", at: "https://openrouter.ai/api/v1/key", headers: (k: string) => ({ Authorization: `Bearer ${k}` }) },
+} as const;
+
+/** Tried first and kept after, so a wrong one never replaces one that works: OpenRouter's is the memories' key too. Asking is free. */
+export async function addKey(env: Env, db: SupabaseClient, service: unknown, given: unknown): Promise<void> {
+	const known = service === "anthropic" || service === "openrouter" ? KNOWN[service] : null;
+	if (!known) throw new Refused("Choose a service first.");
+	const key = text(given);
+	if (!key) throw new Refused("Paste the key first.");
+	const res = await fetchWithTimeout(known.at, { headers: known.headers(key) }, { service: "keytest" }).catch(() => null);
+	if (res?.status === 401 || res?.status === 403) throw new Refused(`${known.who} didn't accept that key. Copy it again, all of it, or make a new one.`);
+	if (!res?.ok) throw new Refused(`${known.who} isn't answering just now. Try again in a minute.`);
+	const now = new Date().toISOString();
+	const rows = [await keptRow(env, known.key, key), { key: `keys.health.${known.key}`, value: { ok: true, tested_at: now, detail: `${known.who} accepted the key.` } }];
+	const { error } = await db.from("preferences").upsert(rows.map((r) => ({ ...r, updated_at: now })), { onConflict: "key" });
+	if (error) throw new Error(`The key works, but it couldn't be saved: ${error.message}`);
+}
+
 // ── Trying one for real ─────────────────────────────────────────────────────
 
 const DRAWER = {
@@ -252,6 +274,9 @@ export async function thinking(db: SupabaseClient): Promise<Thinking> {
 	};
 }
 
+/** Is there something to think with: a service, its key, and a model? */
+export const canThink = (t: Thinking): boolean => t.keys[t.service] && !!t.model;
+
 /** All in one go, so there's never a moment with one company's model and another's address or key. */
 async function keep(db: SupabaseClient, provider: object, model: string, picks: Picks, more: { key: string; value: unknown }[] = []): Promise<void> {
 	const now = new Date().toISOString();
@@ -271,9 +296,9 @@ async function keep(db: SupabaseClient, provider: object, model: string, picks: 
 /** Tries what was chosen, and keeps it if it works. */
 export async function choose(env: Env, db: SupabaseClient, given: Record<string, unknown>): Promise<Tried> {
 	if (given.service === "anthropic") {
-		const model = given.model;
 		const models = await listAnthropicModels(await getSecret(env, "ANTHROPIC_API_KEY"));
-		const picked = models.find((m) => m.id === model);
+		// On the first day nobody's asked which Claude. The usual one, or the newest if that's gone.
+		const picked = given.model === undefined ? (models.find((m) => m.id === DEFAULT_BRAIN_MODEL) ?? models[0]) : models.find((m) => m.id === given.model);
 		if (!picked) throw new Refused("Your Anthropic key can't use that model. Choose another.");
 		await keep(db, { service: "anthropic" }, picked.id, { anthropic: { model: picked.id, label: picked.display_name } });
 		return { sees: true, forces: true };

@@ -1,12 +1,12 @@
-/** Identity's "What they think with": how it stands, what there is to choose from, and choosing (../../brain-picker.ts). */
+/**
+ * Identity's "What they think with": how it stands, what there is to choose from, and choosing (../../brain-picker.ts).
+ * The setup wizard asks here too, through moving-in.ts.
+ */
 import type { Circuit } from "../../room-code";
 import { listAnthropicModels } from "../../brain-model";
-import { choose, keyRoom, openRouterModels, serviceModels, thinking } from "../../brain-picker";
-import { Refused, keepIfItWorks, text } from "../../house-asks";
-import { readKeyHealth } from "../../key-health";
+import { addKey, choose, keyRoom, openRouterModels, serviceModels, thinking } from "../../brain-picker";
+import { Refused } from "../../house-asks";
 import { getSecret } from "../../secrets";
-
-const OPENROUTER = "OPENROUTER_API_KEY";
 
 export const handleBrain: Circuit = async (request, url, env, db, cors) => {
 	if (url.pathname !== "/api/fusebox/brain" && !url.pathname.startsWith("/api/fusebox/brain/")) return null;
@@ -26,9 +26,7 @@ export const handleBrain: Circuit = async (request, url, env, db, cors) => {
 			if (at === "/models") return answer({ ok: true, models: await serviceModels(env, body) });
 			if (at === "/choose") return answer({ ok: true, ...(await choose(env, db, body)) });
 			if (at === "/key") {
-				// Only while there isn't one that works: a wrong one is taken out again, and that mustn't be the memories' key.
-				if ((await readKeyHealth(db)).get(OPENROUTER)?.ok) throw new Refused("Your house has an OpenRouter key already. To change it, go to Keys.");
-				await keepIfItWorks(env, db, { id: OPENROUTER, keys: [OPENROUTER], rooms: [], must: false }, { [OPENROUTER]: text(body.key) });
+				await addKey(env, db, body.service, body.key);
 				return answer({ ok: true });
 			}
 		}

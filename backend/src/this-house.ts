@@ -86,3 +86,9 @@ export { firstDay } from "./first-day";
 
 /** Each minute before it has a database (index.ts): nothing but tidying up after a Connect that was left halfway. */
 export { whileWaiting } from "./supabase-connect";
+
+/** What a key is for, where this house says it differently from fusebox-keys.ts: either of these can do the thinking (Identity says which). */
+export const KEY_USES: Record<string, string> = {
+	ANTHROPIC_API_KEY: "thinking, if you chose Anthropic under Identity",
+	OPENROUTER_API_KEY: "memories, and thinking if you chose OpenRouter under Identity",
+};
