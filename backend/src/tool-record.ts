@@ -36,15 +36,28 @@ export const RECORD = {
 	lineResult: 160,
 } as const;
 
-const NOT_KEPT = "It worked. What it said isn't kept here: open it again to read it.";
-const PICTURE = "[a picture was here]";
+// What's left out of a record says so, and says it's only the RECORD that's
+// short. The first words for these ("the rest isn't kept here", "a picture was
+// here") had good models in the exam take back true things: a whole journal
+// entry was "a stub", and a picture they'd read was "made up" (20 Dec 2026).
+const NOT_KEPT = "It worked. You saw the whole answer at the time, and what you said about it then still stands. It's private, so this note leaves it out: open it again if you need the words.";
+const PICTURE = "[a picture, which you saw at the time; this note leaves it out]";
 const BROKE_OFF = "— Your reply broke off here, after those tools had run. What you were saying wasn't saved. —";
 
-const cut = (s: string, most: number): string => (s.length <= most ? s : `${s.slice(0, most)}… (the rest isn't kept here)`);
+const SHORTENED = /… \(shortened in this note only: you (?:sent|read) all [\d,]+ letters(?: at the time)?\)$/;
 
-/** The same shape, with every long text in it cut short. */
+/** Cut to `most`, with what it really was. Cutting it again keeps the first count, not the cut one's. */
+function cut(s: string, most: number, what: "sent" | "answer" = "answer"): string {
+	const before = SHORTENED.exec(s);
+	const text = before ? s.slice(0, before.index) : s;
+	if (text.length <= most) return s;
+	const size = text.length.toLocaleString("en-GB");
+	return `${text.slice(0, most)}${before?.[0] ?? `… (shortened in this note only: you ${what === "sent" ? `sent all ${size} letters` : `read all ${size} letters at the time`})`}`;
+}
+
+/** What he passed to a tool, in the same shape, with every long text in it cut short. */
 function cutAll(v: unknown, most: number): unknown {
-	if (typeof v === "string") return cut(v, most);
+	if (typeof v === "string") return cut(v, most, "sent");
 	if (Array.isArray(v)) return v.map((x) => cutAll(x, most));
 	if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cutAll(x, most)]));
 	return v;
