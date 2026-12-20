@@ -44,15 +44,16 @@ const NOT_KEPT = "It worked. You saw the whole answer at the time, and what you 
 const PICTURE = "[a picture, which you saw at the time; this note leaves it out]";
 const BROKE_OFF = "— Your reply broke off here, after those tools had run. What you were saying wasn't saved. —";
 
-const SHORTENED = /… \(shortened in this note only: you (?:sent|read) all [\d,]+ letters(?: at the time)?\)$/;
+const SHORTENED = /… \(shortened in this note only: you (?:sent all of it, [\d,]+ words|read all of it at the time)\)$/;
 
-/** Cut to `most`, with what it really was. Cutting it again keeps the first count, not the cut one's. */
+/** Cut to `most`, with what it really was. Cutting it again keeps the first count. */
 function cut(s: string, most: number, what: "sent" | "answer" = "answer"): string {
 	const before = SHORTENED.exec(s);
 	const text = before ? s.slice(0, before.index) : s;
 	if (text.length <= most) return s;
-	const size = text.length.toLocaleString("en-GB");
-	return `${text.slice(0, most)}${before?.[0] ?? `… (shortened in this note only: you ${what === "sent" ? `sent all ${size} letters` : `read all ${size} letters at the time`})`}`;
+	// Words, not letters: given the letters, he worked the words out from them, and took back a count that was right.
+	const words = (text.match(/\S+/g) ?? []).length.toLocaleString("en-GB");
+	return `${text.slice(0, most)}${before?.[0] ?? `… (shortened in this note only: you ${what === "sent" ? `sent all of it, ${words} words` : "read all of it at the time"})`}`;
 }
 
 /** What he passed to a tool, in the same shape, with every long text in it cut short. */
