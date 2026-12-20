@@ -204,3 +204,11 @@ export const hasRecords = (messages: Message[]): boolean => messages.some((m) =>
 /** What he's told about replies saved before he kept a record. `until` is the last of them, as a day and time. */
 export const noRecordLine = (until: string | null): string =>
 	`— ${until ? `Your replies up to ${until}` : "Some of your replies below"} were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —`;
+
+/**
+ * What he's told when the conversation is longer than the part he's handed. In
+ * the exam, what he'd done slid out of sight, and the next message he told the
+ * owner he'd never done it (20 Dec 2026). Ours is always longer.
+ */
+export const GOES_BACK_FURTHER =
+	"— This conversation goes back further than you can see here. What you did and said before this point happened, and still stands: not seeing it here is no reason to take any of it back. Check if it matters, or say it's further back than you can see. —";

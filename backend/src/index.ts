@@ -50,7 +50,7 @@ import {
 	type PhotoAttachment,
 	type Remembered,
 } from "./persistence";
-import { RECORD, hasRecords, heldMessage, keyOf, madeLately, noRecordLine, recordOf, replay, usedTools, wordsOnly, type Did, type Made, type Round } from "./tool-record";
+import { GOES_BACK_FURTHER, RECORD, hasRecords, heldMessage, keyOf, madeLately, noRecordLine, recordOf, replay, usedTools, wordsOnly, type Did, type Made, type Round } from "./tool-record";
 import { sessionStatus, sessionCookie, loginPage } from "./auth";
 import { checkHousePassword, setupRequired } from "./setup";
 import { fuseboxStatus, fuseboxCookie, FUSEBOX_TTL_MS } from "./fusebox";
@@ -144,7 +144,8 @@ type PendingImageBlock = { type: "image_pending"; key: string };
 // tools he used and what came back, as Claude saw it at the time. The newest
 // few keep their whole results and the rest are lines. While any reply in the
 // window was saved before there were records, the window's first message says
-// so, because there a missing record isn't proof of anything.
+// so, because there a missing record isn't proof of anything. It says so too
+// when the conversation goes back further than the window.
 export function toAnthropicMessages(
 	history: ClientMessage[],
 	limit: number,
@@ -226,9 +227,13 @@ export function toAnthropicMessages(
 	});
 
 	const lastUnknown = windowedHistory.findLast((m) => m.unrecorded);
-	if (lastUnknown && out.length) {
-		const when = timeZone ? parseTimestamp(lastUnknown.created_at) : null;
-		const told = noRecordLine(when && timeZone ? momentOf(when, timeZone) : null);
+	const when = lastUnknown && timeZone ? parseTimestamp(lastUnknown.created_at) : null;
+	const told = [
+		// A full window is a cut one: the house hands over the newest `limit` and no more.
+		...(history.length >= limit ? [GOES_BACK_FURTHER] : []),
+		...(lastUnknown ? [noRecordLine(when && timeZone ? momentOf(when, timeZone) : null)] : []),
+	].join("\n");
+	if (told && out.length) {
 		const first = out[0];
 		out[0] = { role: first.role, content: typeof first.content === "string" ? `${told}\n${first.content}` : [{ type: "text", text: told }, ...first.content] };
 	}
