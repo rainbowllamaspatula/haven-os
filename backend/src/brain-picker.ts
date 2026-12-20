@@ -41,8 +41,13 @@ export type ModelChoice = {
 	leaves: string | null;
 };
 
-/** The models that sat the exam and did well (20 Dec 2026), best first. */
-const TRIED = ["anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "openai/gpt-6.1-terra", "google/gemini-3.8-flash", "deepseek/deepseek-v4.1-flash", "mistralai/mistral-5-flash"];
+/**
+ * The models that sat the exam and did well (20 Dec 2026), best first. Two that
+ * sat it aren't here. GLM 5.3 Flash said it had saved things it hadn't. Mistral 5
+ * Flash got stuck one time in five on an easy job, and kept a memory called
+ * "Test" while it was stuck.
+ */
+const TRIED = ["anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "openai/gpt-6.1-terra", "google/gemini-3.8-flash", "deepseek/deepseek-v4.1-flash"];
 
 /**
  * What a message uses in a house that's been lived in a while: the average of

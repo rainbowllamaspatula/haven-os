@@ -24,7 +24,7 @@ let asked: { host: string; path: string; key: string; body: Record<string, unkno
 let saves: number;
 
 const LIST = [
-	{ id: "mistralai/mistral-5-flash", name: "Mistral: Mistral 5 Flash", context_length: 1048576, architecture: { input_modalities: ["text", "image"] }, pricing: { prompt: "0.000000084", completion: "0.00000024", input_cache_read: "0.00000001" }, supported_parameters: ["tools", "tool_choice"], expiration_date: null },
+	{ id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek: DeepSeek V4.1 Flash", context_length: 1048576, architecture: { input_modalities: ["text", "image"] }, pricing: { prompt: "0.000000084", completion: "0.00000024", input_cache_read: "0.00000001" }, supported_parameters: ["tools", "tool_choice"], expiration_date: null },
 	{ id: "anthropic/claude-opus-5.5", name: "Anthropic: Claude Opus 5.5", context_length: 1000000, architecture: { input_modalities: ["text", "image"] }, pricing: { prompt: "0.000004", completion: "0.00002", input_cache_read: "0.0000002", input_cache_write: "0.000005" }, supported_parameters: ["tools"], expiration_date: null },
 	{ id: "sparrow/blind-1", name: "Sparrow: Blind 1", context_length: 128000, architecture: { input_modalities: ["text"] }, pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools"], expiration_date: "2027-01-28" },
 	{ id: "sparrow/no-tools", name: "No tools", context_length: 128000, pricing: {}, supported_parameters: ["max_tokens"] },
@@ -144,8 +144,8 @@ describe("how it stands", () => {
 describe("what there is to choose from", () => {
 	it("only models that can use tools and have room, the ones we've tried first", async () => {
 		const { models, room } = (await ask("/openrouter")) as unknown as { models: { id: string }[]; room: unknown };
-		expect(models.map((m) => m.id)).toEqual(["anthropic/claude-opus-5.5", "mistralai/mistral-5-flash", "sparrow/blind-1"]);
-		expect(models[1]).toMatchObject({ name: "Mistral 5 Flash", sees: true, tried: true, leaves: null });
+		expect(models.map((m) => m.id)).toEqual(["anthropic/claude-opus-5.5", "deepseek/deepseek-v4.1-flash", "sparrow/blind-1"]);
+		expect(models[1]).toMatchObject({ name: "DeepSeek V4.1 Flash", sees: true, tried: true, leaves: null });
 		expect(models[2]).toMatchObject({ name: "Sparrow: Blind 1", sees: false, tried: false, leaves: "2027-01-28", message: 0 });
 		expect(room).toEqual({ left: 41.5, limit: 50, resets: null });
 	});
@@ -163,12 +163,12 @@ describe("what there is to choose from", () => {
 
 describe("choosing a model on OpenRouter", () => {
 	it("is tried for real, then kept, and the next message uses it", async () => {
-		expect(await choose({ service: "openrouter", model: "mistralai/mistral-5-flash" })).toMatchObject({ ok: true, sees: true, forces: true });
-		expect(thinksWith()).toEqual([{ service: "openrouter", sees: true, forces: true }, "mistralai/mistral-5-flash"]);
-		expect(await brainOf(env())).toMatchObject({ service: "openrouter", model: "mistralai/mistral-5-flash" });
+		expect(await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" })).toMatchObject({ ok: true, sees: true, forces: true });
+		expect(thinksWith()).toEqual([{ service: "openrouter", sees: true, forces: true }, "deepseek/deepseek-v4.1-flash"]);
+		expect(await brainOf(env())).toMatchObject({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
 		const sent = asked.filter((a) => a.path === "/api/v1/messages");
 		expect(sent).toHaveLength(3);
-		for (const s of sent) expect(s.body).toMatchObject({ model: "mistralai/mistral-5-flash", provider: { data_collection: "deny" } });
+		for (const s of sent) expect(s.body).toMatchObject({ model: "deepseek/deepseek-v4.1-flash", provider: { data_collection: "deny" } });
 		// All of it in one save: never one company's model with another's address.
 		expect(saves).toBe(1);
 	});
@@ -182,7 +182,7 @@ describe("choosing a model on OpenRouter", () => {
 	it("one that can't use the house isn't kept, however nicely it talks", async () => {
 		for (const bad of [{ uses: false }, { looksRight: false }, { fills: false }]) {
 			model = bad;
-			expect(await choose({ service: "openrouter", model: "mistralai/mistral-5-flash" })).toMatchObject({ ok: false, status: 400, error: "This model can talk, but it can't use your house. Choose another." });
+			expect(await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" })).toMatchObject({ ok: false, status: 400, error: "This model can talk, but it can't use your house. Choose another." });
 		}
 		expect(thinksWith()).toEqual([undefined, "claude-opus-5-5"]);
 		expect(saves).toBe(0);
@@ -201,7 +201,7 @@ describe("choosing a model on OpenRouter", () => {
 			[429, "Rate limited", "Try again in a minute"],
 		] as const) {
 			refuse = { status, message };
-			const said = await choose({ service: "openrouter", model: "mistralai/mistral-5-flash" });
+			const said = await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
 			expect([said.ok, said.error]).toEqual([false, expect.stringContaining(words)]);
 		}
 		expect(saves).toBe(0);
@@ -265,13 +265,13 @@ describe("another service", () => {
 
 describe("going back", () => {
 	it("every key stays, and each service remembers its model", async () => {
-		await choose({ service: "openrouter", model: "mistralai/mistral-5-flash" });
+		await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
 		await other();
 		expect(await choose({ service: "anthropic", model: "claude-sonnet-5-5" })).toMatchObject({ ok: true });
 		expect(await brainOf(env())).toEqual({ service: "anthropic", model: "claude-sonnet-5-5" });
 		expect(await ask("")).toMatchObject({
 			service: "anthropic",
-			picks: { anthropic: { model: "claude-sonnet-5-5" }, openrouter: { model: "mistralai/mistral-5-flash" }, other: { model: "sparrow-large", name: "Sparrow", base: BASE } },
+			picks: { anthropic: { model: "claude-sonnet-5-5" }, openrouter: { model: "deepseek/deepseek-v4.1-flash" }, other: { model: "sparrow-large", name: "Sparrow", base: BASE } },
 			keys: { anthropic: true, openrouter: true, other: true },
 		});
 		expect((await other({ key: "" })).ok).toBe(true);

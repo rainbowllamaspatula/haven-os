@@ -304,7 +304,7 @@ function OpenRouterModels({ now, name, Name, onKept }: PanelProps) {
       </label>
       {(search.trim() || (picked && !picked.tried)) && (
         <fieldset className="brain__models">
-          <legend>Not tried by us</legend>
+          <legend>The rest. We haven't tried most of these</legend>
           {picked && !picked.tried && !found.some((m) => m.id === picked.id) && <Model m={picked} on pick={setModel} busy={send.busy} />}
           {found.map((m) => (
             <Model key={m.id} m={m} on={m.id === model} pick={setModel} busy={send.busy} />
