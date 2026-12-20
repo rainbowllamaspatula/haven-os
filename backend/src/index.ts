@@ -358,6 +358,10 @@ export function cutOffNote(stopReason: string, content: Block[]): string | null 
 // call never ran, and "I'll put it on the list" would stand as if it had.
 const RAN_OUT = `(I ran out of turns before I finished, so the last thing I was about to do hasn't happened. Say "carry on" and I'll pick it up.)`;
 
+// What to say when he used a tool and then said nothing at all. It may have
+// worked or not, so this doesn't claim either; asking again would do it twice.
+const NO_WORDS = `(I finished without saying anything. Ask me "what did you just do?" and I'll tell you.)`;
+
 function extractText(content: Block[]): string {
 	return content
 		.filter((b) => b.type === "text")
@@ -564,7 +568,7 @@ async function runBrain(
 		spoken.push(cutOff);
 	}
 
-	const reply = spoken.join("\n\n") || "(I got tangled looking that up — say that again?)";
+	const reply = spoken.join("\n\n") || (usedTools(did) ? NO_WORDS : "(I got tangled looking that up — say that again?)");
 	return { reply, cost };
 }
 
