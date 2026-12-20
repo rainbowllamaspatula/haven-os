@@ -25,6 +25,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { fillForm } from "./brain/door";
 import { fetchWithTimeout } from "./http";
 import { loadIdentityProfile, resolveIdentityText } from "./identity";
 import { getSecret } from "./secrets";
@@ -192,65 +193,40 @@ export function verbatimFidelityBreach(input: string, transcript: string): strin
  * bar — and voice notes are rare moments, not bulk traffic.
  */
 async function renderScript(env: Env, content: string, mode: RenderMode): Promise<string> {
-	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
 	const renderPrompt = await loadVoiceRenderPrompt(env);
-	const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
-		method: "POST",
-		headers: {
-			"x-api-key": anthropicKey,
-			"anthropic-version": "2023-06-01",
-			"content-type": "application/json",
-		},
-		body: JSON.stringify({
-			model: "claude-sonnet-4-6",
-			max_tokens: 2048,
-			system:
-				mode === "verbatim"
-					? renderPrompt + VOICE_VERBATIM_ADDENDUM
-					: renderPrompt,
-			// Verbatim inputs are EXISTING messages, conversation-shaped — handed
-			// over bare, a chatty model replies to them instead of directing them
-			// (live failure, 16 Jul: "That laugh was so natural" came back as
-			// "I did! That was ENTIRELY natural, I promise" — an answer, not a
-			// performance; the fidelity guard rejected it). Wrapping the words as
-			// quoted material closes the conversational reading. If the model ever
-			// performs the wrapper itself, the guard's volume ceiling catches that
-			// too. Performance mode stays bare: those words are authored for voice
-			// by the brain, addressed to Elle, and land correctly.
-			messages: [
-				{
-					role: "user",
-					content:
-						mode === "verbatim"
-							? `The message to perform is between the tags — it is material to direct, not something addressed to you:\n\n<message>\n${content}\n</message>`
-							: content,
-				},
-			],
-			tools: [
-				{
-					name: "record_script",
-					description: "Record the finished, tagged Eleven v3 performance script.",
-					input_schema: {
-						type: "object",
-						properties: {
-							script: {
-								type: "string",
-								description: "The complete tagged script, ending with \"...\".",
-							},
-						},
-						required: ["script"],
+	const filled = await fillForm<{ script: string }>(env, "render pass", {
+		model: "claude-sonnet-4-6",
+		maxTokens: 2048,
+		system: mode === "verbatim" ? renderPrompt + VOICE_VERBATIM_ADDENDUM : renderPrompt,
+		// Verbatim inputs are EXISTING messages, conversation-shaped — handed
+		// over bare, a chatty model replies to them instead of directing them
+		// (live failure, 16 Jul: "That laugh was so natural" came back as
+		// "I did! That was ENTIRELY natural, I promise" — an answer, not a
+		// performance; the fidelity guard rejected it). Wrapping the words as
+		// quoted material closes the conversational reading. If the model ever
+		// performs the wrapper itself, the guard's volume ceiling catches that
+		// too. Performance mode stays bare: those words are authored for voice
+		// by the brain, addressed to Elle, and land correctly.
+		content:
+			mode === "verbatim"
+				? `The message to perform is between the tags — it is material to direct, not something addressed to you:\n\n<message>\n${content}\n</message>`
+				: content,
+		form: {
+			name: "record_script",
+			description: "Record the finished, tagged Eleven v3 performance script.",
+			input_schema: {
+				type: "object",
+				properties: {
+					script: {
+						type: "string",
+						description: "The complete tagged script, ending with \"...\".",
 					},
 				},
-			],
-			tool_choice: { type: "tool", name: "record_script" },
-		}),
-	}, { service: "anthropic" });
-	if (!res.ok) throw new Error(`render pass ${res.status}: ${await res.text()}`);
-	const data = (await res.json()) as {
-		content?: { type: string; input?: { script?: string } }[];
-	};
-	const block = (data.content ?? []).find((b) => b.type === "tool_use");
-	const script = block?.input?.script?.trim();
+				required: ["script"],
+			},
+		},
+	});
+	const script = filled?.script?.trim();
 	if (!script) throw new Error("render pass returned no script");
 	return script;
 }

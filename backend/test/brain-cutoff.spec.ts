@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { cutOffNote, readAnthropicStream } from "../src/index";
+import { readAnthropicStream } from "../src/brain/messages";
+import { cutOffNote } from "../src/index";
 import { BRAIN_MAX_OUTPUT_TOKENS } from "../src/brain-limits";
 
 // The reply ceiling (audit 3.5, 10 Nov 2026). The cap covers the CONTENT of a

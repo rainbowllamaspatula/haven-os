@@ -26,6 +26,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AwsClient } from "aws4fetch";
+import { fillForm } from "./brain/door";
 import { fetchWithTimeout } from "./http";
 import { filled } from "./room-code";
 import { roomsHere } from "./rooms-here";
@@ -623,64 +624,41 @@ async function renderImagePrompt(
 			: null,
 	].filter(Boolean);
 
-	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
 	const renderSystemPrompt = await loadGalleryRenderPrompt(env);
 	// The render pass sees the one-off itself when it can, so the prompt it
 	// writes describes the actual object/place/outfit, not a guess.
 	const visionBlock = oneoff ? await oneoffVisionBlock(env, oneoff.path) : null;
 	const callOnce = async (userText: string): Promise<RenderedPrompt> => {
-		const userContent = visionBlock ? [visionBlock, { type: "text", text: userText }] : userText;
-		const res = await fetchWithTimeout(
-			"https://api.anthropic.com/v1/messages",
-			{
-				method: "POST",
-				headers: {
-					"x-api-key": anthropicKey,
-					"anthropic-version": "2023-06-01",
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({
-					model: "claude-sonnet-4-6",
-					max_tokens: 1024,
-					system: renderSystemPrompt,
-					messages: [{ role: "user", content: userContent }],
-					tools: [
-						{
-							name: "record_image_prompt",
-							description:
-								"Record the finished getimg prompt (under 600 characters), chosen references, and aspect ratio.",
-							input_schema: {
-								type: "object",
-								properties: {
-									prompt: {
-										type: "string",
-										description: "The final getimg.ai prompt, under 600 characters.",
-									},
-									reference_slugs: {
-										type: "array",
-										items: { type: "string" },
-										description: "Slugs from the library, at most 4, per the budget rules.",
-									},
-									aspect_ratio: {
-										type: "string",
-										description: "One of the allowed aspect ratios.",
-									},
-								},
-								required: ["prompt", "reference_slugs", "aspect_ratio"],
-							},
+		const input = await fillForm<RenderedPrompt>(env, "render pass", {
+			model: "claude-sonnet-4-6",
+			maxTokens: 1024,
+			system: renderSystemPrompt,
+			content: visionBlock ? [visionBlock, { type: "text", text: userText }] : userText,
+			form: {
+				name: "record_image_prompt",
+				description:
+					"Record the finished getimg prompt (under 600 characters), chosen references, and aspect ratio.",
+				input_schema: {
+					type: "object",
+					properties: {
+						prompt: {
+							type: "string",
+							description: "The final getimg.ai prompt, under 600 characters.",
 						},
-					],
-					tool_choice: { type: "tool", name: "record_image_prompt" },
-				}),
+						reference_slugs: {
+							type: "array",
+							items: { type: "string" },
+							description: "Slugs from the library, at most 4, per the budget rules.",
+						},
+						aspect_ratio: {
+							type: "string",
+							description: "One of the allowed aspect ratios.",
+						},
+					},
+					required: ["prompt", "reference_slugs", "aspect_ratio"],
+				},
 			},
-			{ service: "anthropic" },
-		);
-		if (!res.ok) throw new Error(`render pass ${res.status}: ${await res.text()}`);
-		const data = (await res.json()) as {
-			content?: { type: string; input?: Partial<RenderedPrompt> }[];
-		};
-		const block = (data.content ?? []).find((b) => b.type === "tool_use");
-		const input = block?.input;
+		});
 		if (!input?.prompt?.trim()) throw new Error("render pass returned no prompt");
 		return {
 			prompt: input.prompt.trim(),
