@@ -15,7 +15,7 @@ import { brainOf, type Brain } from "./choice";
 import { readAnthropicStream, readForm, sendChat, sendForm, type Form, type Service } from "./messages";
 import { QUIET_MS, chatWithOpenRouter, formFromOpenRouter } from "./openrouter";
 import type { BrainAnswer, BrainMessage } from "./shapes";
-import { openRouterTrouble, wentQuiet } from "./trouble";
+import { BrainTrouble, openRouterTrouble, wentQuiet } from "./trouble";
 
 const anthropic = async (env: Env): Promise<Service> => ({
 	name: "anthropic",
@@ -71,5 +71,10 @@ export async function fillForm<T extends object>(env: Env, what: string, form: F
 	return (await readForm(res)) as Partial<T> | undefined;
 }
 
-/** Was it the request itself that was turned down (a 400), rather than the key, the credit or the weather? */
-export const turnedDown = (e: unknown): boolean => /^Anthropic 400\b/.test(e instanceof Error ? e.message : "") || (e as { status?: unknown } | null)?.status === 400;
+/**
+ * Was it the conversation itself that was turned down (a 400), so that it's
+ * worth sending again as words alone? Not when it's known to be something else:
+ * OpenRouter answers 400 for a model that's gone, too.
+ */
+export const turnedDown = (e: unknown): boolean =>
+	e instanceof BrainTrouble ? e.kind === "refused" && e.status === 400 : /^Anthropic 400\b/.test(e instanceof Error ? e.message : "");

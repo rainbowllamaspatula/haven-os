@@ -168,7 +168,8 @@ describe("the chat, through OpenRouter", () => {
 	it("a conversation it turns down can go again as words alone, as on Anthropic", () => {
 		expect(turnedDown(openRouterTrouble(400, "{}"))).toBe(true);
 		expect(turnedDown(new Error("Anthropic 400: no"))).toBe(true);
-		for (const e of [openRouterTrouble(402, "{}"), openRouterTrouble(404, "{}"), new Error("Anthropic 500: 400"), null]) expect(turnedDown(e)).toBe(false);
+		// The first of these is word for word what the real one said, 20 Dec 2026.
+		for (const e of [openRouterTrouble(400, JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "made-up/never-was-a-model is not a valid model ID", error_type: "invalid_request" } })), openRouterTrouble(402, "{}"), openRouterTrouble(404, "{}"), new Error("Anthropic 500: 400"), null]) expect(turnedDown(e)).toBe(false);
 	});
 
 	it("an error half-way through says which kind it was", async () => {
