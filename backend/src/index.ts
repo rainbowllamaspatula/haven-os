@@ -50,7 +50,7 @@ import {
 	type PhotoAttachment,
 	type Remembered,
 } from "./persistence";
-import { GOES_BACK_FURTHER, RECORD, hasRecords, heldMessage, keyOf, madeLately, noRecordLine, recordOf, replay, usedTools, wordsOnly, type Did, type Made, type Round } from "./tool-record";
+import { GOES_BACK_FURTHER, RECORD, WHAT_THE_NOTES_ARE_FOR, foundRecord, hasRecords, heldMessage, keyOf, madeLately, noRecordLine, recordOf, replay, usedTools, wordsOnly, type Did, type Made, type Round } from "./tool-record";
 import { sessionStatus, sessionCookie, loginPage } from "./auth";
 import { checkHousePassword, setupRequired } from "./setup";
 import { fuseboxStatus, fuseboxCookie, FUSEBOX_TTL_MS } from "./fusebox";
@@ -232,6 +232,7 @@ export function toAnthropicMessages(
 		// A full window is a cut one: the house hands over the newest `limit` and no more.
 		...(history.length >= limit ? [GOES_BACK_FURTHER] : []),
 		...(lastUnknown ? [noRecordLine(when && timeZone ? momentOf(when, timeZone) : null)] : []),
+		...(hasRecords(out) ? [WHAT_THE_NOTES_ARE_FOR] : []),
 	].join("\n");
 	if (told && out.length) {
 		const first = out[0];
@@ -726,7 +727,7 @@ async function runBrain(
 							activeTools.push(m.definition);
 						}
 					}
-					calls.push(recordOf(tu.name, { need }, { content: `Loaded for that reply only: ${matches.map((m) => m.definition.name).join(", ")}.`, is_error: false }));
+					calls.push(recordOf(tu.name, { need }, { content: foundRecord(shortlistMessage(matches, toolCtx), matches.map((m) => m.definition.name)), is_error: false }));
 					results.push({
 						type: "tool_result",
 						tool_use_id: tu.id,

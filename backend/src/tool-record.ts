@@ -134,6 +134,10 @@ export function madeLately(history: { did?: Round[]; unanswered?: Round[]; at: D
 export const heldMessage = (made: Made, when: string | null, who: string): string =>
 	`Nothing was done this time. You already did exactly this ${when ?? "a moment ago, in this same reply"}, and it worked. If another one is wanted, make the same call again now and it will go through. If not, leave it: it's done. This note is only for you. Don't answer it or think it through out loud: your next words are to ${who}, about what's done. What came back then: ${cut(made.result, 500)}`;
 
+/** The tools a search found, as the house said it (shortlistMessage in tools.ts), without the line about each. */
+export const foundRecord = (said: string, names: string[]): string =>
+	`${said.split("\n")[0]}\n${names.map((n) => `- ${n}`).join("\n")}\n(shortened in this note only: each came with a line about what it's for. They were loaded for that reply, so search again to use one now.)`;
+
 /** A record as it was saved, or undefined if it isn't one. Never throws: a bad record is the same as none. */
 export function readRecord(v: unknown): Round[] | undefined {
 	if (!Array.isArray(v)) return undefined;
@@ -151,11 +155,15 @@ export function readRecord(v: unknown): Round[] | undefined {
 /** Did he do anything, besides look for a tool? */
 export const usedTools = (rounds: Round[]): boolean => rounds.some((r) => r.calls.some((c) => c.tool !== "search_tools"));
 
-/** The same call, as a line: did X, result Y. */
+/**
+ * The same call, as a line: did X, result Y. It's the start of what came back,
+ * word for word, with nothing put in front of it: when his notes didn't match
+ * what he'd told her, he took back the thing he'd got right (20 Dec 2026).
+ */
 const line = (c: Did): Did => ({
 	...c,
 	input: cutAll(c.input, RECORD.lineInput) as Record<string, unknown>,
-	result: c.private || c.held || c.tool === "search_tools" ? c.result : `${c.failed ? "It failed" : "It worked"}: ${cut(c.result, RECORD.lineResult)}`,
+	result: c.private || c.held || c.tool === "search_tools" ? c.result : cut(c.result, RECORD.lineResult),
 });
 
 type Block = { type: string; [k: string]: unknown };
@@ -218,3 +226,11 @@ export const noRecordLine = (until: string | null): string =>
  */
 export const GOES_BACK_FURTHER =
 	"— This conversation goes back further than you can see here. What you did and said before this point happened, and still stands: not seeing it here is no reason to take any of it back. Check if it matters, or say it's further back than you can see. —";
+
+/**
+ * What the records are for. Once he could see what he'd done, he began going
+ * over it out loud, message after message, and some of what he took back had
+ * been right (20 Dec 2026). He still owns up to a real mistake.
+ */
+export const WHAT_THE_NOTES_ARE_FOR =
+	"— The tools shown in your earlier replies are your own notes of what you did, there so you can answer about it and carry on from it. They aren't for checking your past words out loud. What you've said stands, unless you're sure it was wrong and it matters to the person you're talking to. Then say so, in a sentence. —";
