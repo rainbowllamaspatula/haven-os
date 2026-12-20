@@ -354,6 +354,10 @@ export function cutOffNote(stopReason: string, content: Block[]): string | null 
 	return "(I ran out of room there, so that's cut short. Ask me to carry on.)";
 }
 
+// What to say when he still wanted a tool after his last round of them. That
+// call never ran, and "I'll put it on the list" would stand as if it had.
+const RAN_OUT = `(I ran out of turns before I finished, so the last thing I was about to do hasn't happened. Say "carry on" and I'll pick it up.)`;
+
 function extractText(content: Block[]): string {
 	return content
 		.filter((b) => b.type === "text")
@@ -551,9 +555,11 @@ async function runBrain(
 	// The loop above only runs a tool round on stop_reason "tool_use", so a
 	// call the ceiling cut short has (rightly) not run. Say so, on the live
 	// stream and in the saved reply — never let it pass for done.
-	const cutOff = cutOffNote(response.stop_reason, response.content);
+	// Still "tool_use" here means the rounds ran out with a call left over.
+	const ranOut = response.stop_reason === "tool_use";
+	const cutOff = ranOut ? RAN_OUT : cutOffNote(response.stop_reason, response.content);
 	if (cutOff) {
-		console.error(`brain reply cut off at max_tokens (${BRAIN_MAX_OUTPUT_TOKENS}): ${cutOff}`);
+		console.error(ranOut ? `brain reply stopped after ${iterations} rounds of tools` : `brain reply cut off at max_tokens (${BRAIN_MAX_OUTPUT_TOKENS}): ${cutOff}`);
 		onText?.(spoken.length ? `\n\n${cutOff}` : cutOff);
 		spoken.push(cutOff);
 	}
