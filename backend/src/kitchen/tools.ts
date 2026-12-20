@@ -604,9 +604,13 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			const open = s.rows.filter((r) => !r.done);
 			return JSON.stringify({
 				...note,
-				for_the_plan: open.filter((r) => r.reason === "plan").map((r) => ({ label: r.label, why: r.detail })),
-				staples_running_low: open.filter((r) => r.reason === "staple").map((r) => ({ label: r.label, why: r.detail })),
-				added_by_hand: [...open.filter((r) => r.reason === "hand").map((r) => r.label), ...s.ha_only],
+				// Said in so many words: "staples_running_low" by itself read as a warning, and he
+				// told her he couldn't confirm the cheese was on the list, when it was (20 Dec 2026).
+				on_the_list: {
+					for_the_plan: open.filter((r) => r.reason === "plan").map((r) => ({ label: r.label, why: r.detail })),
+					staples_running_low: open.filter((r) => r.reason === "staple").map((r) => ({ label: r.label, why: r.detail })),
+					added_by_hand: [...open.filter((r) => r.reason === "hand").map((r) => r.label), ...s.ha_only],
+				},
 				...(ha ? { home_assistant: s.ha_ok ? "in step" : `NOT in step — ${s.ha_error}` } : {}),
 			});
 		},

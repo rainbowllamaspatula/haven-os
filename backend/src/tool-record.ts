@@ -125,9 +125,14 @@ export function madeLately(history: { did?: Round[]; unanswered?: Round[]; at: D
 	return made;
 }
 
-/** What he's told instead. `when` is "at 14:14", or null for this reply. `who` is whoever lives here. */
+/**
+ * What he's told instead. `when` is "at 14:14", or null for this reply. `who` is
+ * whoever lives here. He once answered this note out loud, about her instead of
+ * to her ("She asked for two explicitly, so I'll make the call again as the
+ * guard says"), so it asks him not to.
+ */
 export const heldMessage = (made: Made, when: string | null, who: string): string =>
-	`Nothing was done this time. You already did exactly this ${when ?? "a moment ago, in this same reply"}, and it worked. If ${who} wants another one, make the same call again and it will go through. Otherwise leave it: it's done. What came back then: ${cut(made.result, 500)}`;
+	`Nothing was done this time. You already did exactly this ${when ?? "a moment ago, in this same reply"}, and it worked. If another one is wanted, make the same call again now and it will go through. If not, leave it: it's done. This note is only for you. Don't answer it or think it through out loud: your next words are to ${who}, about what's done. What came back then: ${cut(made.result, 500)}`;
 
 /** A record as it was saved, or undefined if it isn't one. Never throws: a bad record is the same as none. */
 export function readRecord(v: unknown): Round[] | undefined {
