@@ -307,6 +307,9 @@ function KeyFirst({ service, onIn, children, busy: more = false, error: theirs =
   );
 }
 
+/** When a key's limit starts again, as OpenRouter says it. One that never does needs raising by hand. */
+const UNTIL: Record<string, string> = { daily: ' until the next day', weekly: ' until the next week', monthly: ' until the next month' };
+
 function OpenRouterModels({ now, name, Name, first, onKept }: PanelProps) {
   const { got, error } = useFetched<{ models: ModelChoice[]; room: Room }>('/openrouter');
   const [model, setModel] = useState(now.service === 'openrouter' ? now.model : (now.picks.openrouter?.model ?? ''));
@@ -331,7 +334,7 @@ function OpenRouterModels({ now, name, Name, first, onKept }: PanelProps) {
       </p>
       {got.room && (
         <p>
-          Your key has ${got.room.left.toFixed(2)} left of its ${got.room.limit.toFixed(0)} {got.room.resets ? `${got.room.resets} ` : ''}limit. When that runs out, {name} goes quiet, so you may want a{' '}
+          Your key has ${got.room.left.toFixed(2)} left of its ${got.room.limit.toFixed(0)} {got.room.resets ? `${got.room.resets} ` : ''}limit. When that runs out, {name} goes quiet{UNTIL[got.room.resets ?? ''] ?? ''}, so you may want a{' '}
           <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">
             higher limit
           </a>
