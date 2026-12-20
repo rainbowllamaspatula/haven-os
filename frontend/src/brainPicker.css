@@ -1,0 +1,28 @@
+/* Identity's "What they think with" (BrainPicker.tsx). */
+.brain__now { margin: 6px 0 0; font-size: 14px; color: var(--tx2); overflow-wrap: anywhere; }
+.brain__now b { color: var(--tx); font-weight: 600; }
+.brain__works { margin: 12px 0 0; font-size: 14px; color: var(--teal-300); }
+.brain__services { margin-top: 12px; }
+.brain__service { padding: 12px 2px; border-top: 1px solid var(--bd); }
+.brain__head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.brain__head p { margin: 2px 0 0; font-size: 13px; color: var(--tx3); }
+.brain__head .fusebox__housebtn { min-width: 84px; flex: none; }
+.brain__name { font-size: 15px; color: var(--tx); }
+.brain__tag { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--teal); border-radius: 999px; font-size: 11.5px; color: var(--teal-300); }
+.brain__service--open .fusebox__needs { border-color: var(--teal); }
+.brain .fusebox__needs p { margin: 0 0 10px; }
+.brain .fusebox__needs .fusebox__small { margin: 8px 0 0; }
+.brain .fusebox__needs .fusebox__keyserr { margin-top: 12px; }
+.brain .fusebox__select { width: 100%; }
+.fusebox__needs .brain__warn { padding: 8px 10px; border-left: 3px solid var(--amber, var(--teal-300)); background: var(--bg2, transparent); color: var(--tx); }
+.brain__models { margin: 14px 0 0; padding: 0; border: 0; min-width: 0; }
+.brain__models legend { margin-bottom: 6px; padding: 0; font-size: 13px; color: var(--tx2); }
+.brain__model { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; min-height: 44px; padding: 4px 10px; border: 1px solid var(--bd); border-radius: 8px; cursor: pointer; }
+.brain__model + .brain__model { margin-top: 6px; }
+.brain__model--on { border-color: var(--teal); }
+.brain__model:focus-within { outline: 2px solid var(--teal-300); outline-offset: 2px; }
+.brain__model input { width: 18px; height: 18px; margin: 0; accent-color: var(--teal); }
+.brain__modelname { color: var(--tx); font-size: 14px; overflow-wrap: anywhere; }
+.brain__modelmore { font-size: 12.5px; color: var(--tx3); text-align: right; }
+.brain__look { margin-top: 10px; min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--teal-300); text-decoration: underline; cursor: pointer; }
+.brain__look:disabled { opacity: 0.5; cursor: default; }

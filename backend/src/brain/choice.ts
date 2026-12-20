@@ -35,6 +35,8 @@ export type Brain =
 			base: string;
 			sees: boolean;
 			forces: boolean;
+			/** Only while it's being tried out, before the key is kept. Never saved here. */
+			key?: string;
 	  };
 
 /** OpenRouter's names: who made it, a slash, and what it's called. */

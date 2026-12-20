@@ -24,7 +24,7 @@ type Worded = Exclude<Kind, "refused">;
 
 // {service} is who was asked, by the name the owner knows them by.
 const WORDS: Record<Worded, string> = {
-	key: "{service} didn't accept the key. Make a new one, and paste it in the Fuse Box, under Keys.",
+	key: "{service} didn't accept the key. Make a new one, and paste it in the Fuse Box, under Identity.",
 	credit: "There isn't enough credit at {service} for {companion} to answer. Add some on its website.",
 	gone: "{service} doesn't have this model, or it has gone. Choose another in the Fuse Box, under Identity.",
 	private: "Nobody at {service} runs this model without keeping the messages, so {house} won't use it. Choose another in the Fuse Box, under Identity.",
@@ -32,6 +32,7 @@ const WORDS: Record<Worded, string> = {
 	busy: "{service} is busy, or went quiet. Try again in a minute.",
 };
 const AT_OPENROUTER: Partial<Record<Worded, string>> = {
+	key: "OpenRouter didn't accept the key. Make a new one, and paste it in the Fuse Box, under Keys.",
 	credit: "There isn't enough OpenRouter credit for {companion} to answer. Add some, or raise the key's limit, on OpenRouter's website.",
 	gone: "This model has gone from OpenRouter. Choose another in the Fuse Box, under Identity.",
 	private: "Nobody on OpenRouter runs this model without keeping the messages, so {house} won't use it. Choose another in the Fuse Box, under Identity.",

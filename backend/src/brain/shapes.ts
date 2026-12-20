@@ -26,3 +26,6 @@ export type Usage = {
 // One answer, put together from its stream. `garbled` holds the ids
 // of any tool calls whose details couldn't be read.
 export type BrainAnswer = { content: Block[]; stop_reason: string; usage?: Usage; model?: string; garbled?: Set<string> };
+
+/** A form as it came back: what was put in it, if anything, and whether the model would be told to fill it in. */
+export type Filled = { input: Record<string, unknown> | undefined; forced: boolean };

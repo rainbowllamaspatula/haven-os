@@ -16,5 +16,6 @@ import './kitchen/kitchen.css';
 import './wardrobe/dressing.css';
 import './noticeboard.css';
 import './houseKeeping.css';
+import './brainPicker.css';
 // Last: this house's own look has the final word.
 import './lantern.css';

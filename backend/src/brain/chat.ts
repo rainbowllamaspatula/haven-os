@@ -22,7 +22,7 @@ import type { ToolDefinition } from "../tool-types";
 import type { Brain } from "./choice";
 import { QUIET_MS, UNSEEN, askedNormally, formFor, unseen, wontBeTold } from "./elsewhere";
 import type { Chat, Form } from "./messages";
-import type { Block, BrainAnswer, BrainMessage, Usage } from "./shapes";
+import type { Block, BrainAnswer, BrainMessage, Filled, Usage } from "./shapes";
 import { nobodyThere, serviceTrouble, wentQuiet } from "./trouble";
 
 type Other = Extract<Brain, { service: "other" }>;
@@ -164,21 +164,26 @@ async function ask(brain: Other, key: string, r: Request): Promise<{ res: Respon
 	}
 }
 
+/** The key that was kept for this address, and no other's. While one is being tried out, it's the one that was just pasted. */
+const keyFor = async (env: Env, brain: Other): Promise<string> => brain.key ?? (await otherBrainKey(env, brain.base));
+
 export async function chatWithService(env: Env, brain: Other, chat: Omit<Chat, "model">, onText?: (delta: string) => void): Promise<BrainAnswer> {
 	const messages = brain.sees ? chat.messages : chat.messages.map(unseen);
-	const { res } = await ask(brain, await otherBrainKey(env), { system: systemWords(chat.system), messages, tools: chat.tools, maxTokens: chat.maxTokens, stream: true });
+	const { res } = await ask(brain, await keyFor(env, brain), { system: systemWords(chat.system), messages, tools: chat.tools, maxTokens: chat.maxTokens, stream: true });
 	return readChat(brain.name, res, onText);
 }
 
-export async function formFromService(env: Env, brain: Other, form: Form): Promise<Record<string, unknown> | undefined> {
-	const key = await otherBrainKey(env);
+export async function formFromService(env: Env, brain: Other, form: Form): Promise<Filled> {
+	const key = await keyFor(env, brain);
 	const asked = formFor(brain, form);
 	const send = (f: Form) =>
 		ask(brain, key, { system: f.system, messages: [{ role: "user", content: f.content }], tools: [f.form], maxTokens: f.maxTokens, stream: false, ...(f.ask === "normally" ? {} : { mustUse: f.form.name }) });
 	let got = brain.forces ? await send(asked) : null;
+	const forced = !!got && !got.wontFill;
 	if (!got || got.wontFill) got = await send(askedNormally(asked));
 	const answer = await readChat(brain.name, got.res);
-	return answer.content.find((b) => b.type === "tool_use" && b.name === form.form.name && !answer.garbled?.has(String(b.id)))?.input as Record<string, unknown> | undefined;
+	const filled = answer.content.find((b) => b.type === "tool_use" && b.name === form.form.name && !answer.garbled?.has(String(b.id)));
+	return { input: filled?.input as Record<string, unknown> | undefined, forced };
 }
 
 // ── Back: theirs into the house's shapes ────────────────────────────────────

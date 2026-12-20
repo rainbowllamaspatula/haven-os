@@ -33,19 +33,19 @@ export async function chatWithOpenRouter(env: Env, brain: OpenRouter, chat: Omit
 	return res;
 }
 
-export async function formFromOpenRouter(env: Env, brain: OpenRouter, form: Form): Promise<Response> {
+export async function formFromOpenRouter(env: Env, brain: OpenRouter, form: Form): Promise<{ res: Response; forced: boolean }> {
 	const service = await openRouter(env);
 	const asked = formFor(brain, form);
 	if (brain.forces) {
 		const res = await sendForm(service, asked);
-		if (res.ok) return res;
+		if (res.ok) return { res, forced: true };
 		const said = await res.clone().text();
 		if (!wontBeTold(res.status, said)) throw await trouble(res);
 		console.log(`${brain.model} won't be told which tool to use; asking normally`);
 	}
 	const res = await sendForm(service, askedNormally(asked));
 	if (!res.ok) throw await trouble(res);
-	return res;
+	return { res, forced: false };
 }
 
 async function trouble(res: Response): Promise<Error> {

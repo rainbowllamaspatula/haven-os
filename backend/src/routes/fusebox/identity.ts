@@ -10,6 +10,8 @@ import { getSecret } from "../../secrets";
 import { settleHere } from "../../house-place";
 import { loadIdentityProfile, validateIdentityProfile } from "../../identity";
 import { BRAIN_MODEL_KEY, DEFAULT_BRAIN_MODEL, isModelId, listAnthropicModels } from "../../brain-model";
+import { BRAIN_PROVIDER_KEY } from "../../brain/choice";
+import { OTHER_BRAINS } from "../../this-house";
 import { DEFAULT_LANDING, FALLBACK_LANDING, LANDING_KEY } from "../../landing";
 import type { Cors, HouseRequest } from "../door";
 import { prefs } from "./prefs";
@@ -317,6 +319,8 @@ export async function handleIdentityCircuit(
 					{ status: 400, headers: CORS },
 				);
 			}
+			// In a house that can choose, picking a Claude here means thinking with Anthropic.
+			if (OTHER_BRAINS) await writePref(BRAIN_PROVIDER_KEY, { service: "anthropic" });
 			await writePref(BRAIN_MODEL_KEY, want);
 			return Response.json({ ok: true }, { headers: CORS });
 		} catch (e) {

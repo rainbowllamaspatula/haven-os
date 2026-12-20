@@ -2,7 +2,7 @@
  * The Identity circuit: the static core prompt and its versions, who lives here, the voice,
  * where the house opens, and which Claude he thinks with.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import { useRun, useOnLeave } from '../hooks';
 import { useIdentity, IDENTITY_CHANGED_EVENT } from '../identity';
 import { fbFetch, useSavedCopies, type CircuitProps } from './shared';
@@ -24,7 +24,9 @@ type PromptData = {
   active: { id: string; content: string; note: string | null; created_at: string } | null;
   versions: PromptVersion[];
 };
-export function IdentityCircuit({ open, ready, onBack }: CircuitProps) {
+/** `thinksWith`: a house where the owner can choose who does the thinking brings its own section for it. */
+export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProps & { thinksWith?: ReactNode }) {
+  const onlyClaude = !thinksWith;
   const { markSaved, arrive, unsaved, discard } = useSavedCopies();
   const houseIdentity = useIdentity();
   const said = inWords(houseIdentity.companion_name);
@@ -138,7 +140,7 @@ export function IdentityCircuit({ open, ready, onBack }: CircuitProps) {
   const loadIdentity = useCallback(async () => {
     setPromptErr('');
     void loadLanding();
-    void loadBrainModel();
+    if (onlyClaude) void loadBrainModel();
     try {
       const [pRes, vRes, iRes] = await Promise.all([
         fbFetch('/fusebox/prompt'),
@@ -179,7 +181,7 @@ export function IdentityCircuit({ open, ready, onBack }: CircuitProps) {
     } catch {
       setPromptErr('The identity circuit is not answering.');
     }
-  }, [loadLanding, loadBrainModel, arrive]);
+  }, [loadLanding, loadBrainModel, onlyClaude, arrive]);
 
   const saveProfile = useCallback(async () => {
     if (identityBusy) return;
@@ -579,35 +581,39 @@ export function IdentityCircuit({ open, ready, onBack }: CircuitProps) {
             </div>
           )}
 
-          <div className="fusebox__seclabel">Which Claude {said.he} thinks with</div>
-          <div className="fusebox__foot">
-            The model behind {said.his} Front Room replies, from the models your Anthropic key
-            can use. Voice notes, the gallery and the little helpers keep their own. If
-            the pick is ever retired, {said.he} falls back to {brainDefault || 'the default'}.
-          </div>
-          {brainModel && (
-            <div className="fusebox__voicerow">
-              <select
-                className="fusebox__select"
-                value={brainModel}
-                onChange={(e) => void saveBrainModel(e.target.value)}
-              >
-                {!brainModels.some((m) => m.id === brainModel) && (
-                  <option value={brainModel}>{brainModel} (not on the key's list)</option>
-                )}
-                {brainModels.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.display_name} · {m.id}
-                    {m.id === brainDefault ? ' (default)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {brainMsg && (
-            <div className={`fusebox__keynote ${brainMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
-              {brainMsg.text}
-            </div>
+          {thinksWith ?? (
+            <>
+              <div className="fusebox__seclabel">Which Claude {said.he} thinks with</div>
+              <div className="fusebox__foot">
+                The model behind {said.his} Front Room replies, from the models your Anthropic key
+                can use. Voice notes, the gallery and the little helpers keep their own. If
+                the pick is ever retired, {said.he} falls back to {brainDefault || 'the default'}.
+              </div>
+              {brainModel && (
+                <div className="fusebox__voicerow">
+                  <select
+                    className="fusebox__select"
+                    value={brainModel}
+                    onChange={(e) => void saveBrainModel(e.target.value)}
+                  >
+                    {!brainModels.some((m) => m.id === brainModel) && (
+                      <option value={brainModel}>{brainModel} (not on the key's list)</option>
+                    )}
+                    {brainModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.display_name} · {m.id}
+                        {m.id === brainDefault ? ' (default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {brainMsg && (
+                <div className={`fusebox__keynote ${brainMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
+                  {brainMsg.text}
+                </div>
+              )}
+            </>
           )}
         </>
       )}

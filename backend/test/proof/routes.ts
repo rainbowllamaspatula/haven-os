@@ -17,6 +17,7 @@ export const PATHS = [
 		"workshop", "workshop/save", "workshop/databases", "workshop/blocks", "workshop/blocks/save", "workshop/schema", `workshop/schema?id=${UUID}`,
 		"decor", "decor/import-parse", "decor/deactivate", `decor/${UUID}`, `decor/${UUID}/activate`,
 		"notion", "notion/save", "notion/databases", `notion/columns?id=${UUID}`, "updates", "updates/start", "rooms", "rooms/gallery/add", "rooms/gallery/remove", "rooms/cellar/add", "waiting",
+		"brain", "brain/anthropic", "brain/openrouter", "brain/models", "brain/key", "brain/choose",
 		"kitchen", "kitchen/save", "wardrobe",
 	]),
 	"/api/decor/active", "/api/message", "/api/history", "/api/chat/photos", `/api/chat/photo/chat/${UUID}.jpg`, `/api/voice/${UUID}`, "/api/voice/say",

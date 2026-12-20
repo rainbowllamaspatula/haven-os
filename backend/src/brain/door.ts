@@ -17,7 +17,7 @@ import { brainOf, type Brain } from "./choice";
 import { QUIET_MS } from "./elsewhere";
 import { readAnthropicStream, readForm, sendChat, sendForm, type Form, type Service } from "./messages";
 import { chatWithOpenRouter, formFromOpenRouter } from "./openrouter";
-import type { BrainAnswer, BrainMessage } from "./shapes";
+import type { BrainAnswer, BrainMessage, Filled } from "./shapes";
 import { BrainTrouble, openRouterTrouble, wentQuiet } from "./trouble";
 
 const anthropic = async (env: Env): Promise<Service> => ({
@@ -70,11 +70,19 @@ export async function think(
  */
 export async function fillForm<T extends object>(env: Env, what: string, form: Form): Promise<Partial<T> | undefined> {
 	const brain = OTHER_BRAINS ? await brainOf(env) : null;
-	if (brain?.service === "other") return (await plainly(brain.name, () => formFromService(env, brain, form))) as Partial<T> | undefined;
-	if (brain?.service === "openrouter") return (await plainly("OpenRouter", async () => readForm(await formFromOpenRouter(env, brain, form)))) as Partial<T> | undefined;
+	if (brain && brain.service !== "anthropic") return (await formElsewhere(env, brain, form)).input as Partial<T> | undefined;
 	const res = await sendForm(await anthropic(env), form);
 	if (!res.ok) throw new Error(`${what} ${res.status}: ${await res.text()}`);
 	return (await readForm(res)) as Partial<T> | undefined;
+}
+
+/** The same, for a service that isn't Anthropic, and whether it would be told to. Trying a model out needs to know that. */
+export async function formElsewhere(env: Env, brain: Exclude<Brain, { service: "anthropic" }>, form: Form): Promise<Filled> {
+	if (brain.service === "other") return plainly(brain.name, () => formFromService(env, brain, form));
+	return plainly("OpenRouter", async () => {
+		const { res, forced } = await formFromOpenRouter(env, brain, form);
+		return { input: await readForm(res), forced };
+	});
 }
 
 /** Running out of patience (http.ts), said the way the owner is told everything else. */
