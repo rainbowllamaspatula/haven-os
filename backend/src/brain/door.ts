@@ -2,16 +2,20 @@
  * The one door to whatever does the house's thinking (Any Brain, step 2, 20 Dec
  * 2026). Everything that needs a model asks here: the chat, and the three that
  * fill in a form (is this the same memory, the voice script, the picture
- * prompt). Who's behind it, and the format they speak, is nobody else's
- * business. Today that's always Anthropic.
+ * prompt). Who's behind it is choice.ts; how they're spoken to is messages.ts,
+ * with openrouter.ts for what OpenRouter does differently.
  */
 import { BRAIN_MAX_OUTPUT_TOKENS } from "../brain-limits";
 import { DEFAULT_BRAIN_MODEL } from "../brain-model";
 import type { SystemPrompt } from "../prompt";
 import { getSecret } from "../secrets";
+import { OTHER_BRAINS } from "../this-house";
 import type { ToolDefinition } from "../tool-types";
+import { brainOf, type Brain } from "./choice";
 import { readAnthropicStream, readForm, sendChat, sendForm, type Form, type Service } from "./messages";
+import { QUIET_MS, chatWithOpenRouter, formFromOpenRouter } from "./openrouter";
 import type { BrainAnswer, BrainMessage } from "./shapes";
+import { openRouterTrouble, wentQuiet } from "./trouble";
 
 const anthropic = async (env: Env): Promise<Service> => ({
 	name: "anthropic",
@@ -26,23 +30,27 @@ const anthropic = async (env: Env): Promise<Service> => ({
  */
 export async function think(
 	env: Env,
+	brain: Brain,
 	system: SystemPrompt,
 	messages: BrainMessage[],
 	tools: ToolDefinition[],
-	model: string,
 	onText?: (delta: string) => void,
 ): Promise<BrainAnswer> {
 	// Observability for the dynamic-tools loop (visible via `wrangler tail`):
 	// the exact outgoing tool set, per call. A plain message shows only the
 	// residents; a loaded tool shows up here on the call after its search.
 	console.log(`brain call: tools = [${tools.map((t) => t.name).join(", ")}]`);
+	const chat = { maxTokens: BRAIN_MAX_OUTPUT_TOKENS, system, messages, tools };
+	if (brain.service === "openrouter") {
+		return readAnthropicStream(await chatWithOpenRouter(env, brain, chat), onText, { quietMs: QUIET_MS, wentQuiet, broke: (said) => openRouterTrouble(0, said) });
+	}
 	const service = await anthropic(env);
-	const send = (m: string) => sendChat(service, { model: m, maxTokens: BRAIN_MAX_OUTPUT_TOKENS, system, messages, tools });
-	let res = await send(model);
+	const send = (model: string) => sendChat(service, { ...chat, model });
+	let res = await send(brain.model);
 	// The Fuse Box pick (brain-model.ts) can be retired under us. A 404 on a
 	// chosen model falls back to the default once, so Jay still answers.
-	if (res.status === 404 && model !== DEFAULT_BRAIN_MODEL) {
-		console.error(`brain model ${model} not found; falling back to ${DEFAULT_BRAIN_MODEL}: ${await res.text()}`);
+	if (res.status === 404 && brain.model !== DEFAULT_BRAIN_MODEL) {
+		console.error(`brain model ${brain.model} not found; falling back to ${DEFAULT_BRAIN_MODEL}: ${await res.text()}`);
 		res = await send(DEFAULT_BRAIN_MODEL);
 	}
 	if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
@@ -52,10 +60,16 @@ export async function think(
 /**
  * A form, filled in: what the model put in it, or undefined if it answered some
  * other way. `what` names the job in the error if it's refused. Whether the
- * answer is any good is for whoever asked to say.
+ * answer is any good is for whoever asked to say. The form's own model is for
+ * Anthropic; anywhere else, the owner's choice does it.
  */
 export async function fillForm<T extends object>(env: Env, what: string, form: Form): Promise<Partial<T> | undefined> {
+	const brain = OTHER_BRAINS ? await brainOf(env) : null;
+	if (brain?.service === "openrouter") return (await readForm(await formFromOpenRouter(env, brain, form))) as Partial<T> | undefined;
 	const res = await sendForm(await anthropic(env), form);
 	if (!res.ok) throw new Error(`${what} ${res.status}: ${await res.text()}`);
 	return (await readForm(res)) as Partial<T> | undefined;
 }
+
+/** Was it the request itself that was turned down (a 400), rather than the key, the credit or the weather? */
+export const turnedDown = (e: unknown): boolean => /^Anthropic 400\b/.test(e instanceof Error ? e.message : "") || (e as { status?: unknown } | null)?.status === 400;

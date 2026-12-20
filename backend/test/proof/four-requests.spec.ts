@@ -75,7 +75,7 @@ beforeAll(() => {
 			const table = url.pathname.slice("/rest/v1/".length);
 			const one = (headers.get("Accept") ?? "").includes("pgrst.object");
 			if (table === "messages" && method === "POST") return Response.json({ id: "row-1", created_at: "2026-12-13T02:10:00.000Z" });
-			if (table === "preferences" && url.searchParams.get("key") === "eq.brain.model" && state.rows.model) return Response.json(one ? state.rows.model[0] : state.rows.model);
+			if (table === "preferences" && (url.searchParams.get("key") ?? "").includes("brain.model") && state.rows.model) return Response.json(state.rows.model);
 			if (table === "images" && method === "POST") return Response.json({ id: UUID, ...(JSON.parse(String(init?.body)) as object) });
 			if (table === "memories" && method === "PATCH") return Response.json([{ id: UUID }]);
 			const rows = state.rows[table];
@@ -143,7 +143,7 @@ const prompt = (n: number) => ({ form: { prompt: "A lighthouse at dusk. ".repeat
 it("every conversation with Anthropic, and what comes of it", async () => {
 	const out = [
 		page("The chat: a photo, a tool, and the answer", await chat([{ tool: { name: "birthday_list", input: {} } }, { text: "It says 4719." }])),
-		page("The chat: the chosen model has been retired", await chat([{ status: 404 }, { text: "Still here." }], { ...CHAT, model: [{ value: "claude-opus-5-5" }] })),
+		page("The chat: the chosen model has been retired", await chat([{ status: 404 }, { text: "Still here." }], { ...CHAT, model: [{ key: "brain.model", value: "claude-opus-5-5" }] })),
 		page("The chat: Anthropic says no", await chat([{ status: 500 }])),
 		page("A memory: the same fact", await remember([{ form: { same_fact: true, reconciled_content: "Nell lives in Leeds. (made up)", reconciled_title: "Nell" } }])),
 		page("A memory: Anthropic says no, so it's kept as new", await remember([{ status: 500 }])),
@@ -165,5 +165,5 @@ it("nothing talks to a model except through the door", () => {
 		.filter(([, text]) => /\/v1\/messages|\/chat\/completions/.test(text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")))
 		.map(([file]) => file.split("/src/")[1])
 		.sort();
-	expect(round).toEqual(["brain/door.ts"]);
+	expect(round).toEqual(["brain/door.ts", "brain/openrouter.ts"]);
 });

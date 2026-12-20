@@ -19,6 +19,8 @@ export type Usage = {
 	output_tokens?: number;
 	cache_creation_input_tokens?: number;
 	cache_read_input_tokens?: number;
+	/** What it cost, in US dollars, from a service that says. */
+	usd?: number;
 };
 
 // One answer, put together from its stream. `garbled` holds the ids

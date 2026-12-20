@@ -2,7 +2,8 @@
  * Anthropic's own format, the Messages API: how a request is put together, sent
  * and read back. Moved here word for word from index.ts, tools.ts, voice.ts and
  * gallery.ts (Any Brain, step 2); test/proof/four-requests.spec.ts holds the
- * photograph that shows nothing changed. Only door.ts comes in here.
+ * photograph that shows nothing changed. OpenRouter speaks it too
+ * (openrouter.ts), with a few things of its own added.
  */
 import { fetchStreaming, fetchWithTimeout } from "../http";
 import type { SystemPrompt } from "../prompt";
@@ -10,13 +11,19 @@ import type { ToolDefinition } from "../tool-types";
 import type { BrainAnswer, BrainMessage, Block, Usage } from "./shapes";
 
 /** Who's being asked: the address, the key, and whose patience (http.ts) and name to use. */
-export type Service = { url: string; headers: Record<string, string>; name: string };
+export type Service = {
+	url: string;
+	headers: Record<string, string>;
+	name: string;
+	/** Anything else it wants told with every request. Anthropic: nothing. */
+	extra?: Record<string, unknown>;
+};
 
 /** The whole of a chat request, before it's put in this format. */
 export type Chat = { model: string; maxTokens: number; system: SystemPrompt; messages: BrainMessage[]; tools: ToolDefinition[] };
 
 /** A form to be filled in: the model has to use this one tool, and what it passes is the answer. */
-export type Form = { model: string; maxTokens: number; system: string; content: string | Block[]; form: ToolDefinition };
+export type Form = { model: string; maxTokens: number; system: string; content: string | Block[]; form: ToolDefinition; /** For a model that won't be told which tool to use: it's only offered. */ ask?: "normally" };
 
 const HEADERS = { "anthropic-version": "2023-06-01", "content-type": "application/json" };
 
@@ -83,12 +90,13 @@ export async function sendChat(service: Service, { model, maxTokens, system, mes
 			messages: wireMessages,
 			tools,
 			stream: true,
+			...service.extra,
 		}),
 	}, { service: service.name });
 }
 
 /** Ask for a form, all at once (no stream). */
-export async function sendForm(service: Service, { model, maxTokens, system, content, form }: Form): Promise<Response> {
+export async function sendForm(service: Service, { model, maxTokens, system, content, form, ask }: Form): Promise<Response> {
 	return fetchWithTimeout(service.url, {
 		method: "POST",
 		headers: { ...service.headers, ...HEADERS },
@@ -98,7 +106,8 @@ export async function sendForm(service: Service, { model, maxTokens, system, con
 			system,
 			messages: [{ role: "user", content }],
 			tools: [form],
-			tool_choice: { type: "tool", name: form.name },
+			tool_choice: ask === "normally" ? { type: "auto" } : { type: "tool", name: form.name },
+			...service.extra,
 		}),
 	}, { service: service.name });
 }
@@ -109,6 +118,15 @@ export async function readForm(res: Response): Promise<Record<string, unknown> |
 	return (data.content ?? []).find((b) => b.type === "tool_use")?.input;
 }
 
+/** What's different about reading a service that only speaks like Anthropic. */
+export type OtherReader = {
+	/** The longest it may go with nothing but "still working" notes, in ms, and what to throw then. */
+	quietMs: number;
+	wentQuiet: () => Error;
+	/** What an error half-way through means. */
+	broke: (said: string) => Error;
+};
+
 // Consume the Messages API SSE stream into the same {content, stop_reason, usage,
 // model} shape the blocking path returned. Text deltas go to onText as they land;
 // tool_use blocks accumulate their partial_json and parse on content_block_stop.
@@ -117,6 +135,7 @@ export async function readForm(res: Response): Promise<Record<string, unknown> |
 export async function readAnthropicStream(
 	res: Response,
 	onText?: (delta: string) => void,
+	other?: OtherReader,
 ): Promise<BrainAnswer> {
 	const reader = res.body!.getReader();
 	const decoder = new TextDecoder();
@@ -192,16 +211,29 @@ export async function readAnthropicStream(
 				if (delta?.stop_reason) stop_reason = delta.stop_reason;
 				const u = ev.usage as { output_tokens?: number } | undefined;
 				if (u?.output_tokens != null) usage.output_tokens = u.output_tokens;
+				// Others only know what went in once it's over, and some say what it cost.
+				if (other && u) {
+					const all = u as Usage & { cost?: unknown };
+					usage.input_tokens = all.input_tokens ?? usage.input_tokens;
+					usage.cache_read_input_tokens = all.cache_read_input_tokens ?? usage.cache_read_input_tokens;
+					usage.cache_creation_input_tokens = all.cache_creation_input_tokens ?? usage.cache_creation_input_tokens;
+					if (typeof all.cost === "number") usage.usd = all.cost;
+				}
 				break;
 			}
 			case "error":
-				throw new Error(`Anthropic stream error: ${JSON.stringify(ev.error)}`);
+				throw other ? other.broke(JSON.stringify({ error: ev.error })) : new Error(`Anthropic stream error: ${JSON.stringify(ev.error)}`);
 		}
 	};
 
+	let heard = Date.now();
 	while (true) {
 		const { value, done } = await reader.read();
 		if (done) break;
+		if (other && Date.now() - heard > other.quietMs) {
+			void reader.cancel().catch(() => {});
+			throw other.wentQuiet();
+		}
 		buffer += decoder.decode(value, { stream: true });
 		let sep: number;
 		while ((sep = buffer.indexOf("\n\n")) !== -1) {
@@ -210,7 +242,10 @@ export async function readAnthropicStream(
 			const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
 			if (!dataLine) continue;
 			const json = dataLine.slice(5).trim();
-			if (json) handle(JSON.parse(json));
+			if (!json || (other && json === "[DONE]")) continue;
+			const ev = JSON.parse(json) as Record<string, unknown>;
+			if (ev.type !== "ping") heard = Date.now();
+			handle(ev);
 		}
 	}
 

@@ -18,6 +18,9 @@ export const HIDDEN_ACTIONS: Record<string, string> = {};
 /** Default chip names where Home Assistant's name isn't the one you'd use. */
 export const ACTION_NICKNAMES: Record<string, string> = {};
 
+/** Whether the owner can choose who does the thinking (brain/choice.ts). Until they do, it's Anthropic. */
+export const OTHER_BRAINS = true as boolean;
+
 /** The button on the page Claude connects through. */
 export const LET_IN = "Open the door";
 

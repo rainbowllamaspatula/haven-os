@@ -20,7 +20,9 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isSpaFallbackForAsset } from "./http";
-import { think } from "./brain/door";
+import { brainOf } from "./brain/choice";
+import { think, turnedDown } from "./brain/door";
+import { BrainTrouble } from "./brain/trouble";
 import type { Block, BrainMessage, Usage } from "./brain/shapes";
 import { BRAIN_MAX_OUTPUT_TOKENS } from "./brain-limits";
 import { buildSystemPrompt, type SystemPrompt } from "./prompt";
@@ -59,7 +61,6 @@ import { resolveDecor, decorCss, loadActiveDecor, injectDecor } from "./decor";
 import { getSecret, withSecretScope } from "./secrets";
 import { knowThePlace } from "./house-place";
 import { loadIdentityProfile } from "./identity";
-import { brainModel } from "./brain-model";
 import { sandboxRefusal } from "./sandbox";
 import { handleFuseBox } from "./routes/fusebox";
 import { HOUSE } from "./rooms";
@@ -323,6 +324,9 @@ type CostSummary = {
 	cache_read_input_tokens: number;
 	api_calls: number;
 	model: string;
+	/** Only when it wasn't Anthropic: who it was, and what they said it cost, in US dollars. */
+	service?: string;
+	usd?: number;
 };
 
 // A live-reply event runBrain emits as it streams: a text delta as it arrives,
@@ -407,6 +411,7 @@ async function runBrain(
 		cost.cache_creation_input_tokens += u?.cache_creation_input_tokens ?? 0;
 		cost.cache_read_input_tokens += u?.cache_read_input_tokens ?? 0;
 		cost.api_calls += 1;
+		if (u?.usd != null) cost.usd = (cost.usd ?? 0) + u.usd;
 		if (model) cost.model = model;
 	};
 
@@ -417,14 +422,16 @@ async function runBrain(
 
 	// Which Claude he thinks with — the Fuse Box pick, read once per exchange
 	// so every tool round of one reply uses the same model.
-	const model = await brainModel(supabase);
+	const brain = await brainOf(env, supabase);
+
+	if (brain.service !== "anthropic") cost.service = brain.service;
 
 	const activeTools = residentDefinitions();
-	const call = () => think(env, system, convo, resolveDefinitions(activeTools, toolCtx), model, onText);
+	const call = () => think(env, brain, system, convo, resolveDefinitions(activeTools, toolCtx), onText);
 	let response = await call().catch((e: unknown) => {
 		// If Claude won't take the conversation with his records in it, she still
 		// gets an answer: once more, as words alone.
-		if (!hasRecords(convo) || !/^Anthropic 400\b/.test(e instanceof Error ? e.message : "")) throw e;
+		if (!hasRecords(convo) || !turnedDown(e)) throw e;
 		console.error("the records of his tools were refused; sending words alone:", e);
 		convo = wordsOnly(convo);
 		return call();
@@ -1147,7 +1154,8 @@ const handlers = {
 					else if (!answered && usedTools(did)) {
 						await setMessageMetadata(supabase, herId, { ...(photos.length ? { photos } : {}), did_unanswered: did }).catch((err) => console.error("what he'd done before the reply broke off wasn't saved:", err));
 					}
-					await sse("error", { error: e instanceof Error ? e.message : String(e) });
+					// Trouble the owner can put right is already in words for them.
+					await sse("error", { error: e instanceof Error ? e.message : String(e), ...(e instanceof BrainTrouble ? { plain: true } : {}) });
 				} finally {
 					await writer.close();
 				}
