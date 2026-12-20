@@ -246,6 +246,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
 		blurb: "Read a Notion page — properties and content — by page_id.",
 		keywords: ["notion", "read", "open", "page", "content", "fetch", "view"],
 		definition: {
@@ -265,6 +266,8 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
+		makes: true,
 		blurb: "Create a new Notion page under a parent page or database, with markdown content.",
 		keywords: [
 			"notion", "create", "new", "page", "write", "add", "school",
@@ -292,6 +295,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
 		blurb: "Update a Notion page: set properties, append markdown content, or archive (the ceiling — never delete).",
 		keywords: [
 			"notion", "update", "edit", "append", "change", "modify", "archive",
@@ -562,6 +566,12 @@ export function shortlistMessage(matches: ToolEntry[], ctx?: ToolResolutionConte
 	});
 	return `Now available — call the one you need:\n${lines.join("\n")}`;
 }
+
+/** Is this one's record kept to a line? (tool-record.ts) */
+export const isPrivate = (name: string): boolean => !!REGISTRY.find((e) => e.definition.name === name)?.private;
+
+/** Does this one make or send something new each time? (tool-record.ts) */
+export const isMaker = (name: string): boolean => !!REGISTRY.find((e) => e.definition.name === name)?.makes;
 
 /** The graceful is_error for a search that matched nothing. */
 export function noMatchMessage(need: string): string {

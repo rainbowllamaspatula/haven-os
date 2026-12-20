@@ -45,6 +45,10 @@ export type ToolSet = {
 	chatjay?: number;
 	/** The one sentence search_tools says about them, and where it goes. `open` is a line that's only there while the room's flag is. */
 	line?: { place: number; text: string; open?: string };
+	/** Those of them (or all) that read or write something private: his record of using one never says what was in it. */
+	private?: true | string[];
+	/** Those of them that make or send something new each time. Doing exactly the same again within two hours waits to be asked twice. */
+	makes?: string[];
 } & ({ tools: RoomTool[]; only?: { chatjay: string[] } } | { entries: ToolEntry[] });
 
 export type Job = {
@@ -184,6 +188,14 @@ export const roomOpen = async (room: Room, supabase: SupabaseClient): Promise<bo
 
 /** A room's tools as the brain holds them. */
 function entriesOf(set: PlacedToolSet): ToolEntry[] {
+	return bareEntriesOf(set).map((e) => {
+		const name = e.definition.name;
+		const hidden = set.private === true || !!set.private?.includes(name);
+		return { ...e, ...(hidden ? { private: true } : {}), ...(set.makes?.includes(name) ? { makes: true } : {}) };
+	});
+}
+
+function bareEntriesOf(set: PlacedToolSet): ToolEntry[] {
 	if ("entries" in set) return set.entries;
 	return set.tools.map(
 		(t): ToolEntry => ({

@@ -33,7 +33,7 @@ import {
 	wanted,
 	type Kitchen,
 } from "./store";
-import { addHand, shoppingListOf, syncList, tick } from "./shopping";
+import { addOnce, shoppingListOf, syncList, tick } from "./shopping";
 import { Moved, movedResponse } from "../changed";
 
 type Headers = Record<string, string>;
@@ -160,7 +160,10 @@ export async function handleKitchen(
 				result = await saveProduct(supabase, k, body, "app");
 				break;
 			case "list/add":
-				result = await addHand(supabase, String(body.label ?? ""), await shoppingListOf(env, k.settings.ha_list));
+				{
+					const r = await addOnce(supabase, String(body.label ?? ""), wanted(k), await shoppingListOf(env, k.settings.ha_list));
+					result = { row: r.row, already: r.already, ha_ok: r.ha_ok, ha_error: r.ha_error };
+				}
 				break;
 			case "list/tick":
 				result = await tick(

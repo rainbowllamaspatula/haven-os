@@ -254,6 +254,32 @@ export async function syncList(supabase: SupabaseClient, wanted: WantedLine[], h
 	};
 }
 
+/** "Oat  milk " and "oat milk" are the same thing to buy. */
+const sameThing = (a: string, b: string) => key(a).replace(/\s+/g, " ") === key(b).replace(/\s+/g, " ");
+
+export type AddResult = {
+	/** The list as it was found, brought in step first: a line ticked in HA isn't on it any more. */
+	sync: SyncResult;
+	/** It was there already, so nothing was added: the line as it stands. */
+	already: { label: string; reason: string } | null;
+	row: ListRow | null;
+	ha_ok: boolean;
+	ha_error: string | null;
+};
+
+/** Put a thing on by hand, once. The same thing twice is one line, whoever asks (20 Dec 2026: the double oat milk). */
+export async function addOnce(supabase: SupabaseClient, label: string, want: WantedLine[], ha: HaList | null): Promise<AddResult> {
+	if (!label.trim()) throw new Error("What should go on the list?");
+	const sync = await syncList(supabase, want, ha);
+	const there = sync.rows.find((r) => !r.done && sameThing(r.label, label));
+	const theirs = there ? null : sync.ha_only.find((l) => sameThing(l, label));
+	if (there || theirs) return { sync, already: { label: there?.label ?? theirs!, reason: there?.reason ?? "hand" }, row: null, ha_ok: true, ha_error: null };
+	const r = await addHand(supabase, label, ha);
+	sync.rows.push(r.row);
+	if (!r.ha_ok) Object.assign(sync, { ha_ok: false, ha_error: r.ha_error });
+	return { sync, already: null, ...r };
+}
+
 /** A hand-added line: on the Kitchen's list and onto HA. Never auto-removed. */
 export async function addHand(supabase: SupabaseClient, label: string, ha: HaList | null) {
 	const l = label.trim().slice(0, 120);

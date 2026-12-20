@@ -1505,8 +1505,9 @@ function Shopping({ k, active, onToast }: { k: KitchenState; active: boolean; on
     setText('');
     try {
       const r = await kitchenPost('list/add', { label });
-      const res = r.result as { ha_ok: boolean; ha_error: string | null };
-      if (!res.ha_ok) onToast(`Added here, but Home Assistant didn't take it: ${res.ha_error}`, true);
+      const res = r.result as { already?: { label: string } | null; ha_ok: boolean; ha_error: string | null };
+      if (res.already) onToast(`${res.already.label} is already on the list. For more than one, add it with the number, like “2 ${res.already.label.toLowerCase()}”.`, false);
+      else if (!res.ha_ok) onToast(`Added here, but Home Assistant didn't take it: ${res.ha_error}`, true);
       await load();
     } catch (e) {
       onToast((e as Error).message, true);

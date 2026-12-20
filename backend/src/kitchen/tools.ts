@@ -60,7 +60,7 @@ import {
 	type PortionInput,
 	type ReceiptLine,
 } from "./store";
-import { addHand, shoppingListOf, syncList } from "./shopping";
+import { addOnce, shoppingListOf, syncList, type SyncResult } from "./shopping";
 import { NO_HOME_ASSISTANT } from "../../../shared/kitchen-list";
 import { mondayOf } from "./rules";
 import { filled } from "../room-code";
@@ -590,12 +590,17 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			const k = await loadKitchen(supabase);
 			const ha = await shoppingListOf(env, k.settings.ha_list);
 			const action = text(input.action).toLowerCase() || "read";
+			if (action !== "read" && action !== "add") throw new Error("action is read or add.");
 			let note: Record<string, unknown> = {};
+			let s: SyncResult;
 			if (action === "add") {
-				const r = await addHand(supabase, text(input.label), ha);
-				note = { action: "added", label: r.row.label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
-			} else if (action !== "read") throw new Error("action is read or add.");
-			const s = await syncList(supabase, wanted(k), ha);
+				const r = await addOnce(supabase, text(input.label), wanted(k), ha);
+				s = r.sync;
+				const why = r.already?.reason === "plan" ? " for the plan" : r.already?.reason === "staple" ? " as a staple running low" : "";
+				note = r.already
+					? { action: `nothing added: it's already on the list${why}`, label: r.already.label, for_more_than_one: `add it with the number, like "2 ${r.already.label.toLowerCase()}"` }
+					: { action: "added", label: r.row!.label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
+			} else s = await syncList(supabase, wanted(k), ha);
 			const open = s.rows.filter((r) => !r.done);
 			return JSON.stringify({
 				...note,

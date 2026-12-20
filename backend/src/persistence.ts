@@ -11,6 +11,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readRecord, type Round } from "./tool-record";
 
 // A turn in the shape the front-end speaks: { id, from, text, created_at }.
 // created_at is the existing messages.created_at (timestamptz) — surfaced so the
@@ -153,6 +154,43 @@ export async function loadRecentMessages(
 	conversationId: string,
 	limit: number,
 ): Promise<StoredMessage[]> {
+	return (await newestRows(supabase, conversationId, limit)).map(toStored);
+}
+
+/** What a message remembers of his tools (tool-record.ts). */
+export type Remembered = {
+	/** On his reply: what he did. An empty list is "nothing", and he can rely on it. */
+	did?: Round[];
+	/** On his reply: saved before he kept a record, or with one that can't be read. */
+	unrecorded?: true;
+	/** On her message: what he'd done when the reply to it broke off. */
+	unanswered?: Round[];
+};
+
+/**
+ * The same messages for the brain, with what he did. Only the brain asks for
+ * this: the app's own history never carries it.
+ */
+export async function loadWindow(supabase: SupabaseClient, conversationId: string, limit: number): Promise<(StoredMessage & Remembered)[]> {
+	return (await newestRows(supabase, conversationId, limit)).map((m) => ({ ...toStored(m), ...rememberedIn(m) }));
+}
+
+function rememberedIn(m: MessageRow): Remembered {
+	const meta = (m.metadata ?? {}) as { did?: unknown; did_unanswered?: unknown; cost?: unknown };
+	if (m.role !== "jay") {
+		const unanswered = readRecord(meta.did_unanswered);
+		return unanswered ? { unanswered } : {};
+	}
+	const did = readRecord(meta.did);
+	if (did) return { did };
+	// Only a reply counts (they all carry their cost). A voice note or a picture
+	// is saved by the tool that made it, and the reply beside it has the record.
+	return meta.cost ? { unrecorded: true } : {};
+}
+
+type MessageRow = { id: string; role: string; content: string; created_at: string; metadata: unknown };
+
+async function newestRows(supabase: SupabaseClient, conversationId: string, limit: number): Promise<MessageRow[]> {
 	const { data, error } = await supabase
 		.from("messages")
 		.select("id, role, content, created_at, metadata")
@@ -161,22 +199,22 @@ export async function loadRecentMessages(
 		.limit(limit);
 	if (error) throw new Error(`message load failed: ${error.message}`);
 
-	return (data ?? [])
-		.reverse()
-		.map((m) => {
-			const voice = voiceFromMetadata(m.metadata);
-			const image = imageFromMetadata(m.metadata);
-			const photos = photosFromMetadata(m.metadata);
-			return {
-				id: m.id,
-				from: m.role,
-				text: m.content,
-				created_at: m.created_at,
-				...(voice ? { voice } : {}),
-				...(image ? { image } : {}),
-				...(photos ? { photos } : {}),
-			};
-		});
+	return ((data ?? []) as MessageRow[]).reverse();
+}
+
+function toStored(m: MessageRow): StoredMessage {
+	const voice = voiceFromMetadata(m.metadata);
+	const image = imageFromMetadata(m.metadata);
+	const photos = photosFromMetadata(m.metadata);
+	return {
+		id: m.id,
+		from: m.role,
+		text: m.content,
+		created_at: m.created_at,
+		...(voice ? { voice } : {}),
+		...(image ? { image } : {}),
+		...(photos ? { photos } : {}),
+	};
 }
 
 /**
