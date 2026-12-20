@@ -33,6 +33,7 @@ const PREFIX = "keys.health.";
 
 const MANAGED: ManagedKeyName[] = [
 	"ANTHROPIC_API_KEY",
+	"BRAIN_API_KEY",
 	"ELEVENLABS_API_KEY",
 	"GETIMG_API_KEY",
 	"HA_MCP_URL",
@@ -80,7 +81,7 @@ export async function readKeyHealth(
 }
 
 /**
- * The seven managed keys as capabilities: a recorded PASS and the secret
+ * The managed keys as capabilities: a recorded PASS and the secret
  * still present in the store, together. The flag is the truth signal; the
  * binding probe is belt and braces so a secret deleted after a pass goes
  * dark instead of lighting a dead room. A health-read hiccup degrades to

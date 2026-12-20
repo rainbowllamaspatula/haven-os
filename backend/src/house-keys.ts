@@ -69,6 +69,7 @@ export type Found = { is: "here"; value: string } | { is: "none" } | { is: "shut
 
 const STORE: Record<ManagedKeyName, true> = {
 	ANTHROPIC_API_KEY: true,
+	BRAIN_API_KEY: true,
 	ELEVENLABS_API_KEY: true,
 	GETIMG_API_KEY: true,
 	HA_MCP_URL: true,

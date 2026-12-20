@@ -3,7 +3,8 @@
  * 2026). Everything that needs a model asks here: the chat, and the three that
  * fill in a form (is this the same memory, the voice script, the picture
  * prompt). Who's behind it is choice.ts; how they're spoken to is messages.ts,
- * with openrouter.ts for what OpenRouter does differently.
+ * with openrouter.ts for what OpenRouter does differently, and chat.ts for
+ * everybody who speaks the OpenAI style.
  */
 import { BRAIN_MAX_OUTPUT_TOKENS } from "../brain-limits";
 import { DEFAULT_BRAIN_MODEL } from "../brain-model";
@@ -11,9 +12,11 @@ import type { SystemPrompt } from "../prompt";
 import { getSecret } from "../secrets";
 import { OTHER_BRAINS } from "../this-house";
 import type { ToolDefinition } from "../tool-types";
+import { chatWithService, formFromService } from "./chat";
 import { brainOf, type Brain } from "./choice";
+import { QUIET_MS } from "./elsewhere";
 import { readAnthropicStream, readForm, sendChat, sendForm, type Form, type Service } from "./messages";
-import { QUIET_MS, chatWithOpenRouter, formFromOpenRouter } from "./openrouter";
+import { chatWithOpenRouter, formFromOpenRouter } from "./openrouter";
 import type { BrainAnswer, BrainMessage } from "./shapes";
 import { BrainTrouble, openRouterTrouble, wentQuiet } from "./trouble";
 
@@ -41,8 +44,10 @@ export async function think(
 	// residents; a loaded tool shows up here on the call after its search.
 	console.log(`brain call: tools = [${tools.map((t) => t.name).join(", ")}]`);
 	const chat = { maxTokens: BRAIN_MAX_OUTPUT_TOKENS, system, messages, tools };
+	if (brain.service === "other") return plainly(brain.name, () => chatWithService(env, brain, chat, onText));
 	if (brain.service === "openrouter") {
-		return readAnthropicStream(await chatWithOpenRouter(env, brain, chat), onText, { quietMs: QUIET_MS, wentQuiet, broke: (said) => openRouterTrouble(0, said) });
+		const reader = { quietMs: QUIET_MS, wentQuiet, broke: (said: string) => openRouterTrouble(0, said) };
+		return plainly("OpenRouter", async () => readAnthropicStream(await chatWithOpenRouter(env, brain, chat), onText, reader));
 	}
 	const service = await anthropic(env);
 	const send = (model: string) => sendChat(service, { ...chat, model });
@@ -65,10 +70,22 @@ export async function think(
  */
 export async function fillForm<T extends object>(env: Env, what: string, form: Form): Promise<Partial<T> | undefined> {
 	const brain = OTHER_BRAINS ? await brainOf(env) : null;
-	if (brain?.service === "openrouter") return (await readForm(await formFromOpenRouter(env, brain, form))) as Partial<T> | undefined;
+	if (brain?.service === "other") return (await plainly(brain.name, () => formFromService(env, brain, form))) as Partial<T> | undefined;
+	if (brain?.service === "openrouter") return (await plainly("OpenRouter", async () => readForm(await formFromOpenRouter(env, brain, form)))) as Partial<T> | undefined;
 	const res = await sendForm(await anthropic(env), form);
 	if (!res.ok) throw new Error(`${what} ${res.status}: ${await res.text()}`);
 	return (await readForm(res)) as Partial<T> | undefined;
+}
+
+/** Running out of patience (http.ts), said the way the owner is told everything else. */
+async function plainly<T>(service: string, ask: () => Promise<T>): Promise<T> {
+	try {
+		return await ask();
+	} catch (e) {
+		if ((e as { name?: unknown } | null)?.name !== "TimeoutError") throw e;
+		console.error(`${service} went quiet:`, e);
+		throw wentQuiet(service);
+	}
 }
 
 /**
@@ -77,4 +94,4 @@ export async function fillForm<T extends object>(env: Env, what: string, form: F
  * OpenRouter answers 400 for a model that's gone, too.
  */
 export const turnedDown = (e: unknown): boolean =>
-	e instanceof BrainTrouble ? e.kind === "refused" && e.status === 400 : /^Anthropic 400\b/.test(e instanceof Error ? e.message : "");
+	e instanceof BrainTrouble ? e.kind === "refused" && (e.status === 400 || e.status === 422) : /^Anthropic 400\b/.test(e instanceof Error ? e.message : "");

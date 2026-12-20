@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brainFrom, brainOf, isOpenRouterModel } from "../src/brain/choice";
 import { fillForm, think, turnedDown } from "../src/brain/door";
-import { QUIET_MS } from "../src/brain/openrouter";
+import { QUIET_MS } from "../src/brain/elsewhere";
 import { BrainTrouble, openRouterTrouble } from "../src/brain/trouble";
 
 const MODEL = "mistralai/mistral-5-flash";

@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { houseKeys } from "./house-keys";
 import { loadChoices } from "./notion-choices";
+import { getSecret } from "./secrets";
 import { inFolder, type WardrobeBucket } from "./wardrobe/bucket";
 
 /** Setting a new house up (index.ts), step by step. Fetched when it's needed: it uses the rooms, and they use this file. */
@@ -20,6 +21,9 @@ export const ACTION_NICKNAMES: Record<string, string> = {};
 
 /** Whether the owner can choose who does the thinking (brain/choice.ts). Until they do, it's Anthropic. */
 export const OTHER_BRAINS = true as boolean;
+
+/** The key for a service that's neither Anthropic nor OpenRouter (brain/chat.ts). */
+export const otherBrainKey = (env: Env): Promise<string> => getSecret(env, "BRAIN_API_KEY");
 
 /** The button on the page Claude connects through. */
 export const LET_IN = "Open the door";

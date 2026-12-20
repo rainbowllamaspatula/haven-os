@@ -14,31 +14,18 @@
  */
 import { getSecret } from "../secrets";
 import type { Brain } from "./choice";
+import { askedNormally, formFor, unseen, wontBeTold } from "./elsewhere";
 import { sendChat, sendForm, type Chat, type Form, type Service } from "./messages";
-import type { Block, BrainMessage } from "./shapes";
 import { openRouterTrouble } from "./trouble";
 
 type OpenRouter = Extract<Brain, { service: "openrouter" }>;
 
-/** The longest it may go without a word, a thought or a tool, in ms. */
-export const QUIET_MS = 120_000;
-const ROOM_FOR_A_FORM = 8000;
-const UNSEEN = "[a picture was here, and you can't see pictures: say so if it matters]";
-
 const openRouter = async (env: Env): Promise<Service> => ({
-	name: "openrouter_brain",
+	name: "other_brain",
 	url: "https://openrouter.ai/api/v1/messages",
 	headers: { authorization: `Bearer ${await getSecret(env, "OPENROUTER_API_KEY")}` },
 	extra: { provider: { data_collection: "deny" } },
 });
-
-/** The same blocks, with each picture as words. */
-const withoutPictures = (blocks: Block[]): Block[] =>
-	blocks.map((b) => {
-		if (b.type === "image") return { type: "text", text: UNSEEN };
-		return b.type === "tool_result" && Array.isArray(b.content) ? { ...b, content: withoutPictures(b.content as Block[]) } : b;
-	});
-const unseen = (m: BrainMessage): BrainMessage => (typeof m.content === "string" ? m : { ...m, content: withoutPictures(m.content) });
 
 export async function chatWithOpenRouter(env: Env, brain: OpenRouter, chat: Omit<Chat, "model">): Promise<Response> {
 	const res = await sendChat(await openRouter(env), { ...chat, model: brain.model, messages: brain.sees ? chat.messages : chat.messages.map(unseen) });
@@ -48,22 +35,15 @@ export async function chatWithOpenRouter(env: Env, brain: OpenRouter, chat: Omit
 
 export async function formFromOpenRouter(env: Env, brain: OpenRouter, form: Form): Promise<Response> {
 	const service = await openRouter(env);
-	const asked: Form = {
-		...form,
-		// The owner's own model does the small jobs too.
-		model: brain.model,
-		maxTokens: Math.max(form.maxTokens, ROOM_FOR_A_FORM),
-		content: brain.sees || typeof form.content === "string" ? form.content : withoutPictures(form.content),
-	};
-	const normally: Form = { ...asked, system: `${form.system}\n\nAnswer by using the ${form.form.name} tool, and nothing else.`, ask: "normally" };
+	const asked = formFor(brain, form);
 	if (brain.forces) {
 		const res = await sendForm(service, asked);
 		if (res.ok) return res;
 		const said = await res.clone().text();
-		if (res.status >= 500 || !/tool[_ ]choice/i.test(said)) throw await trouble(res);
+		if (!wontBeTold(res.status, said)) throw await trouble(res);
 		console.log(`${brain.model} won't be told which tool to use; asking normally`);
 	}
-	const res = await sendForm(service, normally);
+	const res = await sendForm(service, askedNormally(asked));
 	if (!res.ok) throw await trouble(res);
 	return res;
 }

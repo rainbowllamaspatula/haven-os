@@ -165,5 +165,5 @@ it("nothing talks to a model except through the door", () => {
 		.filter(([, text]) => /\/v1\/messages|\/chat\/completions/.test(text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")))
 		.map(([file]) => file.split("/src/")[1])
 		.sort();
-	expect(round).toEqual(["brain/door.ts", "brain/openrouter.ts"]);
+	expect(round).toEqual(["brain/chat.ts", "brain/door.ts", "brain/openrouter.ts"]);
 });
