@@ -2,7 +2,7 @@
  * The Hearth's door: the house's state, and the switches (home.ts).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadVacuumRoster, loadAudioRoster } from "../config";
+import { loadVacuumRoster, loadAudioRoster, SettingMissing, whenMissing } from "../config";
 import {
 	getHomeCached,
 	setLight,
@@ -41,11 +41,12 @@ export async function handleHearth(
 			// loaded fresh here (outside getHomeCached's 30s window) so a
 			// roster edit reshapes the room on the very next poll. The
 			// quick-action chips (phase 4) are HA's own scenes and scripts,
-			// inside home.actions.
+			// inside home.actions. A new house has saved neither roster: the
+			// room opens all the same, with what Home Assistant shows.
 			const [home, vacuums, audio] = await Promise.all([
 				getHomeCached(env),
-				loadVacuumRoster(env),
-				loadAudioRoster(env),
+				loadVacuumRoster(env).catch(whenMissing([])),
+				loadAudioRoster(env).catch(whenMissing({ everywhere: null, areas: [] })),
 			]);
 			return Response.json(
 				{ ok: true, home, rosters: { vacuums, audio } },
@@ -237,13 +238,14 @@ export async function handleHearth(
 	// other shown light off and media paused. `partial` tells the panel
 	// the house was already touched when it stopped (path light on, rest
 	// still as it was), so it never says "unchanged" over a changed house.
+	// `unset`: nobody has picked its light yet, as in a new house.
 	if (request.method === "POST" && url.pathname === "/api/home/goodnight") {
 		try {
 			await goodnight(env);
 			return Response.json({ ok: true }, { headers: CORS });
 		} catch (err) {
 			return Response.json(
-				{ ok: false, error: (err as Error).message, partial: err instanceof HomeActionError && err.partial },
+				{ ok: false, error: (err as Error).message, partial: err instanceof HomeActionError && err.partial, ...(err instanceof SettingMissing ? { unset: true } : {}) },
 				{ status: 502, headers: CORS },
 			);
 		}

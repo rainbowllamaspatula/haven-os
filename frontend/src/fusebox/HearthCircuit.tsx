@@ -22,6 +22,9 @@ type AudioRoster = {
   everywhere: string | null;
   areas: Array<{ area: string; speakers: string[] }>;
 };
+// What a new house starts from: nothing saved is not a fault, so the forms open empty.
+const NO_GOODNIGHT: HearthRegistry = { goodnight: { light: '', brightness: 20 } };
+const NO_SPEAKERS: AudioRoster = { everywhere: null, areas: [] };
 /** `more`: wiring of this house's own (circuits.tsx). */
 export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { more?: ReactNode }) {
   const { markSaved, arrive, unsaved, discard } = useSavedCopies();
@@ -51,21 +54,21 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
     fbFetch('/fusebox/hearth')
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok && d.registry) arrive('hearth', d.registry, setHearthReg);
+        if (d.ok) arrive('hearth', d.registry ?? NO_GOODNIGHT, setHearthReg);
         else setHearthMsg({ ok: false, text: d.error ?? "Couldn't read the Goodnight settings." });
       })
       .catch(() => setHearthMsg({ ok: false, text: "Couldn't read the Goodnight settings." }));
     fbFetch('/fusebox/hearth/vacuums')
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok && d.vacuums) arrive('vacuums', d.vacuums, setVacRoster);
+        if (d.ok) arrive('vacuums', d.vacuums ?? [], setVacRoster);
         else setVacMsg({ ok: false, text: d.error ?? "Couldn't read the vacuums." });
       })
       .catch(() => setVacMsg({ ok: false, text: "Couldn't read the vacuums." }));
     fbFetch('/fusebox/hearth/audio')
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok && d.audio) arrive('audio', d.audio, setAudioRoster);
+        if (d.ok) arrive('audio', d.audio ?? NO_SPEAKERS, setAudioRoster);
         else setAudioMsg({ ok: false, text: d.error ?? "Couldn't read the speakers." });
       })
       .catch(() => setAudioMsg({ ok: false, text: "Couldn't read the speakers." }));
@@ -278,6 +281,11 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
               }
             />
             <span className="fusebox__edithint">% bright, after everything else is off</span>
+            {!haLights && !hearthReg.goodnight.light && (
+              <button className="fusebox__keybtn" onClick={() => void fetchHaLights()}>
+                Look in Home Assistant
+              </button>
+            )}
             {haLights && (
               <datalist id="fusebox-ha-lights">
                 {haLights.map((l) => (
@@ -289,12 +297,19 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
             <UnsavedMark show={unsaved('hearth', hearthReg)} onDiscard={() => discard('hearth', setHearthReg)} />
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
-              disabled={hearthBusy}
+              disabled={hearthBusy || !hearthReg.goodnight.light.trim()}
               onClick={saveHearth}
             >
               {hearthBusy ? 'Saving…' : 'Save Goodnight'}
             </button>
           </div>
+          {!hearthReg.goodnight.light.trim() && (
+            <div className="fusebox__edithint">
+              {haLights
+                ? 'Press the light box and pick the light to leave on, then save.'
+                : "Pick the light that stays on when you press Goodnight. Until you do, Goodnight can't work."}
+            </div>
+          )}
           {hearthMsg && (
             <div className={`fusebox__keynote ${hearthMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
               {hearthMsg.text}
@@ -377,6 +392,13 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
               </div>
             </div>
           ))}
+          {vacRoster.length === 0 && (
+            <div className="fusebox__edithint">
+              {haVacuums?.length === 0
+                ? "Home Assistant isn't showing any vacuums. Tick yours in Hearth house first."
+                : 'No vacuums here yet. Press Look in Home Assistant, then pick yours.'}
+            </div>
+          )}
           {haVacuums && (
             <div className="fusebox__halights">
               {haVacuums.map((v) => (
@@ -406,7 +428,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
             <UnsavedMark show={unsaved('vacuums', vacRoster)} onDiscard={() => discard('vacuums', setVacRoster)} />
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
-              disabled={vacBusy}
+              disabled={vacBusy || vacRoster.length === 0}
               onClick={saveVacuums}
             >
               {vacBusy ? 'Saving…' : 'Save vacuums'}
