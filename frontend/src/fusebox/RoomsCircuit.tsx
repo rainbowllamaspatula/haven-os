@@ -65,7 +65,7 @@ export function RoomsCircuit({ open, ready, onBack }: CircuitProps) {
       {needs === 'paste' && <HouseNeeds />}
       {done && (
         <div className="fusebox__houserow" role="status">
-          <p>{done} Reload and your drawer will match.</p>
+          <p>{done} Reload and your side menu will match.</p>
           <button className="fusebox__keybtn fusebox__keybtn--primary" onClick={() => location.reload()}>
             Reload
           </button>
@@ -76,7 +76,7 @@ export function RoomsCircuit({ open, ready, onBack }: CircuitProps) {
       {here && (
         <>
           <p className="fusebox__housenote">
-            The Front Room is always here. The rest are up to you. Taking a room out of the drawer keeps everything in it.
+            The Front Room is always here. The rest are up to you. Removing a room keeps everything in it.
           </p>
           <ul className="fusebox__rooms">
             {HOUSE_ROOMS.map((room) => {

@@ -9,9 +9,10 @@ import { useIdentity } from '../identity';
 import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
 import { readableInk } from '../../../shared/readable';
-import { themeTemplate } from '../../../shared/theme-template';
+import { inOnePiece, themeTemplate } from '../../../shared/theme-template';
 import { place } from '../../../shared/place';
-import { KEEPS_ITS_COLOURS } from '../this-house';
+import { draftCss } from '../draftCss';
+import { KEEPS_ITS_COLOURS, THEME_WRITING } from '../this-house';
 
 
 // ── Décor circuit types (mirror backend/src/decor.ts, the source of truth) ──
@@ -104,20 +105,12 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
     [decorDraft],
   );
 
-  // Build wearable CSS from the draft, client-side, for the in-session
-  // preview. Emits from the server-sent registry, so the slot list can never
-  // drift from the engine's.
-  const decorDraftCss = useCallback((): string => {
-    if (!decorData) return '';
-    const stacks = Object.fromEntries(decorData.registry.font_options.map((f) => [f.key, f.stack]));
-    const dark = decorData.registry.colors
-      .map((s) => `--${s.key}: ${(decorDraft.colors[s.key] ?? s.neutral).dark};`)
-      .join(' ');
-    const type = decorData.registry.fonts
-      .map((f) => `--${f.key}: ${stacks[decorDraft.fonts[f.key] ?? f.neutral]};`)
-      .join(' ');
-    return `:root { ${dark} ${type} }`;
-  }, [decorData, decorDraft]);
+  // What the draft would look like, dark and light, for the in-session preview. It's written from the
+  // server-sent registry, so the slot list can never drift from the engine's.
+  const decorDraftCss = useCallback(
+    (): string => (decorData ? draftCss(decorData.registry, decorDraft, THEME_WRITING) : ''),
+    [decorData, decorDraft],
+  );
 
   const setDecorSlot = useCallback(
     (slot: DecorSlot, side: 'dark' | 'light', value: string) => {
@@ -285,7 +278,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
   // The theme that's open, written out for a companion to change.
   const copyTemplate = useCallback(async () => {
     if (!decorData) return;
-    const text = themeTemplate(decorData.registry, decorDraft);
+    const text = inOnePiece(themeTemplate(decorData.registry, decorDraft));
     try {
       await navigator.clipboard.writeText(text);
       setDecorCopied(true);

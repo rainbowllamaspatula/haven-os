@@ -1,6 +1,16 @@
 {
 	"releases": [
 		{
+			"version": "1.5.2",
+			"date": "2026-12-23",
+			"new": [
+				"In Décor, Preview draft shows your theme's light colours when the house is in light mode.",
+				"The theme template stays in one piece when you paste it into the Front Room.",
+				"Your companion gives the times of Noticeboard notes in your house's time.",
+				"The Rooms page calls the side menu by its name."
+			]
+		},
+		{
 			"version": "1.5.1",
 			"date": "2026-12-23",
 			"new": [
