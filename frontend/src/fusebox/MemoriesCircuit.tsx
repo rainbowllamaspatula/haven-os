@@ -104,7 +104,7 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
   const embedMissingMemories = useCallback(async () => {
     if (memBusy) return;
     setMemBusy(true);
-    setEmbedReport({ ok: true, text: 'Embedding…' });
+    setEmbedReport({ ok: true, text: 'Working…' });
     try {
       const res = await fbFetch('/fusebox/memories/embed-missing', { method: 'POST' });
       const data = await res.json();
@@ -113,19 +113,19 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
         setEmbedReport({
           ok: failures.length === 0,
           text:
-            `Embedded ${data.embedded}.` +
+            `Fixed ${data.embedded}.` +
             (failures.length
-              ? ` ${failures.length} didn't take: ${failures.map((f) => `"${f.title}" (${f.error})`).join('; ')}`
+              ? ` ${failures.length} didn't work: ${failures.map((f) => `"${f.title}" (${f.error})`).join('; ')}`
               : data.remaining > 0
                 ? ` ${data.remaining} still to do — press again.`
-                : ' Every memory has one now.'),
+                : ' Every memory can be found now.'),
         });
         loadMemories();
       } else {
-        setEmbedReport({ ok: false, text: data.error ?? 'Embedding failed. Nothing was changed.' });
+        setEmbedReport({ ok: false, text: data.error ?? "That didn't work. Nothing was changed." });
       }
     } catch {
-      setEmbedReport({ ok: false, text: 'Embedding failed — the panel is not answering.' });
+      setEmbedReport({ ok: false, text: "That didn't work — the panel is not answering." });
     } finally {
       setMemBusy(false);
     }
@@ -209,10 +209,8 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
         setMemMsg({
           ok: true,
           text: memForm.id
-            ? data.reembedded
-              ? 'Saved — the vector was re-embedded with the new text.'
-              : 'Saved — text unchanged, vector untouched.'
-            : 'Added, embedded on the way in.',
+            ? 'Saved.'
+            : `Added. ${companion_name} can remember it from now on.`,
         });
         setMemForm(null);
         loadMemories();
@@ -224,7 +222,7 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
     } finally {
       setMemBusy(false);
     }
-  }, [memForm, memBusy, loadMemories]);
+  }, [memForm, memBusy, loadMemories, companion_name]);
 
   const toggleMemActive = useCallback(
     async (row: MemRow) => {
@@ -302,12 +300,12 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
       if (data.ok) {
         const failures = (data.failed as Array<{ index: number; title: string; error: string }>) ?? [];
         setImportReport(
-          `Inserted ${data.inserted}.` +
+          `Added ${data.inserted}.` +
             (failures.length
-              ? ` Failed ${failures.length}: ${failures
+              ? ` ${failures.length} didn't go in: ${failures
                   .map((f) => `#${f.index} "${f.title}" (${f.error})`)
                   .join('; ')}`
-              : ' No failures.'),
+              : ' Nothing went wrong.'),
         );
         if (data.inserted > 0) {
           setImportText('');
@@ -335,8 +333,8 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
       {memSpine && (
         <div className="fusebox__spine">
           <i className="ti ti-backbone" aria-hidden="true" />
-          {memSpine.core_count ?? '?'} core · {memSpine.always_on_count} always-on rows ·
-          ≈{memSpine.always_on_count ? memSpine.approx_tokens.toLocaleString() : 0} tokens on every call
+          {memSpine.core_count ?? '?'} core · {companion_name} always has {memSpine.always_on_count} in mind ·
+          about {memSpine.always_on_count ? memSpine.approx_tokens.toLocaleString() : 0} tokens with every message
         </div>
       )}
 
@@ -346,11 +344,11 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
         <div className="fusebox__spine fusebox__spine--warn">
           <i className="ti ti-alert-triangle" aria-hidden="true" />
           <span>
-            {memMissing} {memMissing === 1 ? 'memory has' : 'memories have'} no embedding, so {companion_name} can't find{' '}
-            {memMissing === 1 ? 'it' : 'them'} by meaning.
+            {memMissing} {memMissing === 1 ? "memory isn't" : "memories aren't"} ready yet, so {companion_name} can't look{' '}
+            {memMissing === 1 ? 'it' : 'them'} up.
           </span>
           <button className="fusebox__keybtn fusebox__keybtn--primary" disabled={memBusy} onClick={embedMissingMemories}>
-            {memBusy ? 'Working…' : 'Embed them'}
+            {memBusy ? 'Working…' : 'Fix it'}
           </button>
         </div>
       )}
@@ -389,9 +387,9 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
             value={memFilters.core}
             onChange={(e) => setMemFilters((f) => ({ ...f, core: e.target.value }))}
           >
-            <option value="">core + non</option>
+            <option value="">core and not core</option>
             <option value="core">core only</option>
-            <option value="non">non-core</option>
+            <option value="non">not core</option>
           </select>
         </Labelled>
         <Labelled as="Show">
@@ -425,14 +423,14 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
         <div className="fusebox__import">
           <textarea
             className="fusebox__editor fusebox__importbox"
-            placeholder='JSON array: [{"title","content","type","category","tags"?,"entry_date"?,"core"?,"active"?,"created_at"?}, …] — max 200 rows per batch'
+            placeholder='A list in JSON, up to 200 at a time: [{"title","content","type","category","tags"?,"entry_date"?,"core"?,"active"?,"created_at"?}, …]'
             value={importText}
             spellCheck={false}
             onChange={(e) => setImportText(e.target.value)}
           />
           <div className="fusebox__saverow">
             <span className="fusebox__edithint">
-              Every row embeds on the way in — a bad row is reported by index, never fatal.
+              If one can't go in, you'll be told which, and the rest still will.
             </span>
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
@@ -513,7 +511,7 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
                 checked={memForm.core}
                 onChange={(e) => setMemForm((f) => f && { ...f, core: e.target.checked })}
               />
-              core (rides every call)
+              core (always in mind)
             </label>
             <label className="fusebox__check">
               <input
@@ -544,14 +542,14 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
         </div>
       )}
       {memErr && <div className="fusebox__keyserr">{memErr}</div>}
-      {!memRows && !memErr && <div className="fusebox__checking">Reading the spine…</div>}
+      {!memRows && !memErr && <div className="fusebox__checking">Reading the memories…</div>}
 
       {memRows?.map((m) => (
         <div key={m.id} className={`fusebox__keyrow ${m.active ? '' : 'fusebox__memrow--archived'}`}>
           <div className="fusebox__keymain">
             <span
               className={`fusebox__keydot ${m.core ? 'fusebox__keydot--core' : m.active ? 'fusebox__keydot--set' : ''}`}
-              title={m.core ? 'Core — rides every call' : m.active ? 'Active' : 'Archived'}
+              title={m.core ? 'Core, always in mind' : m.active ? 'Active' : 'Archived'}
             />
             <div className="fusebox__keyid">
               <span className="fusebox__memtitle">{m.title}</span>
@@ -559,7 +557,7 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
                 {m.type} · {m.category}
                 {m.entry_date ? ` · ${m.entry_date}` : ''}
                 {m.tags?.length ? ` · ${m.tags.join(', ')}` : ''}
-                {m.has_embedding === false && <span className="fusebox__noembed"> · no embedding</span>}
+                {m.has_embedding === false && <span className="fusebox__noembed"> · not ready yet</span>}
               </span>
             </div>
             <span className="fusebox__keymeta">

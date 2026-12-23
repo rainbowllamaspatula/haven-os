@@ -181,7 +181,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
       if (data.ok) {
         setDecorMsg({
           ok: true,
-          text: 'Saved as a new version. If this theme is what the house wears, it is live now.',
+          text: 'Saved as a new version. If the house is using this theme, you can see it now.',
         });
         setDecorNote('');
         setThemeOpen(decorName.trim());
@@ -207,16 +207,16 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
         const res = await fbFetch(`/fusebox/decor/${id}/activate`, { method: 'POST' });
         const data = await res.json();
         if (data.ok) {
-          setDecorMsg({ ok: true, text: 'The house wears it. Live everywhere — no deploy.' });
+          setDecorMsg({ ok: true, text: 'Done. The whole house uses it now.' });
           setDecorPreview(null);
           setDecorPreviewing(null);
           window.dispatchEvent(new Event(DECOR_CHANGED_EVENT));
           loadDecor();
         } else {
-          setDecorMsg({ ok: false, text: data.error ?? 'Activate failed.' });
+          setDecorMsg({ ok: false, text: data.error ?? "That didn't work." });
         }
       } catch {
-        setDecorMsg({ ok: false, text: 'Activate failed — the panel is not answering.' });
+        setDecorMsg({ ok: false, text: "That didn't work — the panel is not answering." });
       } finally {
         setDecorBusy(false);
       }
@@ -232,15 +232,15 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
       const res = await fbFetch('/fusebox/decor/deactivate', { method: 'POST' });
       const data = await res.json();
       if (data.ok) {
-        setDecorMsg({ ok: true, text: 'No theme active — the house wears the neutral default.' });
+        setDecorMsg({ ok: true, text: 'Theme off. The house is back in the colours it came with.' });
         setConfirmNeutral(false);
         window.dispatchEvent(new Event(DECOR_CHANGED_EVENT));
         loadDecor();
       } else {
-        setDecorMsg({ ok: false, text: data.error ?? 'Deactivate failed.' });
+        setDecorMsg({ ok: false, text: data.error ?? "That didn't work." });
       }
     } catch {
-      setDecorMsg({ ok: false, text: 'Deactivate failed — the panel is not answering.' });
+      setDecorMsg({ ok: false, text: "That didn't work — the panel is not answering." });
     } finally {
       setDecorBusy(false);
     }
@@ -290,9 +290,9 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
       });
       const data = await res.json();
       if (data.ok) setDecorImportReport(data.report);
-      else setDecorMsg({ ok: false, text: data.error ?? 'Could not read that paste.' });
+      else setDecorMsg({ ok: false, text: data.error ?? 'Could not read what you pasted.' });
     } catch {
-      setDecorMsg({ ok: false, text: 'Could not read that paste — the panel is not answering.' });
+      setDecorMsg({ ok: false, text: 'Could not read what you pasted — the panel is not answering.' });
     } finally {
       setDecorBusy(false);
     }
@@ -318,7 +318,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
     setDecorImportText('');
     setDecorMsg({
       ok: true,
-      text: 'Mapped into the draft. Nothing is saved yet — review the slots, then save.',
+      text: 'Filled in. Nothing is saved yet: check the colours, then save.',
     });
   }, [decorImportReport]);
 
@@ -343,8 +343,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
 
       {decorPreviewing && (
         <div className="fusebox__dpreviewbar">
-          <i className="ti ti-eye" aria-hidden="true" /> Previewing in this window only —
-          the house still wears its saved décor.
+          <i className="ti ti-eye" aria-hidden="true" /> Only a preview, in this window. The house hasn't changed.
           <button className="fusebox__keybtn" onClick={exitDecorPreview}>
             Exit preview
           </button>
@@ -353,12 +352,12 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
 
       {decorErr && <div className="fusebox__keyserr">{decorErr}</div>}
       {!decorData && !decorErr && (
-        <div className="fusebox__checking">Reading the décor circuit…</div>
+        <div className="fusebox__checking">Reading your themes…</div>
       )}
 
       {decorData && themeOpen === null && (
         <>
-          <div className="fusebox__seclabel">Wearing</div>
+          <div className="fusebox__seclabel">In use now</div>
           {(() => {
             const worn = decorData.versions.find((v) => v.is_active);
             return (
@@ -366,17 +365,17 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                 <div className="fusebox__keymain">
                   <span
                     className={`fusebox__keydot ${worn ? 'fusebox__keydot--set' : ''}`}
-                    title={worn ? 'A theme is active' : 'Neutral default'}
+                    title={worn ? 'A theme is in use' : 'No theme'}
                   />
                   <div className="fusebox__keyid">
                     <span className="fusebox__keyname">
-                      {worn ? worn.name : 'Neutral default'}
+                      {worn ? worn.name : 'No theme'}
                       {worn && <span className="fusebox__activetag">ACTIVE</span>}
                     </span>
                     <span className="fusebox__keyconsumer">
                       {worn
                         ? `version of ${decorWhen(worn.created_at)}${worn.note ? ` · ${worn.note}` : ''}`
-                        : 'no theme active — the compiled-in primed wall'}
+                        : 'the colours the house came with'}
                     </span>
                   </div>
                   {worn && (
@@ -394,7 +393,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                             disabled={decorBusy}
                             onClick={wearNeutral}
                           >
-                            Yes — bare walls
+                            Yes, take it off
                           </button>
                         </>
                       ) : (
@@ -402,7 +401,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                           className="fusebox__keybtn"
                           onClick={() => setConfirmNeutral(true)}
                         >
-                          Wear neutral
+                          Take it off
                         </button>
                       )}
                     </div>
@@ -439,7 +438,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                         disabled={decorBusy}
                         onClick={() => wearDecorVersion(of[0].id)}
                       >
-                        Wear
+                        Use this
                       </button>
                     )}
                     <button
@@ -455,8 +454,8 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
           })}
           {decorData.versions.length === 0 && (
             <div className="fusebox__keyconsumer">
-              No themes yet — the house wears the neutral default. Add one, or paste a
-              token file into a new theme.
+              No themes yet, so the house has the colours it came with. Press New theme to make one, or to
+              paste one in.
             </div>
           )}
 
@@ -466,24 +465,21 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
             </button>
           </div>
 
-          <div className="fusebox__seclabel">Deploy-bound, honestly</div>
+          <div className="fusebox__seclabel">What a theme doesn't change</div>
           <div className="fusebox__dnotes">
             <div>
-              These cannot follow a runtime theme change — they apply on the next deploy,
-              or are deliberately outside the theme:
+              These keep their own colours, whatever theme you use:
             </div>
             <ul>
               <li>
-                PWA manifest colours (launch splash, install-time status bar) — baked at
-                build; a themed install wears the neutral splash until a deploy.
+                The screen you see for a moment as the app opens on your phone.
               </li>
-              <li>Launcher icons, favicons and the app logo — brand artwork, not tokens.</li>
+              <li>The app's icon and logo.</li>
               <li>
-                The login page and the connector gate page — outside the theme by house
-                rule (auth stays untouched).
+                The sign-in page, and the page that lets another app connect.
               </li>
               {pinned}
-              <li>Notion option pills — an external system's palette, kept recognisable.</li>
+              <li>Labels from Notion, which keep Notion's colours.</li>
               {KEEPS_ITS_COLOURS.map((k) => (
                 <li key={k}>{k}</li>
               ))}
@@ -551,7 +547,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
             );
           })()}
 
-          <div className="fusebox__seclabel">Type</div>
+          <div className="fusebox__seclabel">Fonts</div>
           <div className="fusebox__voicerow">
             {decorData.registry.fonts.map((f) => (
               <label key={f.key} className="fusebox__dfont">
@@ -570,7 +566,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                     })
                   }
                 >
-                  <option value="">neutral ({f.neutral})</option>
+                  <option value="">as it came ({f.neutral})</option>
                   {decorData.registry.font_options.map((o) => (
                     <option key={o.key} value={o.key}>
                       {o.key}
@@ -595,7 +591,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                         <span className="fusebox__keyname">{slot.label}</span>
                         <span className="fusebox__keyconsumer">
                           <span className="fusebox__dslotkey">--{slot.key}</span>
-                          {!isSet && ' · wears neutral'}
+                          {!isSet && ' · as it came'}
                         </span>
                       </div>
                       <label className="fusebox__dside">
@@ -619,7 +615,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                       {isSet && (
                         <button
                           className="fusebox__keybtn"
-                          title="Clear — fall back to neutral"
+                          title="Clear it, and go back to the colour it came with"
                           onClick={() => clearDecorSlot(slot.key)}
                         >
                           ×
@@ -654,11 +650,11 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
             </div>
           )}
 
-          <div className="fusebox__seclabel">Import — paste a token file</div>
+          <div className="fusebox__seclabel">Paste in a theme</div>
           <textarea
             className="fusebox__editor fusebox__dimport"
             placeholder={
-              ':root-style CSS custom properties (a design-system token file is already this shape). Nothing applies until you confirm the mapping, and nothing is stored until you save.'
+              'Colours as CSS, one on each line, like --teal: #2A9D8F;\nNothing changes until you have checked them and saved.'
             }
             spellCheck={false}
             value={decorImportText}
@@ -670,18 +666,18 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
               disabled={decorBusy || !decorImportText.trim()}
               onClick={parseDecorPaste}
             >
-              Read the paste
+              Read it
             </button>
           </div>
           {decorImportReport && (
             <div className="fusebox__dreport">
               <div className="fusebox__keyconsumer">
-                Recognised {Object.keys(decorImportReport.colors).length} colour slot
+                Found {Object.keys(decorImportReport.colors).length} colour
                 {Object.keys(decorImportReport.colors).length === 1 ? '' : 's'} and{' '}
-                {Object.keys(decorImportReport.fonts).length} font pick
+                {Object.keys(decorImportReport.fonts).length} font
                 {Object.keys(decorImportReport.fonts).length === 1 ? '' : 's'}
                 {decorImportReport.modes === 'single' &&
-                  ' — one mode in the paste, filling both light and dark'}
+                  ' — one set, used for both light and dark'}
                 .
               </div>
               {Object.entries(decorImportReport.colors).map(([key, v]) => (
@@ -703,12 +699,12 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
               ))}
               {decorImportReport.unmapped.length > 0 && (
                 <div className="fusebox__keyconsumer">
-                  Nothing recognised for: {decorImportReport.unmapped.join(', ')}
+                  Couldn't use: {decorImportReport.unmapped.join(', ')}
                 </div>
               )}
               {decorImportReport.unfilled.length > 0 && (
                 <div className="fusebox__keyconsumer">
-                  Wearing neutral (not in the paste):{' '}
+                  Not in what you pasted, so these stay as they came:{' '}
                   {decorImportReport.unfilled.map((k: string) => `--${k}`).join(', ')}
                 </div>
               )}
@@ -720,7 +716,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                   className="fusebox__keybtn fusebox__keybtn--primary"
                   onClick={applyDecorImport}
                 >
-                  Apply mapping to draft
+                  Use these
                 </button>
               </div>
             </div>
@@ -736,7 +732,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                     <div className="fusebox__keymain">
                       <span
                         className={`fusebox__keydot ${v.is_active ? 'fusebox__keydot--set' : ''}`}
-                        title={v.is_active ? 'The house wears this version' : 'History'}
+                        title={v.is_active ? 'The house uses this one' : 'An older version'}
                       />
                       <div className="fusebox__keyid">
                         <span className="fusebox__keyname">
@@ -769,8 +765,8 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
           )}
 
           <div className="fusebox__foot">
-            Every save is a new version; restore is one click; history is kept. A missing
-            slot wears the neutral default — a bad paste can never brick the walls.
+            Every save is kept as a new version, and Restore takes you back to an older one. A colour
+            you leave out stays as it came, so you can't break the house here.
           </div>
         </>
       )}

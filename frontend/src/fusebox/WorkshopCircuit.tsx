@@ -62,16 +62,16 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && d.mappings) arrive('workshop', d.mappings, setWsMappings);
-        else setWsMsg({ ok: false, text: d.error ?? 'The workshop circuit is not answering.' });
+        else setWsMsg({ ok: false, text: d.error ?? "Couldn't read the Workshop's settings." });
       })
-      .catch(() => setWsMsg({ ok: false, text: 'The workshop circuit is not answering.' }));
+      .catch(() => setWsMsg({ ok: false, text: "Couldn't read the Workshop's settings." }));
     fbFetch('/fusebox/workshop/blocks')
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && Array.isArray(d.blocks)) arrive('blocks', d.blocks, setWsBlocks);
-        else setBlocksMsg({ ok: false, text: d.error ?? 'The blocks are not answering.' });
+        else setBlocksMsg({ ok: false, text: d.error ?? "Couldn't read the blocks." });
       })
-      .catch(() => setBlocksMsg({ ok: false, text: 'The blocks are not answering.' }));
+      .catch(() => setBlocksMsg({ ok: false, text: "Couldn't read the blocks." }));
   }, [open, ready, arrive]);
   useOnLeave(open, () => {
     setWsMsg(null);
@@ -82,7 +82,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
 
   const fetchWsDatabases = useCallback(async () => {
     setWsDatabases(null);
-    setWsMsg({ ok: true, text: 'Asking Notion what the token can see…' });
+    setWsMsg({ ok: true, text: 'Asking Notion what it can show…' });
     try {
       const res = await fbFetch('/fusebox/workshop/databases');
       const data = await res.json();
@@ -115,7 +115,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
           delete rest[dsId];
           return rest;
         });
-        setBlocksMsg({ ok: false, text: data.error ?? 'Notion did not answer with a schema.' });
+        setBlocksMsg({ ok: false, text: data.error ?? 'Notion did not send its columns.' });
       }
     } catch {
       setSchemas((s) => {
@@ -123,7 +123,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
         delete rest[dsId];
         return rest;
       });
-      setBlocksMsg({ ok: false, text: 'Notion did not answer with a schema.' });
+      setBlocksMsg({ ok: false, text: 'Notion did not send its columns.' });
     }
   }, []);
 
@@ -150,7 +150,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
       if (data.ok) markSaved('blocks', wsBlocks);
       setBlocksMsg(
         data.ok
-          ? { ok: true, text: 'Saved. The Workshop grows the block on its next open — no deploy.' }
+          ? { ok: true, text: 'Saved. The Workshop shows it next time you open it.' }
           : { ok: false, text: data.error ?? 'Save failed.' },
       );
     } catch {
@@ -179,7 +179,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
       }
       setWsMsg(
         data.ok
-          ? { ok: true, text: 'Saved. The Workshop reads the new mappings on its next fetch.' }
+          ? { ok: true, text: 'Saved. The Workshop uses it from now on.' }
           : { ok: false, text: data.error ? inFormWords(data.error, MAPPING_FIELDS) : 'Save failed.' },
       );
     } catch {
@@ -199,7 +199,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
             <i className="ti ti-arrow-left" aria-hidden="true" /> board
           </button>
 
-          {mappings && !wsMappings && <div className="fusebox__checking">Reading the mappings…</div>}
+          {mappings && !wsMappings && <div className="fusebox__checking">Reading the Workshop's settings…</div>}
 
           {mappings && wsMappings && (
             <>
@@ -218,7 +218,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
               ))}
               <div className="fusebox__memformrow">
                 <button className="fusebox__keybtn" onClick={fetchWsDatabases}>
-                  List data sources the token can see
+                  Show my Notion databases
                 </button>
                 <span className="fusebox__memformspacer" />
                 <UnsavedMark show={unsaved('workshop', wsMappings)} onDiscard={() => discard('workshop', setWsMappings)} />
@@ -248,7 +248,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                     </div>
                   ))}
                   {wsDatabases.length === 0 && (
-                    <div className="fusebox__checking">The token sees no data sources.</div>
+                    <div className="fusebox__checking">No databases to show. In Notion, share one with the house first.</div>
                   )}
                 </div>
               )}
@@ -258,9 +258,8 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                 </div>
               )}
               <div className="fusebox__foot">
-                Page ids (the HQ root, the workspace root) come from Notion&apos;s copy-link —
-                the picker lists data sources only. Consumers read these per call:
-                a repoint is live on the next fetch.
+                The button only lists databases. For a page, copy its link in Notion and use the long ID in
+                it. A change works as soon as you save.
               </div>
             </>
           )}
@@ -273,7 +272,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
         <>
           {/* ── Generic parent blocks (18 Jul extension) ─────────────── */}
           <div className="fusebox__seclabel">
-            Parent blocks (composable — one or more sources, one sorted list)
+            Blocks: lists of your own, from one or more databases
           </div>
           {!wsBlocks && <div className="fusebox__checking">Reading the blocks…</div>}
           {wsBlocks && (
@@ -351,7 +350,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                               disabled={schema === 'loading'}
                               onClick={() => void fetchSchema(src.data_source_id)}
                             >
-                              {schema === 'loading' ? 'Fetching…' : 'Fetch properties'}
+                              {schema === 'loading' ? 'Looking…' : 'Show its columns'}
                             </button>
                             <button
                               className="fusebox__keybtn"
@@ -372,7 +371,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                                   key={p.name}
                                   className={`fusebox__keybtn ${src.properties.includes(p.name) ? 'fusebox__keybtn--primary' : ''}`}
                                   disabled={!p.supported}
-                                  title={p.supported ? p.type : `${p.type} — renders as "—"`}
+                                  title={p.supported ? p.type : `${p.type} — shows as "—"`}
                                   onClick={() =>
                                     patchBlock(bi, (b) => ({
                                       ...b,
@@ -442,9 +441,9 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                     ) : (
                       <div className="fusebox__memformrow">
                         <button className="fusebox__keybtn" onClick={fetchWsDatabases}>
-                          List data sources the token can see
+                          Show my Notion databases
                         </button>
-                        <span className="fusebox__edithint">to add sources to this block</span>
+                        <span className="fusebox__edithint">to add one to this block</span>
                       </div>
                     )}
 
@@ -481,7 +480,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                         <option value="desc">descending</option>
                       </select>
                       <span className="fusebox__edithint">
-                        one merged list — source shows as the tile&apos;s accent bar
+                        one list, with a coloured bar to show which database each came from
                       </span>
                     </div>
                   </div>
@@ -509,7 +508,7 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                   + Add block
                 </button>
                 <span className="fusebox__edithint">
-                  read-only tiles; five property types render, the rest show an honest —
+                  To look at, not to edit. Some kinds of column only show a —
                 </span>
                 <span className="fusebox__memformspacer" />
                 <UnsavedMark show={unsaved('blocks', wsBlocks)} onDiscard={() => discard('blocks', setWsBlocks)} />

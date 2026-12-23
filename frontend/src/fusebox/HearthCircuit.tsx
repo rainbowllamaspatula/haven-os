@@ -52,23 +52,23 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && d.registry) arrive('hearth', d.registry, setHearthReg);
-        else setHearthMsg({ ok: false, text: d.error ?? 'The hearth circuit is not answering.' });
+        else setHearthMsg({ ok: false, text: d.error ?? "Couldn't read the Goodnight settings." });
       })
-      .catch(() => setHearthMsg({ ok: false, text: 'The hearth circuit is not answering.' }));
+      .catch(() => setHearthMsg({ ok: false, text: "Couldn't read the Goodnight settings." }));
     fbFetch('/fusebox/hearth/vacuums')
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && d.vacuums) arrive('vacuums', d.vacuums, setVacRoster);
-        else setVacMsg({ ok: false, text: d.error ?? 'The vacuum roster is not answering.' });
+        else setVacMsg({ ok: false, text: d.error ?? "Couldn't read the vacuums." });
       })
-      .catch(() => setVacMsg({ ok: false, text: 'The vacuum roster is not answering.' }));
+      .catch(() => setVacMsg({ ok: false, text: "Couldn't read the vacuums." }));
     fbFetch('/fusebox/hearth/audio')
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && d.audio) arrive('audio', d.audio, setAudioRoster);
-        else setAudioMsg({ ok: false, text: d.error ?? 'The audio roster is not answering.' });
+        else setAudioMsg({ ok: false, text: d.error ?? "Couldn't read the speakers." });
       })
-      .catch(() => setAudioMsg({ ok: false, text: 'The audio roster is not answering.' }));
+      .catch(() => setAudioMsg({ ok: false, text: "Couldn't read the speakers." }));
   }, [open, ready, arrive]);
   useOnLeave(open, () => {
     setHearthMsg(null);
@@ -92,10 +92,10 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
         setHaVacuums(data.vacuums ?? null);
         setHearthMsg(null);
       } else {
-        setHearthMsg({ ok: false, text: data.error ?? 'HA did not answer.' });
+        setHearthMsg({ ok: false, text: data.error ?? 'Home Assistant did not answer.' });
       }
     } catch {
-      setHearthMsg({ ok: false, text: 'HA did not answer.' });
+      setHearthMsg({ ok: false, text: 'Home Assistant did not answer.' });
     }
   }, []);
 
@@ -155,14 +155,14 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
             return next;
           });
           setAreaDrafts((d) => ({ ...d, [vi]: '' }));
-          setVacMsg({ ok: true, text: `"${draft}" is real — added. Save to make it a chip.` });
+          setVacMsg({ ok: true, text: `Home Assistant knows "${draft}". Save to add its button.` });
         } else if (data.ok) {
-          setVacMsg({ ok: false, text: data.reason ?? `The house has no area called "${draft}".` });
+          setVacMsg({ ok: false, text: data.reason ?? `The house has no room called "${draft}".` });
         } else {
-          setVacMsg({ ok: false, text: data.error ?? "Couldn't check — the rail didn't answer." });
+          setVacMsg({ ok: false, text: data.error ?? "Couldn't check. Home Assistant didn't answer." });
         }
       } catch {
-        setVacMsg({ ok: false, text: "Couldn't check — the rail didn't answer." });
+        setVacMsg({ ok: false, text: "Couldn't check. Home Assistant didn't answer." });
       } finally {
         setAreaChecking(null);
       }
@@ -184,7 +184,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
       if (data.ok) markSaved('vacuums', vacRoster);
       setVacMsg(
         data.ok
-          ? { ok: true, text: 'Saved. The Hearth chips follow on its next poll.' }
+          ? { ok: true, text: 'Saved. The Hearth shows it in a moment.' }
           : { ok: false, text: data.error ?? 'Save failed.' },
       );
     } catch {
@@ -224,7 +224,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
       if (data.ok) markSaved('audio', audioRoster);
       setAudioMsg(
         data.ok
-          ? { ok: true, text: 'Saved. The Hearth audio section follows on its next poll.' }
+          ? { ok: true, text: 'Saved. The Hearth shows it in a moment.' }
           : { ok: false, text: data.error ?? 'Save failed.' },
       );
     } catch {
@@ -241,15 +241,15 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
         <i className="ti ti-arrow-left" aria-hidden="true" /> board
       </button>
 
-      {!hearthReg && <div className="fusebox__checking">Reading the registry…</div>}
+      {!hearthReg && <div className="fusebox__checking">Reading the Goodnight settings…</div>}
 
       {hearthReg && (
         <>
           <div className="fusebox__seclabel">Scenes</div>
           <div className="fusebox__edithint">
             {more
-              ? "Home Assistant's own scenes and scripts are chips in the Hearth. Pick and order them in Hearth house, under Quick actions. This house's own are below."
-              : "The Hearth's scene chips are Home Assistant's own scenes and scripts now. Pick and order them in Hearth house, under Quick actions."}
+              ? "Home Assistant's scenes and scripts are buttons in the Hearth. Choose them in Hearth house, under Quick actions. This house's own are below."
+              : "The Hearth's scene buttons are Home Assistant's own scenes and scripts. Choose them in Hearth house, under Quick actions."}
           </div>
 
           <div className="fusebox__seclabel">Goodnight</div>
@@ -277,7 +277,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
                 )
               }
             />
-            <span className="fusebox__edithint">% after everything else goes dark</span>
+            <span className="fusebox__edithint">% bright, after everything else is off</span>
             {haLights && (
               <datalist id="fusebox-ha-lights">
                 {haLights.map((l) => (
@@ -292,7 +292,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
               disabled={hearthBusy}
               onClick={saveHearth}
             >
-              {hearthBusy ? 'Saving…' : 'Save registry'}
+              {hearthBusy ? 'Saving…' : 'Save Goodnight'}
             </button>
           </div>
           {hearthMsg && (
@@ -307,9 +307,9 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
 
       {/* ── Vacuum roster (18 Jul extension) ─────────────────────── */}
       <div className="fusebox__seclabel">
-        Vacuums (each one's clean-a-room chips in the Hearth)
+        Vacuums, and the rooms each one can clean
       </div>
-      {!vacRoster && <div className="fusebox__checking">Reading the vacuum roster…</div>}
+      {!vacRoster && <div className="fusebox__checking">Reading the vacuums…</div>}
       {vacRoster && (
         <>
           {vacRoster.map((vac, vi) => (
@@ -340,7 +340,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
                   <button
                     key={a}
                     className="fusebox__keybtn"
-                    title="Remove — the chip leaves the Hearth on save"
+                    title="Remove. Its button goes when you save"
                     onClick={() =>
                       setVacRoster((r) => {
                         if (!r) return r;
@@ -354,13 +354,13 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
                   </button>
                 ))}
                 {vac.areas.length === 0 && (
-                  <span className="fusebox__edithint">no areas yet — whole-house clean only</span>
+                  <span className="fusebox__edithint">no rooms yet, so it can only clean the whole house</span>
                 )}
               </div>
               <div className="fusebox__memformrow">
                 <input
                   className="fusebox__keyinput"
-                  placeholder="Add an area (e.g. Study)"
+                  placeholder="Add a room (like Study)"
                   value={areaDrafts[vi] ?? ''}
                   onChange={(e) => setAreaDrafts((d) => ({ ...d, [vi]: e.target.value }))}
                   onKeyDown={(e) => {
@@ -396,11 +396,11 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
           )}
           <div className="fusebox__memformrow">
             <button className="fusebox__keybtn" onClick={fetchHaLights}>
-              Fetch from HA
+              Look in Home Assistant
             </button>
             <span className="fusebox__edithint">
-              HA can't list a vacuum's rooms — type each area; it's checked against the
-              house before it's accepted
+              Home Assistant can't list a vacuum's rooms, so type each one. The house checks it's real
+              before adding it.
             </span>
             <span className="fusebox__memformspacer" />
             <UnsavedMark show={unsaved('vacuums', vacRoster)} onDiscard={() => discard('vacuums', setVacRoster)} />
@@ -422,13 +422,13 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
 
       {/* ── Audio roster (18 Jul extension) ──────────────────────── */}
       <div className="fusebox__seclabel">
-        Audio (by area — a room can hold several speakers; Everywhere stays its own group)
+        Speakers, room by room
       </div>
-      {!audioRoster && <div className="fusebox__checking">Reading the audio roster…</div>}
+      {!audioRoster && <div className="fusebox__checking">Reading the speakers…</div>}
       {audioRoster && (
         <>
           <div className="fusebox__memformrow">
-            <Labelled as="Everywhere group player">
+            <Labelled as="Plays everywhere">
               <input
                 className="fusebox__keyinput"
                 placeholder="blank for none"
@@ -439,7 +439,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
               />
             </Labelled>
             <span className="fusebox__edithint">
-              the all-speakers group — sits above the areas, never inside one
+              the one that plays on every speaker at once
             </span>
           </div>
           {audioRoster.areas.map((a, ai) => (
@@ -450,7 +450,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
                   <button
                     key={s}
                     className="fusebox__keybtn"
-                    title="Remove — an area with no speakers leaves the roster"
+                    title="Remove. A room with no speakers left goes too"
                     onClick={() =>
                       setAudioRoster((r) => {
                         if (!r) return r;
@@ -494,7 +494,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
             </div>
           ))}
           <div className="fusebox__memformrow">
-            <Labelled as="New area">
+            <Labelled as="New room">
               <input
                 className="fusebox__keyinput"
                 value={newAreaDraft}
@@ -517,9 +517,9 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
                 setNewSpeakerDraft('');
               }}
             >
-              + Add area
+              + Add room
             </button>
-            <span className="fusebox__edithint">an area exists by holding a speaker</span>
+            <span className="fusebox__edithint">a room needs at least one speaker</span>
           </div>
           {haMedia && (
             <div className="fusebox__halights">
@@ -555,11 +555,11 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
           )}
           <div className="fusebox__memformrow">
             <button className="fusebox__keybtn" onClick={fetchHaLights}>
-              Fetch from HA
+              Look in Home Assistant
             </button>
             <span className="fusebox__edithint">
-              speakers arrive with their HA area — no area on a player marks it as a
-              whole-house group
+              Speakers come with their room from Home Assistant. One with no room is taken as the one that
+              plays everywhere.
             </span>
             <span className="fusebox__memformspacer" />
             <UnsavedMark show={unsaved('audio', audioRoster)} onDiscard={() => discard('audio', setAudioRoster)} />
@@ -568,7 +568,7 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
               disabled={audioBusy}
               onClick={saveAudio}
             >
-              {audioBusy ? 'Saving…' : 'Save audio'}
+              {audioBusy ? 'Saving…' : 'Save speakers'}
             </button>
           </div>
         </>
