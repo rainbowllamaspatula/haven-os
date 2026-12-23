@@ -1,6 +1,15 @@
 {
 	"releases": [
 		{
+			"version": "1.5.0",
+			"date": "2026-12-23",
+			"new": [
+				"Your companion can decorate. In the Fuse Box, under Décor, copy the template, give it to your companion, and paste the answer back.",
+				"The Hearth opens in a new house, and you can fill in Goodnight, the vacuums and the speakers.",
+				"The notes in the Fuse Box are in plain words."
+			]
+		},
+		{
 			"version": "1.4.2",
 			"date": "2026-12-23",
 			"new": [
