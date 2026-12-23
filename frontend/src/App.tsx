@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Markdown from 'react-markdown';
 import { MD_PLUGINS, MD_COMPONENTS } from './markdown';
+import { CopyBlock } from './CopyBlock';
 import { OPEN_MAIL_EVENT } from './inAppLink';
 import './roomStyles.ts'; // before anything else of the rooms': it fixes their styles' order
 import { LINKED_ROOMS, PLAYING_TILE, SCREEN_LIST, screenOf, type Readiness } from './rooms';
@@ -180,7 +181,11 @@ const INSTALL_DISMISSED_KEY = 'vale-install-dismissed';
 const COMPOSER_MAX_HEIGHT = 160;
 
 // Markdown (MD_PLUGINS, MD_COMPONENTS) lives in markdown.ts — shared with the
-// Workshop's project write-ups.
+// Workshop's project write-ups. In the chat, a block has a Copy button too.
+const CHAT_MD: typeof MD_COMPONENTS = {
+  ...MD_COMPONENTS,
+  pre: ({ children }) => <CopyBlock>{children}</CopyBlock>,
+};
 
 // ── Inline generated image (metadata.image on a Jay message) ────────────────
 // The Front Room's view of a generate_image row: skeleton while the pipeline
@@ -1970,7 +1975,7 @@ function App() {
                     {item.msg.photos?.map((p) => (
                       <ChatPhoto key={p.key} photo={p} />
                     ))}
-                    <Markdown remarkPlugins={MD_PLUGINS} components={MD_COMPONENTS}>
+                    <Markdown remarkPlugins={MD_PLUGINS} components={CHAT_MD}>
                       {item.msg.text}
                     </Markdown>
                   </div>

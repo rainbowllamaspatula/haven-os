@@ -1,6 +1,6 @@
 {
   "name": "haven-os",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "A self-hosted home for one person and their AI companion — one Cloudflare Worker, one Supabase project, every personal fact config.",
   "scripts": {

@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { api } from '../api';
+import { copyText as copy } from '../copyText';
 import type { ImageRow } from './rows';
 
 /** The edit form's draft — strings while typing, parsed on save. */
@@ -20,19 +21,10 @@ export function useImageEdit(detailId: string | null, { onSaved, onDelete }: { o
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Copy with a per-button "copied" flash; execCommand fallback for older iOS.
+  // Copy with a per-button "copied" flash.
   function copyText(key: string, text: string) {
     void (async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+      if (!(await copy(text))) return;
       setCopied(key);
       window.setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
     })();
