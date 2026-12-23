@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { formHeld } from '../fuseboxDraft';
 import { useIdentity } from '../identity';
 import { agoLabel, useOnLeave } from '../hooks';
+import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
 
 
@@ -358,50 +359,60 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
       )}
 
       <div className="fusebox__memfilters">
-        <select
-          className="fusebox__select"
-          value={memFilters.type}
-          onChange={(e) => setMemFilters((f) => ({ ...f, type: e.target.value }))}
-        >
-          <option value="">all types</option>
-          {MEM_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          className="fusebox__select"
-          value={memFilters.category}
-          onChange={(e) => setMemFilters((f) => ({ ...f, category: e.target.value }))}
-        >
-          <option value="">all categories</option>
-          {MEM_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          className="fusebox__select"
-          value={memFilters.core}
-          onChange={(e) => setMemFilters((f) => ({ ...f, core: e.target.value }))}
-        >
-          <option value="">core + non</option>
-          <option value="core">core only</option>
-          <option value="non">non-core</option>
-        </select>
-        <select
-          className="fusebox__select"
-          value={memFilters.active}
-          onChange={(e) => setMemFilters((f) => ({ ...f, active: e.target.value }))}
-        >
-          <option value="active">active</option>
-          <option value="archived">archived</option>
-          <option value="all">all</option>
-        </select>
-        <input
-          className="fusebox__keyinput fusebox__memsearch"
-          placeholder="Search title & content"
-          value={memFilters.q}
-          onChange={(e) => setMemFilters((f) => ({ ...f, q: e.target.value }))}
-        />
+        <Labelled as="Type">
+          <select
+            className="fusebox__select"
+            value={memFilters.type}
+            onChange={(e) => setMemFilters((f) => ({ ...f, type: e.target.value }))}
+          >
+            <option value="">all types</option>
+            {MEM_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </Labelled>
+        <Labelled as="Category">
+          <select
+            className="fusebox__select"
+            value={memFilters.category}
+            onChange={(e) => setMemFilters((f) => ({ ...f, category: e.target.value }))}
+          >
+            <option value="">all categories</option>
+            {MEM_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </Labelled>
+        <Labelled as="Core">
+          <select
+            className="fusebox__select"
+            value={memFilters.core}
+            onChange={(e) => setMemFilters((f) => ({ ...f, core: e.target.value }))}
+          >
+            <option value="">core + non</option>
+            <option value="core">core only</option>
+            <option value="non">non-core</option>
+          </select>
+        </Labelled>
+        <Labelled as="Show">
+          <select
+            className="fusebox__select"
+            value={memFilters.active}
+            onChange={(e) => setMemFilters((f) => ({ ...f, active: e.target.value }))}
+          >
+            <option value="active">active</option>
+            <option value="archived">archived</option>
+            <option value="all">all</option>
+          </select>
+        </Labelled>
+        <Labelled as="Search">
+          <input
+            className="fusebox__keyinput fusebox__memsearch"
+            placeholder="Search title & content"
+            value={memFilters.q}
+            onChange={(e) => setMemFilters((f) => ({ ...f, q: e.target.value }))}
+          />
+        </Labelled>
         <button className="fusebox__keybtn fusebox__keybtn--primary" onClick={() => openMemForm(null)}>
           Add
         </button>
@@ -440,38 +451,44 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
           <div className="fusebox__seclabel">
             {memForm.id ? 'Edit memory' : 'New memory'}
           </div>
-          <input
-            className="fusebox__keyinput"
-            placeholder="Title"
-            value={memForm.title}
-            onChange={(e) => setMemForm((f) => f && { ...f, title: e.target.value })}
-          />
-          <textarea
-            className="fusebox__editor fusebox__memcontent"
-            placeholder="Content"
-            value={memForm.content}
-            spellCheck={false}
-            onChange={(e) => setMemForm((f) => f && { ...f, content: e.target.value })}
-          />
+          <Labelled as="Title">
+            <input
+              className="fusebox__keyinput"
+              value={memForm.title}
+              onChange={(e) => setMemForm((f) => f && { ...f, title: e.target.value })}
+            />
+          </Labelled>
+          <Labelled as="What to remember">
+            <textarea
+              className="fusebox__editor fusebox__memcontent"
+              value={memForm.content}
+              spellCheck={false}
+              onChange={(e) => setMemForm((f) => f && { ...f, content: e.target.value })}
+            />
+          </Labelled>
           <div className="fusebox__memformrow">
-            <select
-              className="fusebox__select"
-              value={memForm.type}
-              onChange={(e) => setMemForm((f) => f && { ...f, type: e.target.value })}
-            >
-              {MEM_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-            <select
-              className="fusebox__select"
-              value={memForm.category}
-              onChange={(e) => setMemForm((f) => f && { ...f, category: e.target.value })}
-            >
-              {MEM_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            <Labelled as="Type">
+              <select
+                className="fusebox__select"
+                value={memForm.type}
+                onChange={(e) => setMemForm((f) => f && { ...f, type: e.target.value })}
+              >
+                {MEM_TYPES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </Labelled>
+            <Labelled as="Category">
+              <select
+                className="fusebox__select"
+                value={memForm.category}
+                onChange={(e) => setMemForm((f) => f && { ...f, category: e.target.value })}
+              >
+                {MEM_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </Labelled>
             {(memForm.type === 'daily' || memForm.type === 'weekly') && (
               <input
                 type="date"
@@ -480,12 +497,14 @@ export function MemoriesCircuit({ open, ready, onBack }: CircuitProps) {
                 onChange={(e) => setMemForm((f) => f && { ...f, entry_date: e.target.value })}
               />
             )}
-            <input
-              className="fusebox__keyinput"
-              placeholder="tags, comma, separated"
-              value={memForm.tags}
-              onChange={(e) => setMemForm((f) => f && { ...f, tags: e.target.value })}
-            />
+            <Labelled as="Tags">
+              <input
+                className="fusebox__keyinput"
+                placeholder="tags, comma, separated"
+                value={memForm.tags}
+                onChange={(e) => setMemForm((f) => f && { ...f, tags: e.target.value })}
+              />
+            </Labelled>
           </div>
           <div className="fusebox__memformrow">
             <label className="fusebox__check">

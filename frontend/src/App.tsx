@@ -2000,10 +2000,12 @@ function App() {
                     </div>
                   )}
                   {/* "Say this" — perform any of Jay's messages in his voice.
-                      Only on server-persisted turns (string ids): a message
+                      Only in a house that has a voice, and only on
+                      server-persisted turns (string ids): a message
                       still waiting on its server id gets the affordance after
                       the post-exchange reconcile lands moments later. */}
                   {item.msg.from === 'jay' &&
+                    (readiness === null || readiness.elevenlabs) &&
                     !item.msg.voice &&
                     !item.msg.local &&
                     typeof item.msg.id === 'string' && (

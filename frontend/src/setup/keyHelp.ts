@@ -113,7 +113,7 @@ export const OPENROUTER_TO_THINK: Pick<KeyHelp, 'steps' | 'cost'> = {
     'Sign in, or make an account. If you end up on their front page, open the link above again.',
     'Press **New key**, and name it Haven.',
     'For **Expiration**, choose **No expiration**.',
-    'For **Credit limit**, choose **$50**, or more if you plan to talk a lot. For **Reset limit every...**, choose **Monthly**. That is the most the key may use in a month, not what you pay. If it runs out, your companion goes quiet until the next month.',
+    'For **Credit limit**, choose **$50**, or more if you plan to talk a lot. For **Reset limit every...**, choose **Monthly**. That is the most the key may use in a month, not what you pay. If it runs out, your companion goes quiet until the next month, or until you raise the limit. You can do that at any time.',
     'Press **Create**, copy the key, and paste it here.',
     'On the [credits page](https://openrouter.ai/settings/credits), add some credit. Without any, the key works but your companion can\'t answer.',
   ],

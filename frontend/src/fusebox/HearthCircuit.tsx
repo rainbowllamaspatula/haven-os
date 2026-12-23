@@ -3,6 +3,7 @@
  */
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useOnLeave } from '../hooks';
+import { Labelled } from './Labelled';
 import { fbFetch, useSavedCopies, type CircuitProps } from './shared';
 import { UnsavedMark } from './UnsavedMark';
 
@@ -253,15 +254,16 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
 
           <div className="fusebox__seclabel">Goodnight</div>
           <div className="fusebox__memformrow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Path-to-bed light name"
-              list="fusebox-ha-lights"
-              value={hearthReg.goodnight.light}
-              onChange={(e) =>
-                setHearthReg((r) => r && { ...r, goodnight: { ...r.goodnight, light: e.target.value } })
-              }
-            />
+            <Labelled as="Path-to-bed light">
+              <input
+                className="fusebox__keyinput"
+                list="fusebox-ha-lights"
+                value={hearthReg.goodnight.light}
+                onChange={(e) =>
+                  setHearthReg((r) => r && { ...r, goodnight: { ...r.goodnight, light: e.target.value } })
+                }
+              />
+            </Labelled>
             <input
               type="number"
               min={0}
@@ -426,14 +428,16 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
       {audioRoster && (
         <>
           <div className="fusebox__memformrow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Everywhere group player (blank for none)"
-              value={audioRoster.everywhere ?? ''}
-              onChange={(e) =>
-                setAudioRoster((r) => r && { ...r, everywhere: e.target.value || null })
-              }
-            />
+            <Labelled as="Everywhere group player">
+              <input
+                className="fusebox__keyinput"
+                placeholder="blank for none"
+                value={audioRoster.everywhere ?? ''}
+                onChange={(e) =>
+                  setAudioRoster((r) => r && { ...r, everywhere: e.target.value || null })
+                }
+              />
+            </Labelled>
             <span className="fusebox__edithint">
               the all-speakers group — sits above the areas, never inside one
             </span>
@@ -490,18 +494,20 @@ export function HearthCircuit({ open, ready, onBack, more }: CircuitProps & { mo
             </div>
           ))}
           <div className="fusebox__memformrow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="New area"
-              value={newAreaDraft}
-              onChange={(e) => setNewAreaDraft(e.target.value)}
-            />
-            <input
-              className="fusebox__keyinput"
-              placeholder="Its first speaker"
-              value={newSpeakerDraft}
-              onChange={(e) => setNewSpeakerDraft(e.target.value)}
-            />
+            <Labelled as="New area">
+              <input
+                className="fusebox__keyinput"
+                value={newAreaDraft}
+                onChange={(e) => setNewAreaDraft(e.target.value)}
+              />
+            </Labelled>
+            <Labelled as="Its first speaker">
+              <input
+                className="fusebox__keyinput"
+                value={newSpeakerDraft}
+                onChange={(e) => setNewSpeakerDraft(e.target.value)}
+              />
+            </Labelled>
             <button
               className="fusebox__keybtn"
               disabled={!newAreaDraft.trim() || !newSpeakerDraft.trim()}

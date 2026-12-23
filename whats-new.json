@@ -1,6 +1,17 @@
 {
 	"releases": [
 		{
+			"version": "1.4.2",
+			"date": "2026-12-23",
+			"new": [
+				"Your own messages, and the buttons and tabs in the house's amber, are easier to read: the writing on them is dark now.",
+				"The boxes in the Fuse Box have their names above them, so you can tell what each one is for after it's filled in.",
+				"The little speaker under a message only shows if your house has a voice.",
+				"The Memories page says what it's for in plain words.",
+				"The steps for an OpenRouter key say you can raise its limit at any time."
+			]
+		},
+		{
 			"version": "1.4.1",
 			"date": "2026-12-23",
 			"new": ["When you try another AI service and go back to Anthropic, the model you had before is already picked."]

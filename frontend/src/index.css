@@ -377,7 +377,7 @@ body {
   color: var(--tx2);
   cursor: pointer;
 }
-.cal-switch button.on { background: var(--teal); color: var(--tx); font-weight: 500; }
+.cal-switch button.on { background: var(--teal); color: var(--on-teal, var(--tx)); font-weight: 500; }
 /* New event (6 Dec 2026): the button beside the view switch, and its form. */
 .cal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cal-add {
@@ -744,7 +744,8 @@ button.project:last-child { border-bottom: 0; }
   align-self: flex-end;
   background: var(--teal);
   border-radius: 15px 15px 5px 15px;
-  color: var(--tx);
+  /* --on-teal: a house whose accent is pale says what's written on it (look.css). */
+  color: var(--on-teal, var(--tx));
 }
 /* Client-only failure notice — a system-ish bubble, visibly not Jay speaking.
    It never reaches the brain and drops on the next history reconcile. */
@@ -985,8 +986,8 @@ button.project:last-child { border-bottom: 0; }
    Elle so links stay readable on her brand surface. */
 .bubble--jay a { color: var(--teal-300); }
 .bubble--jay blockquote { border-left: 2px solid var(--bronze); }
-.bubble--elle a { color: var(--tx); text-decoration: underline; }
-.bubble--elle blockquote { border-left: 2px solid rgba(255, 255, 255, 0.5); }
+.bubble--elle a { color: var(--on-teal, var(--tx)); text-decoration: underline; }
+.bubble--elle blockquote { border-left: 2px solid color-mix(in srgb, var(--on-teal, #fff) 50%, transparent); }
 
 /* ---- Offline banner ---- */
 .offline {
@@ -1028,7 +1029,7 @@ button.project:last-child { border-bottom: 0; }
   border-radius: 9999px;
   padding: 6px 14px;
   background: var(--teal);
-  color: var(--tx);
+  color: var(--on-teal, var(--tx));
   font-family: var(--body);
   font-size: 12px;
   font-weight: 600;
@@ -1078,7 +1079,7 @@ button.project:last-child { border-bottom: 0; }
   border: none;
   border-radius: 50%;
   background: var(--teal);
-  color: var(--tx);
+  color: var(--on-teal, var(--tx));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1415,7 +1416,7 @@ button.hh-room__head { cursor: pointer; }
 .hh-chip:hover { border-color: var(--teal-300); }
 .hh-chip:disabled { opacity: 0.5; cursor: default; }
 .hh-chip--sm { padding: 5px 11px; font-size: 11.5px; }
-.hh-chip--flash { background: var(--teal); border-color: var(--teal); color: var(--pure); }
+.hh-chip--flash { background: var(--teal); border-color: var(--teal); color: var(--on-teal, var(--pure)); }
 
 /* Light row */
 .hh-ctl { background: var(--surface); border: 1px solid var(--bd); border-radius: 11px; padding: 12px 13px; display: flex; flex-direction: column; gap: 10px; }
@@ -1551,7 +1552,7 @@ button.hh-room__head { cursor: pointer; }
 .gal-polish i { font-size: 15px; }
 .gal-polish--on { border-color: var(--bronze); color: var(--bronze-100); }
 .gal-polish--on i { color: var(--bronze); }
-.gal-generate { flex: 1; border: none; border-radius: 10px; background: var(--teal); color: var(--tx); font-family: var(--body); font-weight: 600; font-size: 14px; padding: 10px 14px; cursor: pointer; }
+.gal-generate { flex: 1; border: none; border-radius: 10px; background: var(--teal); color: var(--on-teal, var(--tx)); font-family: var(--body); font-weight: 600; font-size: 14px; padding: 10px 14px; cursor: pointer; }
 .gal-generate:disabled { opacity: .5; cursor: default; }
 .gal-composer__hint { font-size: 11.5px; color: var(--bronze-100); }
 .gal-composer__err { font-size: 12px; color: var(--red); }
@@ -2078,9 +2079,25 @@ button.hh-room__head { cursor: pointer; }
   border-radius: 4px;
   color: var(--tx2);
 }
-.fusebox__voicerow { display: flex; gap: 8px; }
-.fusebox__voicerow .fusebox__keyinput:first-child { flex: 2; }
-.fusebox__voicemodel { flex: 1; }
+.fusebox__voicerow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 8px; }
+.fusebox__voicerow + .fusebox__voicerow, .fusebox__foot + .fusebox__voicerow { margin-top: 10px; }
+.fusebox__voicerow .fusebox__field:first-child { flex-grow: 2; }
+/* A box and its name (Labelled.tsx). The row's bottom edge lines up, so a button sits beside the box. */
+.fusebox__field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+  gap: 4px;
+  font-family: var(--body);
+  font-size: 11.5px;
+  color: var(--tx2);
+}
+.fusebox__field > .fusebox__keyinput, .fusebox__memformrow .fusebox__field > .fusebox__keyinput { flex: none; width: 100%; min-width: 0; }
+.fusebox__field:has(> .fusebox__select) { flex: 0 1 auto; }
+.fusebox__memform > .fusebox__field { flex: none; }
+.fusebox__saverow:has(.fusebox__field), .fusebox__memformrow:has(.fusebox__field), .fusebox__memfilters { align-items: flex-end; }
+.fusebox__lightrow .fusebox__field:has(> .fusebox__keyinput) { max-width: 320px; }
 
 /* ---- the memories circuit ---- */
 .fusebox__spine {
@@ -2410,7 +2427,7 @@ button.hh-room__head { cursor: pointer; }
   padding: 0.75rem 1rem;
   font: inherit;
   font-weight: 600;
-  color: var(--teal-ink);
+  color: var(--on-teal, var(--teal-ink));
   background: var(--teal);
   border: 0;
   border-radius: 10px;

@@ -4,6 +4,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { apiUrl } from '../api';
 import { useRun, useOnLeave } from '../hooks';
+import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
 
 
@@ -209,37 +210,44 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
             {refForm.id ? `Edit ${refForm.slug}` : 'New reference'}
           </div>
           <div className="fusebox__memformrow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="slug (immutable, e.g. elle-wrist-tattoo)"
-              value={refForm.slug}
-              disabled={refForm.id !== null}
-              onChange={(e) => setRefForm((f) => f && { ...f, slug: e.target.value })}
-            />
-            <select
-              className="fusebox__select"
-              value={refForm.kind}
-              onChange={(e) =>
-                setRefForm((f) => f && { ...f, kind: e.target.value as 'character' | 'location' })
-              }
-            >
-              <option value="character">character</option>
-              <option value="location">location</option>
-            </select>
-            <input
-              className="fusebox__keyinput"
-              placeholder="Display name"
-              value={refForm.display_name}
-              onChange={(e) => setRefForm((f) => f && { ...f, display_name: e.target.value })}
-            />
+            <Labelled as="Short name (can't be changed later)">
+              <input
+                className="fusebox__keyinput"
+                placeholder="wrist-tattoo"
+                value={refForm.slug}
+                disabled={refForm.id !== null}
+                onChange={(e) => setRefForm((f) => f && { ...f, slug: e.target.value })}
+              />
+            </Labelled>
+            <Labelled as="Kind">
+              <select
+                className="fusebox__select"
+                value={refForm.kind}
+                onChange={(e) =>
+                  setRefForm((f) => f && { ...f, kind: e.target.value as 'character' | 'location' })
+                }
+              >
+                <option value="character">character</option>
+                <option value="location">location</option>
+              </select>
+            </Labelled>
+            <Labelled as="Name to show">
+              <input
+                className="fusebox__keyinput"
+                value={refForm.display_name}
+                onChange={(e) => setRefForm((f) => f && { ...f, display_name: e.target.value })}
+              />
+            </Labelled>
           </div>
-          <textarea
-            className="fusebox__editor fusebox__memcontent"
-            placeholder="Description — the prose canon the render pass reads"
-            value={refForm.description}
-            spellCheck={false}
-            onChange={(e) => setRefForm((f) => f && { ...f, description: e.target.value })}
-          />
+          <Labelled as="Description">
+            <textarea
+              className="fusebox__editor fusebox__memcontent"
+              placeholder="What it looks like, in words. The Gallery reads this when it draws it."
+              value={refForm.description}
+              spellCheck={false}
+              onChange={(e) => setRefForm((f) => f && { ...f, description: e.target.value })}
+            />
+          </Labelled>
           <div className="fusebox__memformrow">
             <input ref={refFileRef} type="file" accept="image/png,image/jpeg,image/webp" className="fusebox__file" />
             <span className="fusebox__edithint">

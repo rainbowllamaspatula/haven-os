@@ -37,6 +37,7 @@
   --teal-100: #12100E;    /* primary tint — avatar text on primary fill */
   --teal-hover: #C4692C;  /* primary hover — ember */
   --teal-ink: #12100E;    /* ink on amber fills (chips, send) */
+  --on-teal: var(--teal-ink); /* writing on the accent: amber is too pale for wick */
   --bronze-ink: #FBF2E2;  /* ink on ember fills (counts) */
   --pure: #FBF2E2;        /* toggle knobs, play glyph, flash text — wick */
 
@@ -85,6 +86,7 @@
   --teal-100: #FFF9EE;
   --teal-hover: #A0521F;
   --teal-ink: #FFF9EE;
+  --on-teal: color-mix(in srgb, var(--tx) 50%, #000); /* by day the accent is ember: dark reads best on it */
   --bronze-ink: #FFF9EE;
   --pure: #FFFFFF;
 
