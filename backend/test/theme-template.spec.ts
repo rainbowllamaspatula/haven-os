@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COLOR_SLOTS, FONT_KEYS, FONT_SLOTS, parseDecorImport } from "../src/decor";
-import { themeTemplate } from "../../shared/theme-template";
+import { inOnePiece, themeTemplate } from "../../shared/theme-template";
 
 const REGISTRY = {
 	colors: COLOR_SLOTS,
@@ -37,6 +37,22 @@ describe("the theme template goes out and comes back", () => {
 	it("a name with a comment's ending in it can't break the template", () => {
 		const colors = COLOR_SLOTS.map((s) => (s.key === "jay" ? { ...s, label: "*/ } x's bubble" } : s));
 		expect(parseDecorImport(themeTemplate({ ...REGISTRY, colors }, EMPTY)).unfilled).toEqual([]);
+	});
+});
+
+describe("the template, copied for a chat", () => {
+	const copied = inOnePiece(themeTemplate(REGISTRY, EMPTY));
+
+	it("is one block of code, and what's typed after it stays outside", () => {
+		const lines = `${copied}I want it wintry`.split("\n");
+		expect(lines[0]).toBe("```css");
+		expect(lines.filter((l) => l.startsWith("```"))).toHaveLength(2);
+		expect(lines.at(-1)).toBe("I want it wintry");
+		expect(lines.at(-3)).toBe("```");
+	});
+
+	it("reads back the same, pasted straight into the box", () => {
+		expect(parseDecorImport(copied)).toEqual(parseDecorImport(themeTemplate(REGISTRY, EMPTY)));
 	});
 });
 

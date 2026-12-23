@@ -26,6 +26,12 @@ export const ALWAYS_DRAWS = 'Your companion always draws';
 /** What the Décor panel says keeps its own colours, whatever the theme. */
 export const KEEPS_ITS_COLOURS: string[] = [];
 
+/** The words this house colours for itself, whatever the theme (backend/src/look.ts WRITING): [name, what they're on, the ink to try first]. */
+export const THEME_WRITING: ReadonlyArray<readonly [string, string, string]> = [
+  ['on-teal', 'teal', 'teal-ink'],
+  ['on-bronze', 'bronze', 'bronze-ink'],
+];
+
 /** What the Workshop's Notion addresses are for. */
 export const NOTION_ROOTS = {
   journal_ds: "The companion's journal (data source)",

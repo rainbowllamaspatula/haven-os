@@ -18,6 +18,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dayOf, stamp, timeOf } from "../../shared/place";
 import { NOTE_MAX, currentNote, pastNotes, pinNote, type NoteAuthor, type NoteRow } from "./noticeboard";
 
 export type NoticeboardTool = {
@@ -34,14 +35,17 @@ const NOTE_KEYWORDS = ["noticeboard", "note", "pin", "pinned", "leave", "message
 const WHAT_IT_IS =
 	" The Noticeboard is the room {user} lands on when {they} opens {house}; a pinned note sits at the top of it, like a card pinned to a board, for {them} to find. It is NOT a task, a reminder or a notification: nothing pings {them}, it just waits there. Write it as {companion}, to {them}.";
 
+/** A moment on the house's clock, so "when did it go up?" is answered in the house's time. */
+const houseTime = (at: string) => stamp(dayOf(at), timeOf(at));
+
 const noteLine = (n: NoteRow) => ({
 	id: n.id,
 	body: n.body,
 	pinned_by: n.author,
-	pinned_at: n.pinned_at,
+	pinned_at: houseTime(n.pinned_at),
 	seen: n.seen_at !== null,
-	...(n.seen_at ? { seen_at: n.seen_at } : {}),
-	...(n.unpinned_at ? { taken_down_at: n.unpinned_at } : {}),
+	...(n.seen_at ? { seen_at: houseTime(n.seen_at) } : {}),
+	...(n.unpinned_at ? { taken_down_at: houseTime(n.unpinned_at) } : {}),
 });
 
 export const NOTICEBOARD_TOOLS: NoticeboardTool[] = [

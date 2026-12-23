@@ -79,3 +79,9 @@ ${registry.fonts.map((f) => `  --${f.key}: ${theme.fonts[f.key] ?? f.neutral}; $
 }
 `;
 }
+
+/**
+ * The template as a block of code, for pasting into a chat. Without it the chat takes its stars for italics.
+ * It ends on a line of its own, so whatever is typed next stays outside the block.
+ */
+export const inOnePiece = (template: string): string => `\`\`\`css\n${template.trimEnd()}\n\`\`\`\n\n`;
