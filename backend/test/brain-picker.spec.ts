@@ -280,6 +280,21 @@ describe("going back", () => {
 		expect((await other({ key: "" })).ok).toBe(true);
 	});
 
+	it("a house that never picked its Claude here still finds it waiting", async () => {
+		expect(prefs.has("brain.picks")).toBe(false);
+		await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
+		expect(await ask("")).toMatchObject({ service: "openrouter", picks: { anthropic: { model: "claude-opus-5-5" } } });
+		// Moving on again, from one service to another, doesn't lose it.
+		await other();
+		expect(await ask("")).toMatchObject({ service: "other", picks: { anthropic: { model: "claude-opus-5-5" } } });
+	});
+
+	it("a house that left before that was remembered is offered the usual one", async () => {
+		await choose({ service: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
+		prefs.set("brain.picks", { openrouter: { model: "deepseek/deepseek-v4.1-flash" } });
+		expect(await ask("")).toMatchObject({ service: "openrouter", picks: { anthropic: { model: "claude-sonnet-4-6" } } });
+	});
+
 	it("only to a Claude the key can use", async () => {
 		expect((await choose({ service: "anthropic", model: "claude-made-up" })).ok).toBe(false);
 		expect((await choose({ service: "somebody" })).error).toBe("Choose a service first.");
