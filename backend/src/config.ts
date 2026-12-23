@@ -313,6 +313,20 @@ export function db(env: Env): SupabaseClient {
 	});
 }
 
+/** Nobody has saved this setting yet, which in a new house is no fault. */
+export class SettingMissing extends Error {}
+
+/**
+ * For whoever can do without a setting: `.catch(whenMissing(empty))`. Only a setting
+ * never saved becomes `empty`; one that can't be read, or is wrong, is still an error.
+ */
+export const whenMissing =
+	<T>(empty: T) =>
+	(e: unknown): T => {
+		if (e instanceof SettingMissing) return empty;
+		throw e;
+	};
+
 /** One setting, or a loud error naming it. For a room that keeps its own settings too. */
 export async function loadPreference(env: Env, key: string): Promise<unknown> {
 	const { data, error } = await db(env)
@@ -322,7 +336,7 @@ export async function loadPreference(env: Env, key: string): Promise<unknown> {
 		.maybeSingle();
 	if (error) throw new Error(`${key} load failed: ${error.message}`);
 	if (!data?.value) {
-		throw new Error(`${key} is missing — open the Fuse Box and set it (seeded by migration; it should exist)`);
+		throw new SettingMissing(`${key} is missing — open the Fuse Box and set it (seeded by migration; it should exist)`);
 	}
 	return data.value;
 }

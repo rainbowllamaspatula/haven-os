@@ -2037,7 +2037,8 @@ button.hh-room__head { cursor: pointer; }
   font-size: 10.5px;
   color: var(--tx3);
 }
-.fusebox__edithint { color: var(--bronze); }
+.fusebox__edithint { font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--tx3); }
+.fusebox__editmeta .fusebox__edithint { font-size: inherit; color: var(--bronze); }
 /* Unsaved edits (Wave 2): the marker beside a Save button, with its Discard. */
 .fusebox__unsaved {
   display: inline-flex; align-items: center; gap: 6px; flex: none;

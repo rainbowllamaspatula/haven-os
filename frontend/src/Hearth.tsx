@@ -419,6 +419,9 @@ export function Hearth({ active, more }: { active: boolean; more?: ReactNode }) 
 
   // Which failed actions had already changed the house (see act, below).
   const [partial, setPartial] = useState<Record<string, boolean>>({});
+  // Goodnight was pressed before anyone had picked its light. Its line stays up
+  // till the next press: it says where to go, which the usual flash is too short for.
+  const [noPathLight, setNoPathLight] = useState(false);
 
   // One control action: fire, then the hook re-reads so the tile shows the real
   // resulting state — never a fake success. The dimmer draft clears once settled.
@@ -434,6 +437,7 @@ export function Hearth({ active, more }: { active: boolean; more?: ReactNode }) 
         // partial: the server says the house was already touched when it
         // stopped, so the failure line must not claim nothing changed.
         setPartial((p) => ({ ...p, [key]: !data.ok && data.partial === true }));
+        if (key === 'goodnight') setNoPathLight(data.unset === true);
         if (!data.ok) throw new Error(data.error ?? 'failed');
       }),
     [run],
@@ -1220,11 +1224,13 @@ export function Hearth({ active, more }: { active: boolean; more?: ReactNode }) 
                 ))}
                 {more}
               </div>
-              {failed['goodnight'] && (
+              {(failed['goodnight'] || noPathLight) && (
                 <div className="hh-glance__fail">
                   {partial['goodnight']
                     ? "Goodnight didn't finish: the path light is on, but the rest didn't switch off."
-                    : "Goodnight didn't take."}
+                    : noPathLight
+                      ? 'Goodnight has no light yet. Pick one in the Fuse Box, under Hearth registry.'
+                      : "Goodnight didn't take."}
                 </div>
               )}
               {actions.some((a) => failed[`action:${a.id}`]) && (
