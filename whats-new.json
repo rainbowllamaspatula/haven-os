@@ -1,6 +1,19 @@
 {
 	"releases": [
 		{
+			"version": "1.4.0",
+			"date": "2026-12-23",
+			"new": [
+				"Your companion remembers what it did for you. Before, it could only see its own words, so it sometimes forgot a job it had done, or did it twice.",
+				"You can choose which AI service your companion thinks with. In the Fuse Box, open Identity. Your companion stays with Anthropic unless you change it.",
+				"Haven tries a new model for real before it switches, so a wrong key never replaces one that works.",
+				"A new house can be set up without an Anthropic key.",
+				"You can ask for several things to go on the shopping list at once.",
+				"If your companion does something and then says nothing, the reply tells you so.",
+				"The side menu says an update is ready as soon as the Fuse Box knows."
+			]
+		},
+		{
 			"version": "1.3.2",
 			"date": "2026-12-20",
 			"new": ["Your companion is told about you by name. Before, the notes about your mood, voice notes and pictures called everyone she."]
