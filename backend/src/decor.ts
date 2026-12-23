@@ -247,12 +247,12 @@ function slotForSource(name: string): string | null {
 	return IMPORT_ALIASES[key] ?? null;
 }
 
-/** Match a pasted font-family value to a curated key by its first family. */
+/** Match a pasted font to the list: by its name there, or by its first family. */
 function fontKeyForStack(value: string): string | null {
 	const first = value.split(",")[0]?.trim().replace(/^['"]|['"]$/g, "").toLowerCase() ?? "";
 	for (const [key, stack] of Object.entries(FONT_STACKS)) {
 		const stackFirst = stack.split(",")[0].trim().replace(/^['"]|['"]$/g, "").toLowerCase();
-		if (first === stackFirst) return key;
+		if (first === key || first === stackFirst) return key;
 	}
 	return null;
 }
@@ -269,38 +269,50 @@ export type ImportReport = {
 	modes: "both" | "single";
 };
 
+type Mode = "dark" | "light";
+const lastMode = (text: string) => text.toLowerCase().match(/dark|light/g)?.pop() as Mode | undefined;
+
 /**
- * Parse a :root-style token file. Blocks whose selector mentions "dark" fill
- * the dark mode; other blocks fill light. A file with only one kind of
- * block fills BOTH modes (a dark-only house pastes a dark-only file).
+ * Split a paste into its blocks, and say which mode each one is for. A selector
+ * that names a mode decides. If none in the paste says dark, the words above a
+ * block do ("**Dark**", then a plain :root). Anything else is light. What a
+ * companion says around its answer never counts against a selector.
+ */
+function importBlocks(text: string): Array<{ mode: Mode; body: string }> {
+	// A comment is never a colour, but it may be the heading over a block.
+	const plain = text.replace(/\/\*([\s\S]*?)\*\//g, (_, words: string) => `\n${lastMode(words) ?? ""}\n`);
+	const found = [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, before, body]) => {
+		// The selector is the last line before the brace, with any above it that end in a comma.
+		const selector = before.trimEnd().match(/(?:[^\n]*,[ \t]*\n)*[^\n]*$/)?.[0] ?? "";
+		return { before, body, named: /dark/i.test(selector) ? ("dark" as const) : lastMode(selector) };
+	});
+	// A bare list of declarations with no selector at all: treat as one block.
+	if (found.length === 0) return [{ mode: "light", body: plain }];
+	const darkIsNamed = found.some((b) => b.named === "dark");
+	return found.map((b) => ({
+		mode: b.named ?? (darkIsNamed ? undefined : lastMode(b.before)) ?? "light",
+		body: b.body,
+	}));
+}
+
+/**
+ * Parse a :root-style token file, or a filled-in theme template
+ * (shared/theme-template.ts). A paste with colours for only one mode fills BOTH
+ * (a dark-only house pastes a dark-only file).
  */
 export function parseDecorImport(text: string): ImportReport {
-	const decl = /--([a-zA-Z0-9-]+)\s*:\s*([^;{}]+);/g;
-	const blocks: Array<{ dark: boolean; body: string }> = [];
-	const blockRe = /([^{}]+)\{([^{}]*)\}/g;
-	let m: RegExpExecArray | null;
-	while ((m = blockRe.exec(text)) !== null) {
-		blocks.push({ dark: /dark/i.test(m[1]), body: m[2] });
-	}
-	// A bare list of declarations with no selector at all: treat as one block.
-	if (blocks.length === 0) blocks.push({ dark: false, body: text });
-
-	const hasDark = blocks.some((b) => b.dark);
-	const hasLight = blocks.some((b) => !b.dark);
-	const modes: ImportReport["modes"] = hasDark && hasLight ? "both" : "single";
-
-	const perMode: Record<"dark" | "light", Record<string, { value: string; source: string }>> = {
+	const decl = /--([a-zA-Z0-9-]+)\s*:\s*([^;{}]+)(?:;|$)/g;
+	const perMode: Record<Mode, Record<string, { value: string; source: string }>> = {
 		dark: {},
 		light: {},
 	};
 	const unmapped = new Set<string>();
 	const fontPicks: ImportReport["fonts"] = {};
 
-	for (const block of blocks) {
-		const mode = block.dark ? "dark" : "light";
+	for (const { mode, body } of importBlocks(text)) {
 		let d: RegExpExecArray | null;
 		decl.lastIndex = 0;
-		while ((d = decl.exec(block.body)) !== null) {
+		while ((d = decl.exec(body)) !== null) {
 			const source = d[1];
 			const value = d[2].trim();
 			const slot = slotForSource(source);
@@ -326,8 +338,8 @@ export function parseDecorImport(text: string): ImportReport {
 
 	const colors: ImportReport["colors"] = {};
 	for (const slot of COLOR_SLOTS) {
-		const dark = perMode.dark[slot.key] ?? (modes === "single" ? perMode.light[slot.key] : undefined);
-		const light = perMode.light[slot.key] ?? (modes === "single" ? perMode.dark[slot.key] : undefined);
+		const dark = perMode.dark[slot.key];
+		const light = perMode.light[slot.key];
 		if (dark || light) {
 			// One mode present fills both — a half-filled slot never half-applies.
 			const d = (dark ?? light)!;
@@ -335,6 +347,7 @@ export function parseDecorImport(text: string): ImportReport {
 			colors[slot.key] = { dark: d.value, light: l.value, source: d.source };
 		}
 	}
+	const modes = Object.keys(perMode.dark).length && Object.keys(perMode.light).length ? "both" : "single";
 	const unfilled = COLOR_SLOTS.map((s) => s.key).filter((k) => !colors[k]);
 
 	return { colors, fonts: fontPicks, unmapped: [...unmapped].sort(), unfilled, modes };

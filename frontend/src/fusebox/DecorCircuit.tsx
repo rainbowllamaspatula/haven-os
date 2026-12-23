@@ -5,8 +5,10 @@ import { useState, useCallback, type ReactNode } from 'react';
 import { useRun, useOnLeave } from '../hooks';
 import { setDecorPreview, DECOR_CHANGED_EVENT } from '../decor';
 import { without } from '../without.ts';
+import { useIdentity } from '../identity';
 import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
+import { themeTemplate } from '../../../shared/theme-template';
 import { place } from '../../../shared/place';
 import { KEEPS_ITS_COLOURS } from '../this-house';
 
@@ -65,6 +67,8 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
   const [decorPreviewing, setDecorPreviewing] = useState<string | null>(null);
   const [confirmNeutral, setConfirmNeutral] = useState(false);
   const [decorImportText, setDecorImportText] = useState('');
+  const [decorCopied, setDecorCopied] = useState(false);
+  const companion = useIdentity().companion_name;
   const [decorImportReport, setDecorImportReport] = useState<DecorImportReport | null>(null);
 
   const loadDecor = useCallback(async () => {
@@ -276,6 +280,20 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
     setDecorPreview(null);
     setDecorPreviewing(null);
   }, []);
+
+  // The theme that's open, written out for a companion to change.
+  const copyTemplate = useCallback(async () => {
+    if (!decorData) return;
+    const text = themeTemplate(decorData.registry, decorDraft);
+    try {
+      await navigator.clipboard.writeText(text);
+      setDecorCopied(true);
+      setTimeout(() => setDecorCopied(false), 2500);
+    } catch {
+      setDecorImportText(text);
+      setDecorMsg({ ok: false, text: "It couldn't be copied for you, so it's in the box. Copy it from there." });
+    }
+  }, [decorData, decorDraft]);
 
   const parseDecorPaste = useCallback(async () => {
     if (decorBusy || !decorImportText.trim()) return;
@@ -547,115 +565,24 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
             );
           })()}
 
-          <div className="fusebox__seclabel">Fonts</div>
-          <div className="fusebox__voicerow">
-            {decorData.registry.fonts.map((f) => (
-              <label key={f.key} className="fusebox__dfont">
-                <span className="fusebox__keyconsumer">
-                  {f.label} <span className="fusebox__dslotkey">--{f.key}</span>
-                </span>
-                <select
-                  className="fusebox__keyinput"
-                  value={decorDraft.fonts[f.key] ?? ''}
-                  onChange={(e) =>
-                    setDecorDraft((d) => {
-                      const fonts = { ...d.fonts };
-                      if (e.target.value) fonts[f.key] = e.target.value;
-                      else delete fonts[f.key];
-                      return { ...d, fonts };
-                    })
-                  }
-                >
-                  <option value="">as it came ({f.neutral})</option>
-                  {decorData.registry.font_options.map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.key}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-
-          {[...new Set(decorData.registry.colors.map((s) => s.group))].map((group) => (
-            <div key={group}>
-              <div className="fusebox__seclabel">{group}</div>
-              {decorData.registry.colors
-                .filter((s) => s.group === group)
-                .map((slot) => {
-                  const worn = decorResolved(slot);
-                  const isSet = slot.key in decorDraft.colors;
-                  return (
-                    <div key={slot.key} className="fusebox__dslot">
-                      <div className="fusebox__keyid">
-                        <span className="fusebox__keyname">{slot.label}</span>
-                        <span className="fusebox__keyconsumer">
-                          <span className="fusebox__dslotkey">--{slot.key}</span>
-                          {!isSet && ' · as it came'}
-                        </span>
-                      </div>
-                      <label className="fusebox__dside">
-                        <span>dark</span>
-                        <input
-                          type="color"
-                          value={worn.dark}
-                          onChange={(e) => setDecorSlot(slot, 'dark', e.target.value.toUpperCase())}
-                        />
-                        <span className="fusebox__dhex">{worn.dark}</span>
-                      </label>
-                      <label className="fusebox__dside">
-                        <span>light</span>
-                        <input
-                          type="color"
-                          value={worn.light}
-                          onChange={(e) => setDecorSlot(slot, 'light', e.target.value.toUpperCase())}
-                        />
-                        <span className="fusebox__dhex">{worn.light}</span>
-                      </label>
-                      {isSet && (
-                        <button
-                          className="fusebox__keybtn"
-                          title="Clear it, and go back to the colour it came with"
-                          onClick={() => clearDecorSlot(slot.key)}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
-
+          <div className="fusebox__seclabel">Let {companion} fill it in</div>
+          <ol className="fusebox__dsteps">
+            <li>Copy the template. It has every colour in this theme, and what each one is for.</li>
+            <li>
+              Paste it to {companion}, or any AI, and say how you want home to feel: a place, a season, a
+              photo you love.
+            </li>
+            <li>Paste the answer in the box, and press Read it. Then give the theme its name, and save.</li>
+          </ol>
           <div className="fusebox__saverow">
-            <Labelled as="Note about this version (optional)">
-              <input
-                className="fusebox__keyinput"
-                placeholder="Why this change"
-                value={decorNote}
-                onChange={(e) => setDecorNote(e.target.value)}
-              />
-            </Labelled>
-            <button
-              className="fusebox__keybtn fusebox__keybtn--primary"
-              disabled={decorBusy || !decorName.trim()}
-              onClick={saveDecor}
-            >
-              {decorBusy ? 'Working…' : 'Save as new version'}
+            <button className="fusebox__keybtn" onClick={copyTemplate}>
+              {decorCopied ? 'Copied' : 'Copy the template'}
             </button>
           </div>
-          {decorMsg && (
-            <div className={`fusebox__keynote ${decorMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
-              {decorMsg.text}
-            </div>
-          )}
-
-          <div className="fusebox__seclabel">Paste in a theme</div>
           <textarea
             className="fusebox__editor fusebox__dimport"
-            placeholder={
-              'Colours as CSS, one on each line, like --teal: #2A9D8F;\nNothing changes until you have checked them and saved.'
-            }
+            aria-label="The filled-in template"
+            placeholder={'Paste the answer here.\nNothing changes until you have checked it and saved.'}
             spellCheck={false}
             value={decorImportText}
             onChange={(e) => setDecorImportText(e.target.value)}
@@ -684,17 +611,17 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                 <div key={key} className="fusebox__dmaprow">
                   <span className="fusebox__dswatch" style={{ background: v.dark }} />
                   <span className="fusebox__dswatch" style={{ background: v.light }} />
-                  <span className="fusebox__dslotkey">--{key}</span>
-                  <span className="fusebox__keyconsumer">← {v.source}</span>
+                  <span>{decorData.registry.colors.find((c) => c.key === key)?.label}</span>
+                  <span className="fusebox__dslotkey">{v.source}</span>
                 </div>
               ))}
               {Object.entries(decorImportReport.fonts).map(([key, v]) => (
                 <div key={key} className="fusebox__dmaprow">
                   <i className="ti ti-typography" aria-hidden="true" />
-                  <span className="fusebox__dslotkey">--{key}</span>
-                  <span className="fusebox__keyconsumer">
-                    ← {v.source} → {v.pick}
+                  <span>
+                    {decorData.registry.fonts.find((f) => f.key === key)?.label}: {v.pick}
                   </span>
+                  <span className="fusebox__dslotkey">{v.source}</span>
                 </div>
               ))}
               {decorImportReport.unmapped.length > 0 && (
@@ -704,7 +631,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
               )}
               {decorImportReport.unfilled.length > 0 && (
                 <div className="fusebox__keyconsumer">
-                  Not in what you pasted, so these stay as they came:{' '}
+                  Not in what you pasted, so these stay as they are:{' '}
                   {decorImportReport.unfilled.map((k: string) => `--${k}`).join(', ')}
                 </div>
               )}
@@ -719,6 +646,112 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                   Use these
                 </button>
               </div>
+            </div>
+          )}
+
+          <details className="fusebox__dfold">
+            <summary>Or choose each font and colour yourself</summary>
+            <div className="fusebox__seclabel">Fonts</div>
+            <div className="fusebox__voicerow">
+              {decorData.registry.fonts.map((f) => (
+                <label key={f.key} className="fusebox__dfont">
+                  <span className="fusebox__keyconsumer">
+                    {f.label} <span className="fusebox__dslotkey">--{f.key}</span>
+                  </span>
+                  <select
+                    className="fusebox__keyinput"
+                    value={decorDraft.fonts[f.key] ?? ''}
+                    onChange={(e) =>
+                      setDecorDraft((d) => {
+                        const fonts = { ...d.fonts };
+                        if (e.target.value) fonts[f.key] = e.target.value;
+                        else delete fonts[f.key];
+                        return { ...d, fonts };
+                      })
+                    }
+                  >
+                    <option value="">as it came ({f.neutral})</option>
+                    {decorData.registry.font_options.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.key}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            {[...new Set(decorData.registry.colors.map((s) => s.group))].map((group) => (
+              <div key={group}>
+                <div className="fusebox__seclabel">{group}</div>
+                {decorData.registry.colors
+                  .filter((s) => s.group === group)
+                  .map((slot) => {
+                    const worn = decorResolved(slot);
+                    const isSet = slot.key in decorDraft.colors;
+                    return (
+                      <div key={slot.key} className="fusebox__dslot">
+                        <div className="fusebox__keyid">
+                          <span className="fusebox__keyname">{slot.label}</span>
+                          <span className="fusebox__keyconsumer">
+                            <span className="fusebox__dslotkey">--{slot.key}</span>
+                            {!isSet && ' · as it came'}
+                          </span>
+                        </div>
+                        <label className="fusebox__dside">
+                          <span>dark</span>
+                          <input
+                            type="color"
+                            value={worn.dark}
+                            onChange={(e) => setDecorSlot(slot, 'dark', e.target.value.toUpperCase())}
+                          />
+                          <span className="fusebox__dhex">{worn.dark}</span>
+                        </label>
+                        <label className="fusebox__dside">
+                          <span>light</span>
+                          <input
+                            type="color"
+                            value={worn.light}
+                            onChange={(e) => setDecorSlot(slot, 'light', e.target.value.toUpperCase())}
+                          />
+                          <span className="fusebox__dhex">{worn.light}</span>
+                        </label>
+                        {isSet && (
+                          <button
+                            className="fusebox__keybtn"
+                            title="Clear it, and go back to the colour it came with"
+                            onClick={() => clearDecorSlot(slot.key)}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            ))}
+          </details>
+
+          <div className="fusebox__saverow">
+            <Labelled as="Note about this version (optional)">
+              <input
+                className="fusebox__keyinput"
+                placeholder="Why this change"
+                value={decorNote}
+                onChange={(e) => setDecorNote(e.target.value)}
+              />
+            </Labelled>
+            <button
+              className="fusebox__keybtn fusebox__keybtn--primary"
+              disabled={decorBusy || !decorName.trim()}
+              onClick={saveDecor}
+            >
+              {decorBusy ? 'Working…' : 'Save as new version'}
+            </button>
+          </div>
+          {decorMsg && (
+            <div className={`fusebox__keynote ${decorMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
+              {decorMsg.text}
             </div>
           )}
 
