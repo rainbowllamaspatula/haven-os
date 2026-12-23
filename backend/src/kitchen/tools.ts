@@ -60,7 +60,8 @@ import {
 	type PortionInput,
 	type ReceiptLine,
 } from "./store";
-import { addOnce, shoppingListOf, syncList, type SyncResult } from "./shopping";
+import { LIST_AT_ONCE } from "../this-house";
+import { addAll, shoppingListOf, syncList, type SyncResult } from "./shopping";
 import { NO_HOME_ASSISTANT } from "../../../shared/kitchen-list";
 import { mondayOf } from "./rules";
 import { filled } from "../room-code";
@@ -578,12 +579,12 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 		blurb: "{user}'s live shopping list (the same list as Home Assistant's) — read it with reasons, or add a thing by hand.",
 		keywords: [...KITCHEN_KEYWORDS, "list", "shopping list", "buy", "need", "add", "grocery"],
 		description:
-			"The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever {they} looks.",
+			"The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + labels: put things on by hand, everything {they} asked for in one call — they're never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever {they} looks.",
 		input_schema: {
 			type: "object",
 			properties: {
 				action: { type: "string", enum: ["read", "add"] },
-				label: { type: "string" },
+				labels: { type: "array", items: { type: "string" }, description: "One for each thing to add." },
 			},
 		},
 		run: async (env, supabase, input) => {
@@ -594,12 +595,24 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			let note: Record<string, unknown> = {};
 			let s: SyncResult;
 			if (action === "add") {
-				const r = await addOnce(supabase, text(input.label), wanted(k), ha);
+				// One on its own may still come as `label`, the way it was before 23 Dec 2026.
+				const asked = [input.labels, input.label].flat().map(text).filter(Boolean);
+				const r = await addAll(supabase, asked, wanted(k), ha, LIST_AT_ONCE);
 				s = r.sync;
-				const why = r.already?.reason === "plan" ? " for the plan" : r.already?.reason === "staple" ? " as a staple running low" : "";
-				note = r.already
-					? { action: `nothing added: it's already on the list${why}`, label: r.already.label, for_more_than_one: `add it with the number, like "2 ${r.already.label.toLowerCase()}"` }
-					: { action: "added", label: r.row!.label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
+				const as = (reason: string) => (reason === "plan" ? " for the plan" : reason === "staple" ? " as a staple running low" : "");
+				const more = r.already.length ? { for_more_than_one: `add it with the number, like "2 ${r.already[0].label.toLowerCase()}"` } : {};
+				const missed = ha ? r.rows.filter((x) => !x.on_ha).map((x) => x.label) : [];
+				if (asked.length === 1)
+					note = r.already.length
+						? { action: `nothing added: it's already on the list${as(r.already[0].reason)}`, label: r.already[0].label, ...more }
+						: { action: "added", label: r.rows[0].label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
+				else
+					note = {
+						added: r.rows.map((x) => x.label),
+						...(r.already.length ? { already_on_the_list: r.already.map((x) => `${x.label}${as(x.reason)}`), ...more } : {}),
+						...(missed.length ? { not_in_home_assistant: missed } : {}),
+						...(r.left.length ? { not_added_yet: r.left, why: "that's as many as go on in one message. Say which are still to go on, and add them after the next one" } : {}),
+					};
 			} else s = await syncList(supabase, wanted(k), ha);
 			const open = s.rows.filter((r) => !r.done);
 			return JSON.stringify({

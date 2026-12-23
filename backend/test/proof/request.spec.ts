@@ -108,8 +108,9 @@ beforeAll(async () => {
 		// It remembers what's put on the list, as a real one would.
 		if (table === "kitchen_list" && method === "GET") return Response.json(state.list);
 		if (table === "kitchen_list" && method === "POST") {
-			state.list.push({ id: UUID, ...(JSON.parse(String(init?.body)) as object), done: false, created_at: at("02:10") });
-			return Response.json(state.list.at(-1));
+			const lines = [JSON.parse(String(init?.body)) as object].flat().map((l) => ({ id: UUID, ...l, done: false, created_at: at("02:10") }));
+			state.list.push(...lines);
+			return Response.json(lines);
 		}
 		if (table === "messages") {
 			if (method === "GET") return Response.json([...state.history].reverse().map((m, i) => ({ id: `row-${state.history.length - i}`, metadata: {}, ...m })));

@@ -484,7 +484,7 @@
 		},
 		{
 			"name": "kitchen_list",
-			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
+			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + labels: put things on by hand, everything Alex asked for in one call — they're never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -495,8 +495,12 @@
 							"add"
 						]
 					},
-					"label": {
-						"type": "string"
+					"labels": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "One for each thing to add."
 					}
 				}
 			},

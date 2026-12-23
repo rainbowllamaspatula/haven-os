@@ -24,6 +24,9 @@ export const OTHER_BRAINS = true as boolean;
 /** The key for a service that's neither Anthropic nor OpenRouter (brain/chat.ts). */
 export { keyForAddress as otherBrainKey } from "./service-key";
 
+/** How many things go on a Home Assistant shopping list in one go (kitchen/tools.ts). Each is a call of its own, and Cloudflare's free plan stops a message at 50 of them. */
+export const LIST_AT_ONCE = 6 as number;
+
 /** The button on the page Claude connects through. */
 export const LET_IN = "Open the door";
 
