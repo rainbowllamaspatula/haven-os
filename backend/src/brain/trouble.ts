@@ -65,7 +65,7 @@ function openRouterKind(status: number, body: string): Kind {
 	return "refused";
 }
 
-const NO_MODEL = /model[_ ]?not[_ ]?(found|exist)|not a valid model|(invalid|unknown)[_ ]model|\bmodel\b[^.{}]{0,120}\b(does not exist|not exist|not found|decommissioned|no longer)/i;
+const NO_MODEL = /model[_ ]?not[_ ]?(found|exist)|not a valid model|(invalid|unknown)[_ ]model|\bsupported (api )?model names?\b|\bmodel\b[^.{}]{0,120}\b(does not exist|not exist|not found|decommissioned|no longer)/i;
 
 function serviceKind(status: number, body: string): Kind {
 	// A web page, or being sent somewhere else: whatever lives there, it isn't a service like this.

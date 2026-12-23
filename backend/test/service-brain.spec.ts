@@ -313,6 +313,8 @@ describe("when it can't answer", () => {
 			[err(429, "You exceeded your current quota (insufficient_quota)"), "credit", "isn't enough credit"],
 			[err(404, "The model `x` does not exist or you do not have access to it."), "gone", "Sparrow doesn't have this model"],
 			[err(400, "Model Not Exist"), "gone", "Choose another"],
+			// Word for word what the real DeepSeek said, 23 Dec 2026. Its pages give the one above.
+			[err(400, "The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed made-up/never-was-a-model."), "gone", "Sparrow doesn't have this model"],
 			[no(404, "404 page not found"), "address", "Check the address"],
 			[no(404, "<!DOCTYPE html><title>Not found</title>"), "address", "Nothing at Sparrow's address answers like an AI service"],
 			[no(302, ""), "address", "Check the address"],
