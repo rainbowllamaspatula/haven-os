@@ -108,7 +108,7 @@
 .nb__meal--next { border-color: color-mix(in srgb, var(--teal) 55%, var(--bd)); background: color-mix(in srgb, var(--teal) 10%, var(--surface-2)); }
 .nb__mealhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
 .nb__label { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--tx3); }
-.nb__pill { padding: 1px 8px; border-radius: 9999px; font-size: 11px; font-weight: 500; background: var(--teal); color: var(--pure); }
+.nb__pill { padding: 1px 8px; border-radius: 9999px; font-size: 11px; font-weight: 500; background: var(--teal); color: var(--on-teal, var(--pure)); }
 .nb__mealname { margin: 0; font-size: 15px; color: var(--tx); }
 .nb__mealname--none { color: var(--tx2); }
 .nb__ideas { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--tx2); display: flex; flex-direction: column; gap: 2px; }

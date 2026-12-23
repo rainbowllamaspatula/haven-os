@@ -13,6 +13,9 @@
 .work-stub__icon, .work-stub__title { color: var(--dusk-text); }
 .work-stub__hint { color: color-mix(in srgb, var(--dusk-text) 72%, transparent); }
 
+/* By day this button is ember too, and wants the dark writing (look.css, --on-teal). */
+[data-decor-mode='light'] .kt__ate { color: var(--on-teal); }
+
 /* Three tiles in this house's ambient bar, not four. */
 @media (min-width: 880px) {
   .ambient__body { grid-template-columns: repeat(3, minmax(0, 1fr)); }

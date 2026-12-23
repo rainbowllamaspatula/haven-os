@@ -5,6 +5,7 @@ import { useState, useCallback, type ReactNode } from 'react';
 import { useRun, useOnLeave } from '../hooks';
 import { setDecorPreview, DECOR_CHANGED_EVENT } from '../decor';
 import { without } from '../without.ts';
+import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
 import { place } from '../../../shared/place';
 import { KEEPS_ITS_COLOURS } from '../this-house';
@@ -495,12 +496,13 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
         <>
           <div className="fusebox__seclabel">Theme</div>
           <div className="fusebox__saverow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Theme name (saving under a new name starts a new theme)"
-              value={decorName}
-              onChange={(e) => setDecorName(e.target.value)}
-            />
+            <Labelled as="Theme name (a new name starts a new theme)">
+              <input
+                className="fusebox__keyinput"
+                value={decorName}
+                onChange={(e) => setDecorName(e.target.value)}
+              />
+            </Labelled>
             <button
               className="fusebox__keybtn"
               onClick={() =>
@@ -630,12 +632,14 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
           ))}
 
           <div className="fusebox__saverow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Version note (optional — why this change)"
-              value={decorNote}
-              onChange={(e) => setDecorNote(e.target.value)}
-            />
+            <Labelled as="Note about this version (optional)">
+              <input
+                className="fusebox__keyinput"
+                placeholder="Why this change"
+                value={decorNote}
+                onChange={(e) => setDecorNote(e.target.value)}
+              />
+            </Labelled>
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
               disabled={decorBusy || !decorName.trim()}

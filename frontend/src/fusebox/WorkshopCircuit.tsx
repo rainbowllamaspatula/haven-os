@@ -4,6 +4,7 @@
  */
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useOnLeave } from '../hooks';
+import { Labelled } from './Labelled';
 import { fbFetch, useSavedCopies, type CircuitProps } from './shared';
 import { inFormWords, notionIdIn } from './notionIds';
 import { UnsavedMark } from './UnsavedMark';
@@ -285,21 +286,25 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                 return (
                   <div key={bi} className="fusebox__roster">
                     <div className="fusebox__memformrow fusebox__lightrow">
-                      <input
-                        className="fusebox__keyinput"
-                        placeholder="Block name (e.g. Assessments)"
-                        value={block.name}
-                        onChange={(e) => patchBlock(bi, (b) => ({ ...b, name: e.target.value }))}
-                      />
-                      <select
-                        className="fusebox__select"
-                        value={block.icon}
-                        onChange={(e) => patchBlock(bi, (b) => ({ ...b, icon: e.target.value }))}
-                      >
-                        {[...new Set([block.icon, ...BLOCK_ICONS])].map((ic) => (
-                          <option key={ic} value={ic}>{ic.replace('ti-', '')}</option>
-                        ))}
-                      </select>
+                      <Labelled as="Block name">
+                        <input
+                          className="fusebox__keyinput"
+                          placeholder="Assessments"
+                          value={block.name}
+                          onChange={(e) => patchBlock(bi, (b) => ({ ...b, name: e.target.value }))}
+                        />
+                      </Labelled>
+                      <Labelled as="Icon">
+                        <select
+                          className="fusebox__select"
+                          value={block.icon}
+                          onChange={(e) => patchBlock(bi, (b) => ({ ...b, icon: e.target.value }))}
+                        >
+                          {[...new Set([block.icon, ...BLOCK_ICONS])].map((ic) => (
+                            <option key={ic} value={ic}>{ic.replace('ti-', '')}</option>
+                          ))}
+                        </select>
+                      </Labelled>
                       <button
                         className="fusebox__keybtn"
                         onClick={() => setWsBlocks((bs) => bs && bs.filter((_, i) => i !== bi))}
@@ -319,22 +324,24 @@ export function WorkshopCircuit({ open, ready, onBack, rooms, mappings = true }:
                             <span className="fusebox__rosterarea" title={src.data_source_id}>
                               {dsTitle}
                             </span>
-                            <select
-                              className="fusebox__select"
-                              value={src.accent}
-                              onChange={(e) =>
-                                patchBlock(bi, (b) => ({
-                                  ...b,
-                                  sources: b.sources.map((s, i) =>
-                                    i === si ? { ...s, accent: e.target.value } : s,
-                                  ),
-                                }))
-                              }
-                            >
-                              {VDS_ACCENTS.map((a) => (
-                                <option key={a} value={a}>{a}</option>
-                              ))}
-                            </select>
+                            <Labelled as="Colour">
+                              <select
+                                className="fusebox__select"
+                                value={src.accent}
+                                onChange={(e) =>
+                                  patchBlock(bi, (b) => ({
+                                    ...b,
+                                    sources: b.sources.map((s, i) =>
+                                      i === si ? { ...s, accent: e.target.value } : s,
+                                    ),
+                                  }))
+                                }
+                              >
+                                {VDS_ACCENTS.map((a) => (
+                                  <option key={a} value={a}>{a}</option>
+                                ))}
+                              </select>
+                            </Labelled>
                             <span
                               className={`fusebox__accentdot fusebox__accentdot--${src.accent}`}
                               aria-hidden="true"

@@ -90,9 +90,9 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 3,
     icon: 'ti-brain',
     name: 'Memories',
-    blurb: 'The spine — browse, edit, archive, import.',
+    blurb: 'What your companion remembers. Add, change or delete anything.',
     title: 'Memories',
-    sub: 'The spine. Text edits re-embed or they do not save.',
+    sub: 'What your companion remembers. You can add, change or delete anything here.',
     show: ({ open, ready, onBack }) => <MemoriesCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {

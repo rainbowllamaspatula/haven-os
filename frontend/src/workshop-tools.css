@@ -117,7 +117,7 @@
   cursor: pointer;
 }
 .task__tick:disabled { opacity: 0.5; cursor: default; }
-.task__tick--on { background: var(--teal); border-color: var(--teal); }
+.task__tick--on { background: var(--teal); border-color: var(--teal); color: var(--on-teal, var(--tx)); }
 .task__tick i { font-size: 13px; }
 .task__due--overdue { color: var(--red); font-weight: 500; }
 .task__tag {

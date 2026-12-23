@@ -5,6 +5,7 @@
 import { useState, useCallback, type ReactNode } from 'react';
 import { useRun, useOnLeave } from '../hooks';
 import { useIdentity, IDENTITY_CHANGED_EVENT } from '../identity';
+import { Labelled } from './Labelled';
 import { fbFetch, useSavedCopies, type CircuitProps } from './shared';
 import { UnsavedMark } from './UnsavedMark';
 import { houseFormat } from '../../../shared/place';
@@ -344,6 +345,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
           <div className="fusebox__seclabel">Static core prompt</div>
           <textarea
             className="fusebox__editor"
+            aria-label="Static core prompt"
             value={promptDraft}
             spellCheck={false}
             onChange={(e) => setPromptDraft(e.target.value)}
@@ -359,12 +361,14 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
             </span>
           </div>
           <div className="fusebox__saverow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Version note (optional — why this change)"
-              value={draftNote}
-              onChange={(e) => setDraftNote(e.target.value)}
-            />
+            <Labelled as="Note about this version (optional)">
+              <input
+                className="fusebox__keyinput"
+                placeholder="Why this change"
+                value={draftNote}
+                onChange={(e) => setDraftNote(e.target.value)}
+              />
+            </Labelled>
             <UnsavedMark show={unsaved('prompt', promptDraft)} onDiscard={() => discard('prompt', setPromptDraft)} />
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
@@ -424,18 +428,21 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
 
           <div className="fusebox__seclabel">Voice</div>
           <div className="fusebox__voicerow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="ElevenLabs voice id"
-              value={voiceId}
-              onChange={(e) => setVoiceId(e.target.value)}
-            />
-            <input
-              className="fusebox__keyinput fusebox__voicemodel"
-              placeholder="Model id"
-              value={modelId}
-              onChange={(e) => setModelId(e.target.value)}
-            />
+            <Labelled as="ElevenLabs voice ID">
+              <input
+                className="fusebox__keyinput"
+                value={voiceId}
+                onChange={(e) => setVoiceId(e.target.value)}
+              />
+            </Labelled>
+            <Labelled as="ElevenLabs model ID">
+              <input
+                className="fusebox__keyinput fusebox__voicemodel"
+                placeholder="like eleven_v3"
+                value={modelId}
+                onChange={(e) => setModelId(e.target.value)}
+              />
+            </Labelled>
             <UnsavedMark
               show={unsaved('voiceId', voiceId) || unsaved('modelId', modelId)}
               onDiscard={() => {
@@ -471,66 +478,77 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
             no deploy.
           </div>
           <div className="fusebox__voicerow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="House name"
-              value={profileDraft.house_name}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, house_name: e.target.value }))
-              }
-            />
-            <input
-              className="fusebox__keyinput"
-              placeholder="Companion's name"
-              value={profileDraft.companion_name}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, companion_name: e.target.value }))
-              }
-            />
-            <input
-              className="fusebox__keyinput"
-              placeholder="Your name"
-              value={profileDraft.user_name}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, user_name: e.target.value }))
-              }
-            />
+            <Labelled as="House's name">
+              <input
+                className="fusebox__keyinput"
+                value={profileDraft.house_name}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, house_name: e.target.value }))
+                }
+              />
+            </Labelled>
+            <Labelled as="Companion's name">
+              <input
+                className="fusebox__keyinput"
+                value={profileDraft.companion_name}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, companion_name: e.target.value }))
+                }
+              />
+            </Labelled>
+            <Labelled as="Your name">
+              <input
+                className="fusebox__keyinput"
+                value={profileDraft.user_name}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, user_name: e.target.value }))
+                }
+              />
+            </Labelled>
           </div>
           <div className="fusebox__voicerow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="How dates are written (en-GB)"
-              value={profileDraft.locale}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, locale: e.target.value }))
-              }
-            />
-            <input
-              className="fusebox__keyinput"
-              placeholder="Currency (GBP)"
-              value={profileDraft.currency}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, currency: e.target.value }))
-              }
-            />
+            <Labelled as="How dates are written">
+              <input
+                className="fusebox__keyinput"
+                placeholder="like en-GB"
+                value={profileDraft.locale}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, locale: e.target.value }))
+                }
+              />
+            </Labelled>
+            <Labelled as="Currency">
+              <input
+                className="fusebox__keyinput"
+                placeholder="like GBP"
+                value={profileDraft.currency}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, currency: e.target.value }))
+                }
+              />
+            </Labelled>
           </div>
           <div className="fusebox__voicerow">
-            <input
-              className="fusebox__keyinput"
-              placeholder="Relationship word (husband, companion…)"
-              value={profileDraft.companion_role}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, companion_role: e.target.value }))
-              }
-            />
-            <input
-              className="fusebox__keyinput"
-              placeholder="Timezone (Europe/London)"
-              value={profileDraft.timezone}
-              onChange={(e) =>
-                setProfileDraft((d) => ({ ...d, timezone: e.target.value }))
-              }
-            />
+            <Labelled as="What your companion is to you">
+              <input
+                className="fusebox__keyinput"
+                placeholder="husband, companion…"
+                value={profileDraft.companion_role}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, companion_role: e.target.value }))
+                }
+              />
+            </Labelled>
+            <Labelled as="Time zone">
+              <input
+                className="fusebox__keyinput"
+                placeholder="like Europe/London"
+                value={profileDraft.timezone}
+                onChange={(e) =>
+                  setProfileDraft((d) => ({ ...d, timezone: e.target.value }))
+                }
+              />
+            </Labelled>
             <UnsavedMark show={unsaved('profile', profileDraft)} onDiscard={() => discard('profile', setProfileDraft)} />
             <button
               className="fusebox__keybtn fusebox__keybtn--primary"
@@ -561,6 +579,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
             <div className="fusebox__voicerow">
               <select
                 className="fusebox__select"
+                aria-label="Where the house opens"
                 value={landing}
                 onChange={(e) => void saveLanding(e.target.value)}
               >
@@ -593,6 +612,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
                 <div className="fusebox__voicerow">
                   <select
                     className="fusebox__select"
+                    aria-label={`Which Claude ${said.he} thinks with`}
                     value={brainModel}
                     onChange={(e) => void saveBrainModel(e.target.value)}
                   >
