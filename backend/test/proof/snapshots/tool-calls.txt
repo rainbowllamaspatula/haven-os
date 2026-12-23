@@ -42,7 +42,7 @@ ha_vacuum_start {}
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
       POST ha-mcp.test/ {"jsonrpc":"2.0","id":11,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
 kitchen_list {}
-    → {"for_the_plan":[],"staples_running_low":[],"added_by_hand":[],"home_assistant":"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
+    → {"on_the_list":{"for_the_plan":[],"staples_running_low":[],"added_by_hand":[]},"home_assistant":"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here."}
       GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
       GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
       GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
@@ -121,7 +121,7 @@ noticeboard_pin {"body":"x"}
     → error: Tool "noticeboard_pin" failed: The note couldn't be pinned: JSON object requested, multiple (or no) rows returned
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
-      PATCH db.test/rest/v1/noticeboard_notes?unpinned_at=is.null {"unpinned_at":"2026-12-13T14:10:00.000Z"}
+      PATCH db.test/rest/v1/noticeboard_notes?unpinned_at=is.null&select=body {"unpinned_at":"2026-12-13T14:10:00.000Z"}
       POST db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at {"body":"x","author":"vosjay","pinned_at":"2026-12-13T14:10:00.000Z"}
 notion_create_page {}
     → error: Tool "notion_create_page" failed: Pass exactly one parent: parent_page_id OR parent_data_source_id.
@@ -157,6 +157,7 @@ search_tools {"need":"x"}
     → error: No tool matches "x" — that capability isn't built yet. Answer with what you already know, and say plainly if something's out of reach.
 send_voice_note {"content":"x"}
     → error: The voice note was NOT sent — the render pipeline failed (render pass 503: not here). Nothing landed in the thread. Tell Alex plainly; do not claim a voice note was sent.
+      GET db.test/rest/v1/preferences?select=key,value&key=in.(brain.model,brain.provider)
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
       GET db.test/rest/v1/preferences?select=value&key=eq.identity.profile
       GET db.test/rest/v1/preferences?select=value&key=eq.identity.voice

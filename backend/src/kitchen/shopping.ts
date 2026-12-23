@@ -254,27 +254,92 @@ export async function syncList(supabase: SupabaseClient, wanted: WantedLine[], h
 	};
 }
 
-/** A hand-added line: on the Kitchen's list and onto HA. Never auto-removed. */
-export async function addHand(supabase: SupabaseClient, label: string, ha: HaList | null) {
-	const l = label.trim().slice(0, 120);
-	if (!l) throw new Error("What should go on the list?");
+/** "Oat  milk " and "oat milk" are the same thing to buy. */
+const sameThing = (a: string, b: string) => key(a).replace(/\s+/g, " ") === key(b).replace(/\s+/g, " ");
+
+export type AddResult = {
+	/** The list as it was found, brought in step first: a line ticked in HA isn't on it any more. */
+	sync: SyncResult;
+	/** It was there already, so nothing was added: the line as it stands. */
+	already: { label: string; reason: string } | null;
+	row: ListRow | null;
+	ha_ok: boolean;
+	ha_error: string | null;
+};
+
+export type AddAllResult = {
+	sync: SyncResult;
+	/** What went on, in the order asked for. */
+	rows: ListRow[];
+	/** What was there already, so wasn't added. */
+	already: { label: string; reason: string }[];
+	/** More than this house puts on in one go (LIST_AT_ONCE): these aren't on. */
+	left: string[];
+	ha_ok: boolean;
+	ha_error: string | null;
+};
+
+/**
+ * Put several things on by hand, each once. The list is brought in step once for all of them: one at a
+ * time, two things in one message took 57 outside calls, and Cloudflare's free plan stops at 50 (23 Dec 2026).
+ * `most` only counts with Home Assistant, which has to be told about each thing separately.
+ */
+export async function addAll(supabase: SupabaseClient, labels: string[], want: WantedLine[], ha: HaList | null, most = Infinity): Promise<AddAllResult> {
+	const asked = labels.map((l) => l.trim()).filter((l, i, all) => l && all.findIndex((x) => sameThing(x, l)) === i);
+	if (!asked.length) throw new Error("What should go on the list?");
+	const sync = await syncList(supabase, want, ha);
+	const already: AddAllResult["already"] = [];
+	const missing: string[] = [];
+	for (const label of asked) {
+		const there = sync.rows.find((r) => !r.done && sameThing(r.label, label));
+		const theirs = there ? null : sync.ha_only.find((l) => sameThing(l, label));
+		if (there || theirs) already.push({ label: there?.label ?? theirs!, reason: there?.reason ?? "hand" });
+		else missing.push(label);
+	}
+	const now = ha ? missing.slice(0, most) : missing;
+	const left = missing.slice(now.length);
+	if (!now.length) return { sync, rows: [], already, left, ha_ok: true, ha_error: null };
+	const r = await addHands(supabase, now, ha);
+	sync.rows.push(...r.rows);
+	if (!r.ha_ok) Object.assign(sync, { ha_ok: false, ha_error: r.ha_error });
+	return { sync, already, left, ...r };
+}
+
+/** Put a thing on by hand, once. The same thing twice is one line, whoever asks (20 Dec 2026: the double oat milk). */
+export async function addOnce(supabase: SupabaseClient, label: string, want: WantedLine[], ha: HaList | null): Promise<AddResult> {
+	const { sync, rows, already, ha_ok, ha_error } = await addAll(supabase, [label], want, ha);
+	return { sync, already: already[0] ?? null, row: rows[0] ?? null, ha_ok, ha_error };
+}
+
+/** Hand-added lines: onto HA, and on the Kitchen's list in one write. Never auto-removed. */
+async function addHands(supabase: SupabaseClient, labels: string[], ha: HaList | null) {
 	let haError: string | null = null;
-	let onHa = false;
-	if (ha) {
-		try {
-			await ha.add(l);
-			onHa = true;
-		} catch (e) {
-			haError = (e as Error).message;
+	const lines: { item_id: null; label: string; reason: "hand"; detail: string; on_ha: boolean }[] = [];
+	for (const label of labels.map((l) => l.trim().slice(0, 120))) {
+		let onHa = false;
+		if (ha) {
+			try {
+				await ha.add(label);
+				onHa = true;
+			} catch (e) {
+				haError ??= (e as Error).message;
+			}
 		}
+		lines.push({ item_id: null, label, reason: "hand", detail: "", on_ha: onHa });
 	}
 	const { data, error } = await supabase
 		.from("kitchen_list")
-		.insert({ item_id: null, label: l, reason: "hand", detail: "", on_ha: onHa })
-		.select("id, item_id, label, reason, detail, ha_uid, on_ha, done, created_at")
-		.single();
+		.insert(lines)
+		.select("id, item_id, label, reason, detail, ha_uid, on_ha, done, created_at");
 	if (error) throw new Error(`The Kitchen couldn't add to the list: ${error.message}`);
-	return { row: data as ListRow, ha_ok: haError === null, ha_error: haError };
+	return { rows: (data ?? []) as ListRow[], ha_ok: haError === null, ha_error: haError };
+}
+
+/** A hand-added line: on the Kitchen's list and onto HA. Never auto-removed. */
+export async function addHand(supabase: SupabaseClient, label: string, ha: HaList | null) {
+	if (!label.trim()) throw new Error("What should go on the list?");
+	const { rows, ha_ok, ha_error } = await addHands(supabase, [label], ha);
+	return { row: rows[0], ha_ok, ha_error };
 }
 
 /**

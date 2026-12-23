@@ -23,6 +23,7 @@ function house(good: Record<string, boolean> = {}) {
 		if (url.host !== "db.test") {
 			asked.push(`${url.host} ${req.headers.get("x-api-key") ?? req.headers.get("xi-api-key") ?? req.headers.get("Authorization")}`);
 			if (url.host === "api.elevenlabs.io" && good["api.elevenlabs.io"]) return Response.json({ voices: [{ voice_id: "v1", name: "Wren" }] });
+			if (url.host === "api.anthropic.com" && good[url.host]) return Response.json({ data: [{ id: "claude-opus-5-5", display_name: "Claude Opus 5.5" }, { id: "claude-sonnet-4-6", display_name: "Claude Sonnet 4.6" }] });
 			return good[url.host] ? Response.json({ results: [], data: [] }) : Response.json({}, { status: 401 });
 		}
 		const table = url.pathname.replace("/rest/v1/", "");
@@ -72,25 +73,29 @@ async function owner(h: ReturnType<typeof house>) {
 	expect((await ask("owner", { session_secret: SECRET })).ok).toBe(true);
 	return ask;
 }
+/** The usual choice: Anthropic's key, and the usual Claude. */
+async function onAnthropic(ask: Awaited<ReturnType<typeof owner>>, key = "k") {
+	expect((await ask("brain/key", { service: "anthropic", key })).ok).toBe(true);
+	expect((await ask("brain/choose", { service: "anthropic" })).ok).toBe(true);
+	return ask("status");
+}
 const WHO = { house_name: "Lantern House", companion_name: "Robin", user_name: "Alex", timezone: "Europe/London", static_prompt: "You are Robin." };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("which keys a house asks for", () => {
 	const ids = (rooms: string[], extras: string[] = []) => asksFor(rooms, extras).map((a) => a.id);
-	it("is Anthropic's and no other, for a house with only the Front Room", () => {
-		expect(asksFor([], [])).toEqual([{ id: "ANTHROPIC_API_KEY", keys: ["ANTHROPIC_API_KEY"], rooms: [], must: true }]);
-		expect(ids(["noticeboard", "kitchen", "wardrobe"])).toEqual(["ANTHROPIC_API_KEY"]);
+	it("is none, for a house with only the Front Room: what the companion thinks with is a choice of its own", () => {
+		expect(asksFor([], [])).toEqual([]);
+		expect(ids(["noticeboard", "kitchen", "wardrobe"])).toEqual([]);
 	});
 	it("is every key there is, when they choose everything", () => {
 		const all = asksFor(ROOMS, ["memory", "voice"]);
-		expect(all.flatMap((a) => a.keys).sort()).toEqual(["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "GETIMG_API_KEY", "HA_MCP_URL", "HA_TOKEN", "NOTION_TOKEN", "OPENROUTER_API_KEY"]);
-		expect(all[0].id).toBe("ANTHROPIC_API_KEY");
-		expect(all.filter((a) => a.must).map((a) => a.id)).toEqual(["ANTHROPIC_API_KEY"]);
+		expect(all.flatMap((a) => a.keys).sort()).toEqual(["ELEVENLABS_API_KEY", "GETIMG_API_KEY", "HA_MCP_URL", "HA_TOKEN", "NOTION_TOKEN", "OPENROUTER_API_KEY"]);
 	});
 	it("asks once for a key, and for an address and its token together", () => {
-		expect(asksFor(["workshop"], [])[1]).toMatchObject({ keys: ["NOTION_TOKEN"], rooms: ["workshop"] });
-		expect(asksFor(["hearth"], [])[1]).toMatchObject({ keys: ["HA_MCP_URL", "HA_TOKEN"], rooms: ["hearth"] });
+		expect(asksFor(["workshop"], [])[0]).toMatchObject({ keys: ["NOTION_TOKEN"], rooms: ["workshop"] });
+		expect(asksFor(["hearth"], [])[0]).toMatchObject({ keys: ["HA_MCP_URL", "HA_TOKEN"], rooms: ["hearth"] });
 	});
 });
 
@@ -104,12 +109,13 @@ describe("a house being set up", () => {
 		expect(await at()).toBe("rooms");
 
 		const rooms = await ask("rooms", { rooms: ["workshop", "gallery", "the-moon"], extras: ["voice", "wings"] });
-		expect(rooms).toMatchObject({ at: "keys", rooms: ["workshop", "gallery"], extras: ["voice"] });
+		expect(rooms).toMatchObject({ at: "brain", thinks: false, rooms: ["workshop", "gallery"], extras: ["voice"] });
 		expect([...h.rooms].sort()).toEqual(["front_room", "gallery", "workshop"]);
-		expect((rooms.asks as { id: string }[]).map((a) => a.id)).toEqual(["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "NOTION_TOKEN", "GETIMG_API_KEY"]);
+		expect((rooms.asks as { id: string }[]).map((a) => a.id)).toEqual(["ELEVENLABS_API_KEY", "NOTION_TOKEN", "GETIMG_API_KEY"]);
 
-		expect((await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: " sk-ant-made-up \n" } })).at).toBe("keys");
+		expect(await onAnthropic(ask, " sk-ant-made-up \n")).toMatchObject({ at: "keys", thinks: true });
 		expect(h.asked.at(-1)).toBe("api.anthropic.com sk-ant-made-up");
+		expect(h.prefs.get("brain.model")).toBe("claude-sonnet-4-6");
 		await ask("keys", { id: "ELEVENLABS_API_KEY", values: { ELEVENLABS_API_KEY: "el" } });
 		await ask("keys", { id: "NOTION_TOKEN", values: { NOTION_TOKEN: "ntn" } });
 		expect((await ask("later", { id: "GETIMG_API_KEY" })).at).toBe("notion");
@@ -142,23 +148,24 @@ describe("a house being set up", () => {
 		const ask = await owner(h);
 		await ask("password", { password: "a-good-password" });
 		await ask("rooms", { rooms: [], extras: [] });
-		const said = await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "wrong" } });
-		expect(said).toMatchObject({ status: 400, ok: false, error: expect.stringMatching(/Anthropic didn't accept that key/) });
+		for (const [service, who] of [["anthropic", "Anthropic"], ["openrouter", "OpenRouter"]]) {
+			expect(await ask("brain/key", { service, key: "wrong" })).toMatchObject({ status: 400, ok: false, error: `${who} didn't accept that key. Copy it again, all of it, or make a new one.` });
+		}
 		expect([...h.prefs.keys()]).toEqual(["setup.progress"]);
-		expect((await ask("status")).at).toBe("keys");
+		expect((await ask("status")).at).toBe("brain");
 		h.good["api.anthropic.com"] = true;
-		expect(await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "right" } })).toMatchObject({ ok: true, detail: "Anthropic accepted the key.", at: "names" });
+		expect(await onAnthropic(ask, "right")).toMatchObject({ at: "names" });
 	});
 
-	it("won't put off the key it can't open without, or take one nothing needs", async () => {
+	it("can't open with nothing to think with, and won't take a key nothing needs", async () => {
 		const h = house({ "api.getimg.ai": true });
 		const ask = await owner(h);
 		await ask("password", { password: "a-good-password" });
 		await ask("rooms", { rooms: [] });
 		expect((await ask("later", { id: "ANTHROPIC_API_KEY" })).status).toBe(400);
 		expect((await ask("keys", { id: "GETIMG_API_KEY", values: { GETIMG_API_KEY: "x" } })).status).toBe(400);
-		expect((await ask("keys", { id: "ANTHROPIC_API_KEY", values: {} })).error).toBe("Paste the key first.");
-		expect((await ask("finish", WHO)).error).toMatch(/can't open without its Anthropic key/);
+		expect((await ask("brain/key", { service: "anthropic", key: " " })).error).toBe("Paste the key first.");
+		expect((await ask("finish", WHO)).error).toMatch(/nothing to think with/);
 		expect(h.asked).toEqual([]);
 	});
 
@@ -167,12 +174,12 @@ describe("a house being set up", () => {
 		const ask = await owner(h);
 		await ask("password", { password: "a-good-password" });
 		await ask("rooms", { rooms: ["gallery", "kitchen"] });
-		await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "k" } });
+		await onAnthropic(ask);
 		expect((await ask("later", { id: "GETIMG_API_KEY" })).at).toBe("names");
 		const again = await ask("rooms", { rooms: ["gallery"] });
 		expect(again).toMatchObject({ at: "keys", rooms: ["gallery"] });
 		expect(h.prefs.get("house.rooms_taken_out")).toContain("kitchen");
-		expect((again.asks as { id: string; done: boolean; later: boolean }[]).map((a) => [a.id, a.done, a.later])).toEqual([["ANTHROPIC_API_KEY", true, false], ["GETIMG_API_KEY", false, false]]);
+		expect((again.asks as { id: string; done: boolean; later: boolean }[]).map((a) => [a.id, a.done, a.later])).toEqual([["GETIMG_API_KEY", false, false]]);
 	});
 
 	it("can't be finished before its steps, and says what's missing", async () => {
@@ -182,7 +189,7 @@ describe("a house being set up", () => {
 		expect((await ask("password", { password: "short" })).error).toMatch(/at least 8/);
 		await ask("password", { password: "a-good-password" });
 		await ask("rooms", { rooms: [] });
-		await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "k" } });
+		await onAnthropic(ask);
 		expect((await ask("finish", { ...WHO, static_prompt: " " })).error).toMatch(/who your companion is/);
 		expect((await ask("finish", { ...WHO, companion_name: "" })).status).toBe(400);
 		expect(await setupRequired(h.env, await client(h.env))).toBe(true);
@@ -194,8 +201,8 @@ describe("a house being set up", () => {
 		await ask("password", { password: "a-good-password" });
 		const before = JSON.stringify([...h.prefs]);
 		expect(await ask("status", undefined, "")).toEqual({ status: 200, ok: true, setup_required: true, owner: false });
-		for (const what of ["password", "rooms", "keys", "later", "notion/done", "notion/save", "finish"]) expect((await ask(what, { password: "another-password", rooms: [], id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "x" }, ...WHO }, "haven_owner=1.2")).status, what).toBe(403);
-		for (const what of ["voices", "notion", "notion/databases"]) expect((await ask(what, undefined, "")).status, what).toBe(403);
+		for (const what of ["password", "rooms", "keys", "later", "notion/done", "notion/save", "brain/key", "brain/choose", "brain/models", "finish"]) expect((await ask(what, { password: "another-password", rooms: [], id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "x" }, ...WHO }, "haven_owner=1.2")).status, what).toBe(403);
+		for (const what of ["voices", "notion", "notion/databases", "brain", "brain/anthropic", "brain/openrouter"]) expect((await ask(what, undefined, "")).status, what).toBe(403);
 		expect((await ask("owner", { session_secret: "a-guess" }, "")).status).toBe(403);
 		expect(JSON.stringify([...h.prefs])).toBe(before);
 	});
@@ -204,6 +211,7 @@ describe("a house being set up", () => {
 		const ask = await owner(house());
 		expect((await ask("complete", {})).status).toBe(0);
 		expect((await ask("notion/everything", {})).status).toBe(0);
+		expect((await ask("brain/everything", {})).status).toBe(0);
 	});
 });
 
@@ -226,7 +234,7 @@ describe("keys that wait in the Fuse Box", () => {
 		const ask = await owner(h);
 		await ask("password", { password: "a-front-door-key" });
 		await ask("rooms", { rooms: ["gallery"], extras: ["voice"] });
-		await ask("keys", { id: "ANTHROPIC_API_KEY", values: { ANTHROPIC_API_KEY: "sk-good" } });
+		await onAnthropic(ask, "sk-good");
 		await ask("later", { id: "ELEVENLABS_API_KEY" });
 		await ask("later", { id: "GETIMG_API_KEY" });
 		expect(await ask("finish", WHO)).toMatchObject({ ok: true });
@@ -248,9 +256,17 @@ describe("keys that wait in the Fuse Box", () => {
 		h.prefs.set("keys.health.ANTHROPIC_API_KEY", { ok: true, tested_at: "2026-12-19T00:00:00Z" });
 		expect(ids(await page())).toEqual([]);
 		h.rooms.add("hearth");
-		expect((await page()).waiting).toEqual([{ id: "HA_MCP_URL", keys: ["HA_MCP_URL", "HA_TOKEN"], rooms: ["hearth"], must: false }]);
+		expect((await page()).waiting).toEqual([{ id: "HA_MCP_URL", keys: ["HA_MCP_URL", "HA_TOKEN"], rooms: ["hearth"] }]);
 		h.prefs.set("house.rooms_taken_out", ["hearth"]);
 		expect(ids(await page())).toEqual([]);
+	});
+	it("Anthropic's waits only for a house that thinks with it", async () => {
+		const h = house();
+		expect(ids(await keysPage(h)())).toEqual(["ANTHROPIC_API_KEY"]);
+		for (const service of ["openrouter", "other"]) {
+			h.prefs.set("brain.provider", { service });
+			expect(ids(await keysPage(h)())).toEqual([]);
+		}
 	});
 	it("a key that's in and failing isn't waiting: the list under it says so", async () => {
 		const h = house();

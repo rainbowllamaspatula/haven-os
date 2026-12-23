@@ -40,6 +40,8 @@ import {
 	findItem,
 	findRecipe,
 	itemViews,
+	kitchenChanged,
+	kitchenOnce,
 	loadKitchen,
 	logMeal,
 	nextMeal,
@@ -60,7 +62,8 @@ import {
 	type PortionInput,
 	type ReceiptLine,
 } from "./store";
-import { addHand, shoppingListOf, syncList } from "./shopping";
+import { LIST_AT_ONCE } from "../this-house";
+import { addAll, shoppingListOf, syncList, type SyncResult } from "./shopping";
 import { NO_HOME_ASSISTANT } from "../../../shared/kitchen-list";
 import { mondayOf } from "./rules";
 import { filled } from "../room-code";
@@ -150,7 +153,7 @@ const pickSlot = (v: unknown, allowed: readonly string[]): string => {
 	return s;
 };
 
-export const KITCHEN_TOOLS: KitchenTool[] = [
+const TOOLS: KitchenTool[] = [
 	// ── Reading ──────────────────────────────────────────────────────────────
 	{
 		name: "kitchen_today",
@@ -161,7 +164,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			HOUSE,
 		input_schema: { type: "object", properties: {} },
 		run: async (_env, supabase) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const next = nextMeal(k);
 			const list = await readList(supabase);
 			return JSON.stringify({
@@ -208,7 +211,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 				max_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
 			};
 			const exclude = Array.isArray(input.exclude) ? input.exclude.map(String) : [];
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const ideas = suggestFor(k, slot, filter, exclude);
 			return JSON.stringify({
 				slot,
@@ -234,7 +237,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			},
 		},
 		run: async (_env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const views = itemViews(k);
 			const line = (v: (typeof views)[number]) => ({
 				item: v.name,
@@ -282,7 +285,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			},
 		},
 		run: async (_env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			if (text(input.recipe)) {
 				const r = findRecipe(k, text(input.recipe), true);
 				return JSON.stringify(recipeDetail(k, r));
@@ -578,35 +581,76 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 		blurb: "{user}'s live shopping list (the same list as Home Assistant's) — read it with reasons, or add a thing by hand.",
 		keywords: [...KITCHEN_KEYWORDS, "list", "shopping list", "buy", "need", "add", "grocery"],
 		description:
-			"The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever {they} looks.",
+			"The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + labels: put things on by hand, everything {they} asked for in one call — they're never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever {they} looks.",
 		input_schema: {
 			type: "object",
 			properties: {
 				action: { type: "string", enum: ["read", "add"] },
-				label: { type: "string" },
+				labels: { type: "array", items: { type: "string" }, description: "One for each thing to add." },
 			},
 		},
 		run: async (env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const ha = await shoppingListOf(env, k.settings.ha_list);
 			const action = text(input.action).toLowerCase() || "read";
+			if (action !== "read" && action !== "add") throw new Error("action is read or add.");
 			let note: Record<string, unknown> = {};
+			let s: SyncResult;
 			if (action === "add") {
-				const r = await addHand(supabase, text(input.label), ha);
-				note = { action: "added", label: r.row.label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
-			} else if (action !== "read") throw new Error("action is read or add.");
-			const s = await syncList(supabase, wanted(k), ha);
+				// One on its own may still come as `label`, the way it was before 23 Dec 2026.
+				const asked = [input.labels, input.label].flat().map(text).filter(Boolean);
+				const r = await addAll(supabase, asked, wanted(k), ha, LIST_AT_ONCE);
+				s = r.sync;
+				const as = (reason: string) => (reason === "plan" ? " for the plan" : reason === "staple" ? " as a staple running low" : "");
+				const more = r.already.length ? { for_more_than_one: `add it with the number, like "2 ${r.already[0].label.toLowerCase()}"` } : {};
+				const missed = ha ? r.rows.filter((x) => !x.on_ha).map((x) => x.label) : [];
+				if (asked.length === 1)
+					note = r.already.length
+						? { action: `nothing added: it's already on the list${as(r.already[0].reason)}`, label: r.already[0].label, ...more }
+						: { action: "added", label: r.rows[0].label, ...(ha ? { home_assistant: r.ha_ok ? "added" : `NOT added — ${r.ha_error}` } : {}) };
+				else
+					note = {
+						added: r.rows.map((x) => x.label),
+						...(r.already.length ? { already_on_the_list: r.already.map((x) => `${x.label}${as(x.reason)}`), ...more } : {}),
+						...(missed.length ? { not_in_home_assistant: missed } : {}),
+						...(r.left.length ? { not_added_yet: r.left, why: "that's as many as go on in one message. Say which are still to go on, and add them after the next one" } : {}),
+					};
+			} else s = await syncList(supabase, wanted(k), ha);
 			const open = s.rows.filter((r) => !r.done);
 			return JSON.stringify({
 				...note,
-				for_the_plan: open.filter((r) => r.reason === "plan").map((r) => ({ label: r.label, why: r.detail })),
-				staples_running_low: open.filter((r) => r.reason === "staple").map((r) => ({ label: r.label, why: r.detail })),
-				added_by_hand: [...open.filter((r) => r.reason === "hand").map((r) => r.label), ...s.ha_only],
+				// Said in so many words: "staples_running_low" by itself read as a warning, and he
+				// told her he couldn't confirm the cheese was on the list, when it was (20 Dec 2026).
+				on_the_list: {
+					for_the_plan: open.filter((r) => r.reason === "plan").map((r) => ({ label: r.label, why: r.detail })),
+					staples_running_low: open.filter((r) => r.reason === "staple").map((r) => ({ label: r.label, why: r.detail })),
+					added_by_hand: [...open.filter((r) => r.reason === "hand").map((r) => r.label), ...s.ha_only],
+				},
 				...(ha ? { home_assistant: s.ha_ok ? "in step" : `NOT in step — ${s.ha_error}` } : {}),
 			});
 		},
 	},
 ];
+
+/** These only look (or, for the list, change nothing that kitchenOnce holds), so they share one reading of the Kitchen. */
+const LOOKS = new Set(["kitchen_today", "kitchen_suggest", "kitchen_pantry", "kitchen_recipes", "kitchen_list"]);
+
+/** Any other may have changed it, even one that failed partway: the next look reads it again. */
+export const KITCHEN_TOOLS: KitchenTool[] = TOOLS.map((t) =>
+	LOOKS.has(t.name)
+		? t
+		: {
+				...t,
+				run: async (env, supabase, input, door) => {
+					try {
+						return await t.run(env, supabase, input, door);
+					} finally {
+						kitchenChanged(supabase);
+					}
+				},
+			},
+);
+
 
 /** An idea as Jay reads it: the energy and the rough time, in words. */
 function ideaLine(s: ReturnType<typeof suggestFor>[number]) {

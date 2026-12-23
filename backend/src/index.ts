@@ -19,10 +19,14 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { fetchStreaming, isSpaFallbackForAsset } from "./http";
+import { isSpaFallbackForAsset } from "./http";
+import { brainOf } from "./brain/choice";
+import { think, turnedDown } from "./brain/door";
+import { BrainTrouble } from "./brain/trouble";
+import type { Block, BrainMessage, Usage } from "./brain/shapes";
 import { BRAIN_MAX_OUTPUT_TOKENS } from "./brain-limits";
 import { buildSystemPrompt, type SystemPrompt } from "./prompt";
-import { dayDivider, dayKey, parseTimestamp } from "./time-awareness";
+import { clockTime, dayDivider, dayKey, momentOf, parseTimestamp } from "./time-awareness";
 import { RETRIEVAL_CONFIG } from "./retrieval";
 import { uncaughtResponse } from "./uncaught";
 import { RID_PARAM, once, requestIdOf, supabaseRequestIds } from "./request-ids";
@@ -31,21 +35,25 @@ import {
 	searchTools,
 	shortlistMessage,
 	noMatchMessage,
+	isMaker,
+	isPrivate,
 	residentDefinitions,
 	buildToolContext,
 	resolveDefinitions,
-	type ToolDefinition,
 	type ToolExtras,
 } from "./tools";
 import { handleMcp, handleOAuth } from "./mcp-server";
 import {
 	getOrCreateActiveConversation,
 	loadActiveConversationMessages,
-	loadRecentMessages,
+	loadWindow,
 	saveMessage,
+	setMessageMetadata,
 	touchConversation,
 	type PhotoAttachment,
+	type Remembered,
 } from "./persistence";
+import { GOES_BACK_FURTHER, RECORD, WHAT_THE_NOTES_ARE_FOR, foundRecord, hasRecords, heldMessage, keyOf, madeLately, noRecordLine, recordOf, replay, usedTools, wordsOnly, type Did, type Made, type Round } from "./tool-record";
 import { sessionStatus, sessionCookie, loginPage } from "./auth";
 import { checkHousePassword, setupRequired } from "./setup";
 import { fuseboxStatus, fuseboxCookie, FUSEBOX_TTL_MS } from "./fusebox";
@@ -53,7 +61,6 @@ import { resolveDecor, decorCss, loadActiveDecor, injectDecor } from "./decor";
 import { getSecret, withSecretScope } from "./secrets";
 import { knowThePlace } from "./house-place";
 import { loadIdentityProfile } from "./identity";
-import { DEFAULT_BRAIN_MODEL, brainModel } from "./brain-model";
 import { sandboxRefusal } from "./sandbox";
 import { handleFuseBox } from "./routes/fusebox";
 import { HOUSE } from "./rooms";
@@ -87,7 +94,7 @@ type ClientMessage = {
 	text: string;
 	photos?: PhotoAttachment[];
 	created_at?: string;
-};
+} & Remembered;
 
 // DEV ONLY. Production owns the thread in Supabase (see /api/message). The local
 // sandbox keeps persistence off, so this module-scope array stands in as the
@@ -134,6 +141,13 @@ type PendingImageBlock = { type: "image_pending"; key: string };
 // of history is ever undated. The marker lives INSIDE that message's content
 // (never a message of its own, so user/assistant alternation is untouched) and
 // only in what's sent to the model: stored messages are never modified.
+//
+// What he did (tool-record.ts): a reply saved with a record opens out into the
+// tools he used and what came back, as Claude saw it at the time. The newest
+// few keep their whole results and the rest are lines. While any reply in the
+// window was saved before there were records, the window's first message says
+// so, because there a missing record isn't proof of anything. It says so too
+// when the conversation goes back further than the window.
 export function toAnthropicMessages(
 	history: ClientMessage[],
 	limit: number,
@@ -177,7 +191,7 @@ export function toAnthropicMessages(
 		}
 	}
 
-	return windowedHistory.map((m, i) => {
+	const bare = windowedHistory.map((m, i): BrainMessage => {
 		const role = m.from === "elle" ? ("user" as const) : ("assistant" as const);
 		const divider = dividers[i];
 		const photos = m.photos ?? [];
@@ -201,6 +215,32 @@ export function toAnthropicMessages(
 		];
 		return { role, content };
 	});
+
+	// Which replies still show whole results: the newest that used tools.
+	const full = new Set<number>();
+	for (let i = windowedHistory.length - 1; i >= 0 && full.size < RECORD.fullReplies; i--) {
+		if (usedTools(windowedHistory[i].did ?? windowedHistory[i].unanswered ?? [])) full.add(i);
+	}
+	const out = bare.flatMap((b, i): BrainMessage[] => {
+		const m = windowedHistory[i];
+		if (m.unanswered?.length) return [b, ...replay(m.unanswered, null, { full: full.has(i), id: `${i}` })];
+		if (!m.did?.some((r) => r.calls.length)) return [b];
+		return replay(m.did, m.text, { full: full.has(i), id: `${i}`, opening: dividers[i] ?? undefined });
+	});
+
+	const lastUnknown = windowedHistory.findLast((m) => m.unrecorded);
+	const when = lastUnknown && timeZone ? parseTimestamp(lastUnknown.created_at) : null;
+	const told = [
+		// A full window is a cut one: the house hands over the newest `limit` and no more.
+		...(history.length >= limit ? [GOES_BACK_FURTHER] : []),
+		...(lastUnknown ? [noRecordLine(when && timeZone ? momentOf(when, timeZone) : null)] : []),
+		...(hasRecords(out) ? [WHAT_THE_NOTES_ARE_FOR] : []),
+	].join("\n");
+	if (told && out.length) {
+		const first = out[0];
+		out[0] = { role: first.role, content: typeof first.content === "string" ? `${told}\n${first.content}` : [{ type: "text", text: told }, ...first.content] };
+	}
+	return out;
 }
 
 // When the user last spoke BEFORE the message being answered: the
@@ -274,21 +314,6 @@ function bytesToBase64(buf: ArrayBuffer): string {
 	return btoa(binary);
 }
 
-// A content block in an Anthropic message (text, tool_use, or tool_result).
-export type Block = { type: string; [k: string]: unknown };
-// A message in the running conversation — content is a plain string (the
-// front-end turns) or an array of blocks (tool_use / tool_result turns).
-type BrainMessage = { role: "user" | "assistant"; content: string | Block[] };
-
-// The token usage Anthropic reports per call. All optional — defend against a
-// field being absent rather than assuming the shape.
-type Usage = {
-	input_tokens?: number;
-	output_tokens?: number;
-	cache_creation_input_tokens?: number;
-	cache_read_input_tokens?: number;
-};
-
 // Usage summed across every API call in one exchange (the tool loop can make
 // several), plus how many calls it took and which model answered. Stored model
 // is deliberate: cost history must survive a future model switch.
@@ -299,6 +324,9 @@ type CostSummary = {
 	cache_read_input_tokens: number;
 	api_calls: number;
 	model: string;
+	/** Only when it wasn't Anthropic: who it was, and what they said it cost, in US dollars. */
+	service?: string;
+	usd?: number;
 };
 
 // A live-reply event runBrain emits as it streams: a text delta as it arrives,
@@ -308,6 +336,9 @@ type BrainEvent = { type: "delta"; text: string } | { type: "status"; label: str
 
 // The most one brain call may write is BRAIN_MAX_OUTPUT_TOKENS, in
 // brain-limits.ts (it can't be exported from this file: see the note there).
+
+// What he's told when a tool call arrives that can't be read.
+const GARBLED = "That came through garbled, so nothing was run. Send the same call again, as valid JSON.";
 
 // What to say when the ceiling is hit anyway. A cut-off reply must never pass
 // for a finished one: a tool call cut short never runs (its content is
@@ -323,210 +354,13 @@ export function cutOffNote(stopReason: string, content: Block[]): string | null 
 	return "(I ran out of room there, so that's cut short. Ask me to carry on.)";
 }
 
-// One call to the Anthropic Messages API, with the caller's currently-active
-// tools attached — runBrain seeds these with the resident set and grows them as
-// search_tools loads more. Throws on a non-OK response so the caller can
-// surface an error; tool *execution* failures are handled separately (they
-// return is_error results).
-//
-// Streams (stream: true): text deltas are forwarded to `onText` as they arrive,
-// while the full block set is accumulated so the tool loop reads tool_use exactly
-// as it did when this was a blocking `await res.json()`. Return shape is unchanged.
-//
-// Prompt caching (breakpoints deepest-last, max 4): one on the LAST tool
-// definition, one on the stable system block (static core + spine —
-// byte-identical across messages, so follow-up exchanges within the 5-minute TTL
-// re-read it), one on the volatile system block (retrieved + mood — changes per
-// message, so it lives AFTER the stable breakpoint and its variance can't
-// invalidate the prefix), and one on the final block of the final message so each
-// tool-loop round re-reads the whole conversation prefix the previous round paid
-// for. The "Now" block (the clock — Time Awareness brief) is the last system
-// block and carries NO breakpoint: it changes by the minute, so it must never sit
-// inside the stable prefix. It's built once per exchange, so it's identical across
-// that exchange's tool rounds and the conversation breakpoint still re-hits.
-// Caching and streaming change transport and price, never one word of the reply. Proof is already wired — the cost tally surfaces cache_read_input_tokens.
-//
-// Known wrinkle, accepted (and measured worse than the brief assumed): tools
-// render at position 0, so when search_tools grows activeTools mid-exchange the
-// WHOLE prefix — tools, system, conversation — misses for that round, not just the
-// tools block. Rounds after it re-hit on the settled toolset. Bounded cost; noted,
-// not engineered around.
-async function callAnthropic(
-	env: Env,
-	system: SystemPrompt,
-	messages: BrainMessage[],
-	activeTools: ToolDefinition[],
-	model: string,
-	onText?: (delta: string) => void,
-): Promise<{ content: Block[]; stop_reason: string; usage?: Usage; model?: string }> {
-	// Observability for the dynamic-tools loop (visible via `wrangler tail`):
-	// the exact outgoing tool set, per call. A plain message shows only the
-	// residents; a loaded tool shows up here on the call after its search.
-	console.log(`brain call: tools = [${activeTools.map((t) => t.name).join(", ")}]`);
-	const cacheControl = { type: "ephemeral" as const };
-	const systemBlocks = [
-		{ type: "text", text: system.stable, cache_control: cacheControl },
-		// The volatile tail carries its own leading joiner, so stable + volatile is
-		// byte-identical to the pre-split single system string. Skipped when empty.
-		...(system.volatile
-			? [{ type: "text", text: system.volatile, cache_control: cacheControl }]
-			: []),
-		// The clock — last, uncached (no breakpoint of its own).
-		...(system.now ? [{ type: "text", text: system.now }] : []),
-	];
-	const tools: Array<ToolDefinition & { cache_control?: typeof cacheControl }> = activeTools.map(
-		(t, i) => (i === activeTools.length - 1 ? { ...t, cache_control: cacheControl } : t),
-	);
-	// The conversation-prefix breakpoint: mark the final block of the final
-	// message (serialisation only — the caller's convo is never mutated).
-	const wireMessages = messages.map((m, i) => {
-		if (i !== messages.length - 1) return m;
-		if (typeof m.content === "string") {
-			return {
-				role: m.role,
-				content: [{ type: "text", text: m.content, cache_control: cacheControl }],
-			};
-		}
-		return {
-			role: m.role,
-			content: m.content.map((b, j) =>
-				j === m.content.length - 1 ? { ...b, cache_control: cacheControl } : b,
-			),
-		};
-	});
-	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
-	// fetchStreaming, not fetchWithTimeout: the 60s is the longest silence
-	// allowed, not the length of the reply — a long write takes longer than
-	// a minute and must be allowed to finish (see http.ts).
-	const send = (m: string) =>
-		fetchStreaming("https://api.anthropic.com/v1/messages", {
-			method: "POST",
-			headers: {
-				"x-api-key": anthropicKey,
-				"anthropic-version": "2023-06-01",
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				model: m,
-				max_tokens: BRAIN_MAX_OUTPUT_TOKENS,
-				system: systemBlocks,
-				messages: wireMessages,
-				tools,
-				stream: true,
-			}),
-		}, { service: "anthropic" });
-	let res = await send(model);
-	// The Fuse Box pick (brain-model.ts) can be retired under us. A 404 on a
-	// chosen model falls back to the default once, so Jay still answers.
-	if (res.status === 404 && model !== DEFAULT_BRAIN_MODEL) {
-		console.error(`brain model ${model} not found; falling back to ${DEFAULT_BRAIN_MODEL}: ${await res.text()}`);
-		res = await send(DEFAULT_BRAIN_MODEL);
-	}
-	if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
-	return readAnthropicStream(res, onText);
-}
+// What to say when he still wanted a tool after his last round of them. That
+// call never ran, and "I'll put it on the list" would stand as if it had.
+const RAN_OUT = `(I ran out of turns before I finished, so the last thing I was about to do hasn't happened. Say "carry on" and I'll pick it up.)`;
 
-// Consume the Messages API SSE stream into the same {content, stop_reason, usage,
-// model} shape the blocking path returned. Text deltas go to onText as they land;
-// tool_use blocks accumulate their partial_json and parse on content_block_stop.
-// usage is stitched from message_start (input + cache tokens) and message_delta
-// (output tokens) so the cost tally is identical to the non-streamed reply.
-export async function readAnthropicStream(
-	res: Response,
-	onText?: (delta: string) => void,
-): Promise<{ content: Block[]; stop_reason: string; usage?: Usage; model?: string }> {
-	const reader = res.body!.getReader();
-	const decoder = new TextDecoder();
-	let buffer = "";
-
-	const blocks: Block[] = [];
-	const jsonParts: string[] = []; // per-index partial_json for tool_use blocks
-	let stop_reason = "";
-	let model: string | undefined;
-	const usage: Usage = {};
-
-	const handle = (ev: Record<string, unknown>) => {
-		switch (ev.type) {
-			case "message_start": {
-				const msg = ev.message as { model?: string; usage?: Usage } | undefined;
-				model = msg?.model;
-				if (msg?.usage) {
-					usage.input_tokens = msg.usage.input_tokens;
-					usage.cache_creation_input_tokens = msg.usage.cache_creation_input_tokens;
-					usage.cache_read_input_tokens = msg.usage.cache_read_input_tokens;
-					usage.output_tokens = msg.usage.output_tokens;
-				}
-				break;
-			}
-			case "content_block_start": {
-				const idx = ev.index as number;
-				blocks[idx] = { ...(ev.content_block as Block) };
-				jsonParts[idx] = "";
-				break;
-			}
-			case "content_block_delta": {
-				const idx = ev.index as number;
-				const delta = ev.delta as { type: string; text?: string; partial_json?: string };
-				if (delta.type === "text_delta") {
-					(blocks[idx] as { text?: string }).text =
-						((blocks[idx] as { text?: string }).text ?? "") + (delta.text ?? "");
-					if (delta.text) onText?.(delta.text);
-				} else if (delta.type === "input_json_delta") {
-					jsonParts[idx] += delta.partial_json ?? "";
-				} else if (delta.type === "thinking_delta" || delta.type === "signature_delta") {
-					// Newer models think on their own (24 Oct 2026, the model picker):
-					// a thinking block arrives empty and fills by delta. It has to go
-					// back on the next tool round whole — thinking text and signature —
-					// or the API refuses the turn ("each thinking block must contain
-					// thinking"). Never shown to Elle; only text deltas reach onText.
-					const b = blocks[idx] as { thinking?: string; signature?: string } | undefined;
-					const d = ev.delta as { thinking?: string; signature?: string };
-					if (b && d.thinking) b.thinking = (b.thinking ?? "") + d.thinking;
-					if (b && d.signature) b.signature = (b.signature ?? "") + d.signature;
-				}
-				break;
-			}
-			case "content_block_stop": {
-				const idx = ev.index as number;
-				const b = blocks[idx];
-				if (b && b.type === "tool_use") {
-					try {
-						(b as { input?: unknown }).input = jsonParts[idx] ? JSON.parse(jsonParts[idx]) : {};
-					} catch {
-						(b as { input?: unknown }).input = {};
-					}
-				}
-				break;
-			}
-			case "message_delta": {
-				const delta = ev.delta as { stop_reason?: string } | undefined;
-				if (delta?.stop_reason) stop_reason = delta.stop_reason;
-				const u = ev.usage as { output_tokens?: number } | undefined;
-				if (u?.output_tokens != null) usage.output_tokens = u.output_tokens;
-				break;
-			}
-			case "error":
-				throw new Error(`Anthropic stream error: ${JSON.stringify(ev.error)}`);
-		}
-	};
-
-	while (true) {
-		const { value, done } = await reader.read();
-		if (done) break;
-		buffer += decoder.decode(value, { stream: true });
-		let sep: number;
-		while ((sep = buffer.indexOf("\n\n")) !== -1) {
-			const frame = buffer.slice(0, sep);
-			buffer = buffer.slice(sep + 2);
-			const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
-			if (!dataLine) continue;
-			const json = dataLine.slice(5).trim();
-			if (json) handle(JSON.parse(json));
-		}
-	}
-
-	return { content: blocks.filter(Boolean), stop_reason, usage, model };
-}
+// What to say when he used a tool and then said nothing at all. It may have
+// worked or not, so this doesn't claim either; asking again would do it twice.
+const NO_WORDS = `(I finished without saying anything. Ask me "what did you just do?" and I'll tell you.)`;
 
 function extractText(content: Block[]): string {
 	return content
@@ -547,6 +381,11 @@ function extractText(content: Block[]): string {
  * (search_tools + write_memory), grown when the model calls search_tools. The
  * model asks; the Worker never injects a selection unprompted. Loaded
  * definitions live only for this turn — the next message starts resident-only.
+ *
+ * `did` is filled in as he goes: what he said before each go, the tools he used
+ * and what they answered. It's the caller's list, so it's still there if the
+ * reply breaks off half-way. `made` is what he's made or sent lately: exactly
+ * the same again is held once, and goes through if he asks a second time.
  */
 async function runBrain(
 	env: Env,
@@ -555,8 +394,10 @@ async function runBrain(
 	messages: BrainMessage[],
 	emit?: (ev: BrainEvent) => void,
 	extras?: ToolExtras,
+	did: Round[] = [],
+	made: Map<string, Made> = new Map(),
 ): Promise<{ reply: string; cost: CostSummary }> {
-	const convo: BrainMessage[] = [...messages];
+	let convo: BrainMessage[] = [...messages];
 	// Forward the model's text to the client as it streams. Undefined when no one
 	// is listening (the reply is still assembled the same way).
 	const onText = emit ? (delta: string) => emit({ type: "delta", text: delta }) : undefined;
@@ -578,6 +419,7 @@ async function runBrain(
 		cost.cache_creation_input_tokens += u?.cache_creation_input_tokens ?? 0;
 		cost.cache_read_input_tokens += u?.cache_read_input_tokens ?? 0;
 		cost.api_calls += 1;
+		if (u?.usd != null) cost.usd = (cost.usd ?? 0) + u.usd;
 		if (model) cost.model = model;
 	};
 
@@ -588,12 +430,23 @@ async function runBrain(
 
 	// Which Claude he thinks with — the Fuse Box pick, read once per exchange
 	// so every tool round of one reply uses the same model.
-	const model = await brainModel(supabase);
+	const brain = await brainOf(env, supabase);
+
+	if (brain.service !== "anthropic") cost.service = brain.service;
 
 	const activeTools = residentDefinitions();
-	let response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), model, onText);
+	const call = () => think(env, brain, system, convo, resolveDefinitions(activeTools, toolCtx), onText);
+	let response = await call().catch((e: unknown) => {
+		// If Claude won't take the conversation with his records in it, she still
+		// gets an answer: once more, as words alone.
+		if (!hasRecords(convo) || !turnedDown(e)) throw e;
+		console.error("the records of his tools were refused; sending words alone:", e);
+		convo = wordsOnly(convo);
+		return call();
+	});
 	tally(response.usage, response.model);
 	let iterations = 0;
+	const held = new Set<string>();
 
 	// Text the model spoke BEFORE a tool round, segment by segment. The reply
 	// must be everything he said this exchange, not just the final response's
@@ -614,6 +467,8 @@ async function runBrain(
 		const beforeTools = extractText(response.content).trim();
 		if (beforeTools) spoken.push(beforeTools);
 		convo.push({ role: "assistant", content: response.content });
+		const calls: Did[] = [];
+		did.push({ ...(beforeTools ? { said: beforeTools } : {}), calls });
 
 		const results: Block[] = [];
 		for (const block of response.content) {
@@ -623,6 +478,13 @@ async function runBrain(
 				name: string;
 				input: Record<string, unknown>;
 			};
+
+			if (response.garbled?.has(tu.id)) {
+				console.error(`tool ${tu.name} → garbled, not run`);
+				calls.push(recordOf(tu.name, {}, { content: GARBLED, is_error: true }));
+				results.push({ type: "tool_result", tool_use_id: tu.id, content: GARBLED, is_error: true });
+				continue;
+			}
 
 			// search_tools is resolved here, not in runTool: loading a tool means
 			// appending its definition to THIS loop's activeTools so the next API
@@ -638,6 +500,7 @@ async function runBrain(
 					}`,
 				);
 				if (matches.length === 0) {
+					calls.push(recordOf(tu.name, { need }, { content: noMatchMessage(need), is_error: true }));
 					results.push({
 						type: "tool_result",
 						tool_use_id: tu.id,
@@ -650,6 +513,7 @@ async function runBrain(
 							activeTools.push(m.definition);
 						}
 					}
+					calls.push(recordOf(tu.name, { need }, { content: foundRecord(shortlistMessage(matches, toolCtx), matches.map((m) => m.definition.name)), is_error: false }));
 					results.push({
 						type: "tool_result",
 						tool_use_id: tu.id,
@@ -659,8 +523,21 @@ async function runBrain(
 				continue;
 			}
 
+			const key = isMaker(tu.name) ? keyOf(tu.name, tu.input ?? {}) : undefined;
+			const before = key && !held.has(key) ? made.get(key) : undefined;
+			if (key && before) {
+				held.add(key);
+				console.log(`tool ${tu.name} → held: exactly this was done ${before.at?.toISOString() ?? "in this reply"}`);
+				const content = heldMessage(before, before.at ? `at ${clockTime(before.at, toolCtx.profile.timezone)}` : null, toolCtx.profile.user_name);
+				calls.push({ ...recordOf(tu.name, tu.input ?? {}, { content, is_error: false }, isPrivate(tu.name)), result: content, held: true });
+				results.push({ type: "tool_result", tool_use_id: tu.id, content });
+				continue;
+			}
 			const r = await runTool(env, supabase, tu.name, tu.input ?? {}, extras);
 			console.log(`tool ${tu.name} → ${r.is_error ? `error: ${r.content}` : "ok"}`);
+			const done = recordOf(tu.name, tu.input ?? {}, r, isPrivate(tu.name), key);
+			calls.push(done);
+			if (done.key) made.set(done.key, { at: null, result: done.result });
 			results.push({
 				type: "tool_result",
 				tool_use_id: tu.id,
@@ -672,7 +549,7 @@ async function runBrain(
 		// The next segment starts a fresh paragraph on the live stream, matching
 		// how the segments are joined for the persisted reply below.
 		if (spoken.length) onText?.("\n\n");
-		response = await callAnthropic(env, system, convo, resolveDefinitions(activeTools, toolCtx), model, onText);
+		response = await call();
 		tally(response.usage, response.model);
 	}
 
@@ -682,14 +559,16 @@ async function runBrain(
 	// The loop above only runs a tool round on stop_reason "tool_use", so a
 	// call the ceiling cut short has (rightly) not run. Say so, on the live
 	// stream and in the saved reply — never let it pass for done.
-	const cutOff = cutOffNote(response.stop_reason, response.content);
+	// Still "tool_use" here means the rounds ran out with a call left over.
+	const ranOut = response.stop_reason === "tool_use";
+	const cutOff = ranOut ? RAN_OUT : cutOffNote(response.stop_reason, response.content);
 	if (cutOff) {
-		console.error(`brain reply cut off at max_tokens (${BRAIN_MAX_OUTPUT_TOKENS}): ${cutOff}`);
+		console.error(ranOut ? `brain reply stopped after ${iterations} rounds of tools` : `brain reply cut off at max_tokens (${BRAIN_MAX_OUTPUT_TOKENS}): ${cutOff}`);
 		onText?.(spoken.length ? `\n\n${cutOff}` : cutOff);
 		spoken.push(cutOff);
 	}
 
-	const reply = spoken.join("\n\n") || "(I got tangled looking that up — say that again?)";
+	const reply = spoken.join("\n\n") || (usedTools(did) ? NO_WORDS : "(I got tangled looking that up — say that again?)");
 	return { reply, cost };
 }
 
@@ -1091,7 +970,9 @@ const handlers = {
 			// prod from Supabase); brain output and reply-persistence stream below.
 			let messages: BrainMessage[];
 			let system: SystemPrompt;
+			let made: Map<string, Made>;
 			let conversationId = ""; // prod only
+			let herId = ""; // prod only: her message's row, for what he did if the reply breaks off
 
 			// The identity profile, read once and started now so it overlaps the
 			// saves below. It carries the timezone the day dividers are drawn in
@@ -1117,6 +998,7 @@ const handlers = {
 					...(photos.length ? { photos } : {}),
 					created_at: exchangeNow.toISOString(),
 				});
+				made = madeLately(devThread.map((m) => ({ ...m, at: parseTimestamp(m.created_at) })), exchangeNow);
 				const photoUserName = await resolvePhotoUserName(
 					devThread.some((m) => m.photos?.length),
 				);
@@ -1150,13 +1032,14 @@ const handlers = {
 				// this save failing is a real error she should see.
 				try {
 					conversationId = await getOrCreateActiveConversation(supabase, "front_room");
-					await saveMessage(
+					const hers = await saveMessage(
 						supabase,
 						conversationId,
 						"elle",
 						text,
 						photos.length ? { photos } : undefined,
 					);
+					herId = hers.id;
 				} catch (err) {
 					return Response.json(
 						{ ok: false, error: (err as Error).message },
@@ -1166,9 +1049,9 @@ const handlers = {
 
 				// Load the recent window (now including the just-saved turn) — the
 				// brain's history buffer. Never the whole thread.
-				let recentWindow: Awaited<ReturnType<typeof loadRecentMessages>>;
+				let recentWindow: Awaited<ReturnType<typeof loadWindow>>;
 				try {
-					recentWindow = await loadRecentMessages(
+					recentWindow = await loadWindow(
 						supabase,
 						conversationId,
 						RETRIEVAL_CONFIG.historyBufferMessages,
@@ -1179,12 +1062,16 @@ const handlers = {
 						{ status: 500, headers: CORS },
 					);
 				}
-				const windowHistory = recentWindow.map((m) => ({
+				const windowHistory = recentWindow.map((m): ClientMessage => ({
 					from: m.from as "elle" | "jay",
 					text: m.text,
 					...(m.photos ? { photos: m.photos } : {}),
 					created_at: m.created_at,
+					did: m.did,
+					unrecorded: m.unrecorded,
+					unanswered: m.unanswered,
 				}));
+				made = madeLately(windowHistory.map((m) => ({ ...m, at: parseTimestamp(m.created_at) })), exchangeNow);
 				const photoUserName = await resolvePhotoUserName(
 					windowHistory.some((m) => m.photos?.length),
 				);
@@ -1228,6 +1115,8 @@ const handlers = {
 				writer.write(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
 
 			const streamTail = (async () => {
+				const did: Round[] = [];
+				let answered = false;
 				try {
 					const { reply, cost } = await runBrain(
 						env,
@@ -1241,17 +1130,20 @@ const handlers = {
 						// The one request-scoped extra a tool can need: generate_image's
 						// pipeline outlives the tool round, and only ctx can carry it.
 						{ waitUntil: (p) => ctx.waitUntil(p) },
+						did,
+						made,
 					);
+					answered = true;
 
 					// Persist Jay's turn — best-effort: a storage hiccup logs but never
 					// costs Elle the reply she's owed. created_at rides the done event so
 					// the client can reconcile its optimistic bubble.
 					let created_at = new Date().toISOString();
 					if (!isProd) {
-						devThread.push({ from: "jay", text: reply, created_at });
+						devThread.push({ from: "jay", text: reply, created_at, did });
 					} else {
 						try {
-							const saved = await saveMessage(supabase, conversationId, "jay", reply, { cost });
+							const saved = await saveMessage(supabase, conversationId, "jay", reply, { cost, did });
 							created_at = saved.created_at;
 							await touchConversation(supabase, conversationId);
 						} catch (err) {
@@ -1267,7 +1159,13 @@ const handlers = {
 					// doesn't double it; prod already saved Elle's, so it survives shown
 					// unanswered. The partial (if any) stays on the client, marked local.
 					if (!isProd) devThread.pop();
-					await sse("error", { error: e instanceof Error ? e.message : String(e) });
+					// Something may already have been done, though. It's kept beside her
+					// message, so he knows, and doesn't do it twice.
+					else if (!answered && usedTools(did)) {
+						await setMessageMetadata(supabase, herId, { ...(photos.length ? { photos } : {}), did_unanswered: did }).catch((err) => console.error("what he'd done before the reply broke off wasn't saved:", err));
+					}
+					// Trouble the owner can put right is already in words for them.
+					await sse("error", { error: e instanceof Error ? e.message : String(e), ...(e instanceof BrainTrouble ? { plain: true } : {}) });
 				} finally {
 					await writer.close();
 				}

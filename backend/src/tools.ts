@@ -19,7 +19,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchWithTimeout } from "./http";
+import { fillForm } from "./brain/door";
 import { RETRIEVAL_CONFIG, embedText } from "./retrieval";
 import {
 	notionSearchTool,
@@ -31,7 +31,6 @@ import {
 	type UpdatePageInput,
 	type QueryInput,
 } from "./notion-tools";
-import { getSecret } from "./secrets";
 import { keyCapabilities } from "./key-health";
 import {
 	loadIdentityProfile,
@@ -246,6 +245,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
 		blurb: "Read a Notion page — properties and content — by page_id.",
 		keywords: ["notion", "read", "open", "page", "content", "fetch", "view"],
 		definition: {
@@ -265,6 +265,8 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
+		makes: true,
 		blurb: "Create a new Notion page under a parent page or database, with markdown content.",
 		keywords: [
 			"notion", "create", "new", "page", "write", "add", "school",
@@ -292,6 +294,7 @@ const HOUSE_TOOLS: ToolEntry[] = [
 	},
 	{
 		resident: false,
+		private: true,
 		blurb: "Update a Notion page: set properties, append markdown content, or archive (the ceiling — never delete).",
 		keywords: [
 			"notion", "update", "edit", "append", "change", "modify", "archive",
@@ -563,6 +566,12 @@ export function shortlistMessage(matches: ToolEntry[], ctx?: ToolResolutionConte
 	return `Now available — call the one you need:\n${lines.join("\n")}`;
 }
 
+/** Is this one's record kept to a line? (tool-record.ts) */
+export const isPrivate = (name: string): boolean => !!REGISTRY.find((e) => e.definition.name === name)?.private;
+
+/** Does this one make or send something new each time? (tool-record.ts) */
+export const isMaker = (name: string): boolean => !!REGISTRY.find((e) => e.definition.name === name)?.makes;
+
 /** The graceful is_error for a search that matched nothing. */
 export function noMatchMessage(need: string): string {
 	return `No tool matches "${need}" — that capability isn't built yet. Answer with what you already know, and say plainly if something's out of reach.`;
@@ -717,64 +726,42 @@ async function confirmSameFact(
 	incoming: { title: string; content: string },
 	existing: { title: string; content: string },
 ): Promise<MemoryJudgment> {
-	const anthropicKey = await getSecret(env, "ANTHROPIC_API_KEY");
-	const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
-		method: "POST",
-		headers: {
-			"x-api-key": anthropicKey,
-			"anthropic-version": "2023-06-01",
-			"content-type": "application/json",
-		},
-		body: JSON.stringify({
-			model: "claude-haiku-4-5-20251001",
-			max_tokens: 1024,
-			system:
-				"You decide whether two saved memories are the SAME underlying fact or DIFFERENT facts. Same fact = they describe the same thing about the same subject, even if worded differently or one carries an updated detail. Different facts = different subjects, or facts that can both be true at once (two different colleagues; a drink preference vs a food preference; a person vs that person's pet). Be conservative: if they are not clearly the same fact, answer different. Only when they are the same fact, reconcile them into one up-to-date statement that preserves every detail from both and prefers the newer wording where they genuinely conflict. Also choose the clearest, most representative TITLE for the merged fact: prefer whichever input title best describes the combined content; if the merged row broadens to cover more than one input describes, title it for the broader fact, not the newest detail; synthesize a fresh title only if neither input fits; and never narrow a general row down to its newest addition. Record your decision with the record_judgment tool.",
-			messages: [
-				{
-					role: "user",
-					content: `EXISTING memory:\nTitle: ${existing.title}\nContent: ${existing.content}\n\nINCOMING memory:\nTitle: ${incoming.title}\nContent: ${incoming.content}`,
-				},
-			],
-			tools: [
-				{
-					name: "record_judgment",
-					description:
-						"Record whether the two memories are the same underlying fact, and if so the reconciled content and title.",
-					input_schema: {
-						type: "object",
-						properties: {
-							same_fact: {
-								type: "boolean",
-								description: "True only if the two memories are the same underlying fact.",
-							},
-							reconciled_content: {
-								type: "string",
-								description:
-									"Required when same_fact is true: the single merged statement, preserving every detail from both and preferring the newer where they conflict.",
-							},
-							reconciled_title: {
-								type: "string",
-								description:
-									"Required when same_fact is true: the clearest title for the merged fact — titled for the broader fact, never narrowed to its newest addition.",
-							},
-						},
-						required: ["same_fact"],
+	const judgment = await fillForm<MemoryJudgment>(env, "confirm", {
+		model: "claude-haiku-4-5-20251001",
+		maxTokens: 1024,
+		system:
+			"You decide whether two saved memories are the SAME underlying fact or DIFFERENT facts. Same fact = they describe the same thing about the same subject, even if worded differently or one carries an updated detail. Different facts = different subjects, or facts that can both be true at once (two different colleagues; a drink preference vs a food preference; a person vs that person's pet). Be conservative: if they are not clearly the same fact, answer different. Only when they are the same fact, reconcile them into one up-to-date statement that preserves every detail from both and prefers the newer wording where they genuinely conflict. Also choose the clearest, most representative TITLE for the merged fact: prefer whichever input title best describes the combined content; if the merged row broadens to cover more than one input describes, title it for the broader fact, not the newest detail; synthesize a fresh title only if neither input fits; and never narrow a general row down to its newest addition. Record your decision with the record_judgment tool.",
+		content: `EXISTING memory:\nTitle: ${existing.title}\nContent: ${existing.content}\n\nINCOMING memory:\nTitle: ${incoming.title}\nContent: ${incoming.content}`,
+		form: {
+			name: "record_judgment",
+			description:
+				"Record whether the two memories are the same underlying fact, and if so the reconciled content and title.",
+			input_schema: {
+				type: "object",
+				properties: {
+					same_fact: {
+						type: "boolean",
+						description: "True only if the two memories are the same underlying fact.",
+					},
+					reconciled_content: {
+						type: "string",
+						description:
+							"Required when same_fact is true: the single merged statement, preserving every detail from both and preferring the newer where they conflict.",
+					},
+					reconciled_title: {
+						type: "string",
+						description:
+							"Required when same_fact is true: the clearest title for the merged fact — titled for the broader fact, never narrowed to its newest addition.",
 					},
 				},
-			],
-			tool_choice: { type: "tool", name: "record_judgment" },
-		}),
-	}, { service: "anthropic" });
-	if (!res.ok) throw new Error(`confirm ${res.status}: ${await res.text()}`);
-	const data = (await res.json()) as {
-		content?: { type: string; input?: MemoryJudgment }[];
-	};
-	const block = (data.content ?? []).find((b) => b.type === "tool_use");
-	if (!block?.input || typeof block.input.same_fact !== "boolean") {
+				required: ["same_fact"],
+			},
+		},
+	});
+	if (typeof judgment?.same_fact !== "boolean") {
 		throw new Error("confirm returned no usable judgment");
 	}
-	return block.input;
+	return judgment as MemoryJudgment;
 }
 
 /**

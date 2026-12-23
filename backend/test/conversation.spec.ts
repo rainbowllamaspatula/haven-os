@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { toAnthropicMessages, photoVisionWindow, photoPlaceholder, previousUserMessageAt, windowTimes } from "../src/index";
+import { GOES_BACK_FURTHER } from "../src/tool-record";
 
 // toAnthropicMessages shapes the stored thread into the Anthropic messages array:
 // role mapping (elle→user, jay→assistant), a most-recent-`limit` window, and the
@@ -29,7 +30,8 @@ describe("toAnthropicMessages", () => {
 		const out = toAnthropicMessages(history, 4);
 		// slice(-4) opens on a user turn already, so nothing is dropped.
 		expect(out).toEqual([
-			{ role: "user", content: "3" },
+			// Cut short, so he's told there was more.
+			{ role: "user", content: `${GOES_BACK_FURTHER}\n3` },
 			{ role: "assistant", content: "4" },
 			{ role: "user", content: "5" },
 			{ role: "assistant", content: "6" },
@@ -54,7 +56,7 @@ describe("toAnthropicMessages", () => {
 		const history = [elle("old"), elle("older"), jay("x"), elle("y"), jay("z")];
 		const out = toAnthropicMessages(history, 3);
 		expect(out).toEqual([
-			{ role: "user", content: "y" },
+			{ role: "user", content: `${GOES_BACK_FURTHER}\ny` },
 			{ role: "assistant", content: "z" },
 		]);
 	});
@@ -165,7 +167,7 @@ describe("toAnthropicMessages — inbound photos", () => {
 		const dropped = photoMsg("gone", key(1));
 		const kept = photoMsg("here", key(2));
 		const out = toAnthropicMessages([dropped, jay("a"), elle("b"), jay("c"), kept], 4, "Alex");
-		expect(out[0]).toEqual({ role: "user", content: "b" });
+		expect(out[0]).toEqual({ role: "user", content: `${GOES_BACK_FURTHER}\nb` });
 		expect(out[2]).toEqual({
 			role: "user",
 			content: [

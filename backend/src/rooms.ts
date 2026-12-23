@@ -34,6 +34,7 @@ import { handleHearthCircuits } from "./routes/fusebox/hearth";
 import { handleUpdatesCircuit } from "./routes/fusebox/updates";
 import { handleRoomsCircuit } from "./routes/fusebox/rooms";
 import { handleWaitingKeys } from "./routes/fusebox/waiting-keys";
+import { handleBrain } from "./routes/fusebox/brain";
 import { handleUpdateNotice } from "./routes/update-notice";
 import { keepAwake, onTheHour } from "./keep-awake";
 
@@ -75,7 +76,7 @@ const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
 		doors: [handlePhotos, handleVoice, handleUpdateNotice],
 		// What looks after the house itself goes with the room that's always here.
-		circuits: [handleUpdatesCircuit, handleRoomsCircuit, handleWaitingKeys],
+		circuits: [handleUpdatesCircuit, handleRoomsCircuit, handleWaitingKeys, handleBrain],
 		jobs: [{ run: keepLevel }, { due: onTheHour, run: keepAwake }],
 		tools: [
 			{
@@ -84,6 +85,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				brain: 19,
 				line: { place: 17, text: " your voice (send {user} a voice note — your words, performed and playable in the thread);" },
 				entries: VOICE_TOOLS,
+				makes: ["send_voice_note"],
 			},
 		],
 	},
@@ -112,6 +114,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				brain: 10,
 				line: { place: 8, text: " birthdays — {user}'s birthday list (whose is coming up, add or fix one);" },
 				tools: shared(BIRTHDAY_TOOLS, (t, env, supabase, input) => t.run(env, supabase, input)),
+				makes: ["birthday_save"],
 			},
 		],
 	},
@@ -124,6 +127,8 @@ const CODE: Record<RoomId, RoomCode> = {
 				needs: ROOMS.notion_journal.needs,
 				brain: 1,
 				entries: NOTION_JOURNAL_TOOLS,
+				private: ["write_journal_entry"],
+				makes: ["write_journal_entry", "create_task"],
 			},
 		],
 		// What the house's own Notion tools are for, here.
@@ -150,7 +155,9 @@ const CODE: Record<RoomId, RoomCode> = {
 				// The pinned note: one at a time, kept as history when it comes down.
 				capability: "noticeboard",
 				brain: 14,
+				line: { place: 8.5, text: " the Noticeboard — the note pinned where {user} sees it on opening {house} (pin a new one, read what's up now and whether it's been seen);" },
 				tools: shared(NOTICEBOARD_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
+				makes: ["noticeboard_pin"],
 			},
 		],
 	},
@@ -199,6 +206,7 @@ const CODE: Record<RoomId, RoomCode> = {
 					text: " {user}'s Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list;",
 				},
 				tools: shared(KITCHEN_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
+				makes: ["kitchen_log", "kitchen_stock", "kitchen_recipe_save", "kitchen_product_save"],
 			},
 		],
 	},
@@ -219,6 +227,7 @@ const CODE: Record<RoomId, RoomCode> = {
 					text: " images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished).",
 				},
 				entries: GALLERY_TOOLS,
+				makes: ["generate_image"],
 			},
 		],
 		jobs: [

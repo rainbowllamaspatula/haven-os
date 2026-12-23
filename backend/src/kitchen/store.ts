@@ -146,6 +146,25 @@ export async function loadSettings(supabase: SupabaseClient): Promise<KitchenSet
 	return valid.settings;
 }
 
+const held = new WeakMap<SupabaseClient, Promise<Kitchen>>();
+
+/**
+ * The Kitchen for a tool that only looks, read once for as long as this database client lives, which is one
+ * message. "What shall I have for tea?" looked four times, 64 outside calls, and Cloudflare's free plan stops
+ * a message at 50 (23 Dec 2026). A tool that changes something forgets it (kitchenChanged).
+ */
+export function kitchenOnce(supabase: SupabaseClient): Promise<Kitchen> {
+	const here = held.get(supabase);
+	if (here) return here;
+	const k = loadKitchen(supabase);
+	held.set(supabase, k);
+	// One that couldn't be read isn't kept, so the next look tries again.
+	k.catch(() => held.get(supabase) === k && held.delete(supabase));
+	return k;
+}
+
+export const kitchenChanged = (supabase: SupabaseClient): void => void held.delete(supabase);
+
 /** Everything the rules need, housekept. */
 export async function loadKitchen(supabase: SupabaseClient, now = new Date()): Promise<Kitchen> {
 	const clock = perthClock(now);

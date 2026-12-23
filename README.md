@@ -21,11 +21,13 @@ You run it on your own accounts. Your keys, your bill, your canon.
   Storing files needs a card on the account. It's $0 a month for up to 10 GB.
 - A **Supabase** account (free tier works) — the database. The house makes its
   own project there.
-- An **Anthropic API key** — the one key the house can't open without.
+- A key for **something to think with**. Any one of these: **Anthropic** (what
+  Haven was written for), **OpenRouter** (one key, hundreds of models), or
+  another service that works like OpenAI's. You can change it later.
 - Optional, each unlocking a room or ability, addable any time later from the
   admin panel: **Notion** (Workshop), **Home Assistant** URL + token (Hearth),
   **ElevenLabs** (voice notes), **getimg** (Gallery), **OpenRouter**
-  (long-term-memory embeddings).
+  (long-term-memory embeddings; the same key can do the thinking).
 
 ## Setting up
 
@@ -38,8 +40,8 @@ You run it on your own accounts. Your keys, your bill, your canon.
 3. **Open your house.** When it's built, press **Domains** at the top, switch on
    **Production**, then press **Visit**. The house asks for the secret once, to know it's
    you. Press **Connect Supabase** and it builds its own database. Then you
-   choose the password, pick your rooms, add the keys they need one at a time,
-   and say who lives there. Everything is kept as you go, so you can stop and
+   choose the password, pick your rooms, choose what your companion thinks
+   with, add the keys your rooms need one at a time, and say who lives there. Everything is kept as you go, so you can stop and
    come back.
 4. Everything else — the keys you skipped, smart-home rosters, Workshop blocks,
    reference images, a memory seed, the décor — is in **the Fuse Box** (drawer →
@@ -54,7 +56,7 @@ step illustrated, about an hour, no terminal required.
 
 - **Single-user by design.** One password, one person, one companion. There is
   no multi-tenant anything.
-- **The Anthropic key is load-bearing**; every other key degrades gracefully —
+- **The key it thinks with is load-bearing**; every other key degrades gracefully —
   a room without its key says exactly what it needs and where to set it.
 - **Memory writes without the OpenRouter key are refused, not degraded** — the
   house never stores a memory it can't embed (retrieval integrity beats

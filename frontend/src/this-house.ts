@@ -78,3 +78,6 @@ export const NOTICEBOARD_WORDS: { journalSource: string; tasksTool: string; jour
   tasksTool: 'Notion',
   journalTool: 'Notion',
 }
+
+/** What the Front Room says it's missing when the companion can't think, and the Fuse Box page that puts it right. */
+export const THINKS_WITH = { needs: 'something to think with', circuit: 'Identity' }

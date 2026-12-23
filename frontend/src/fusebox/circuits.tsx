@@ -9,6 +9,7 @@ import { ROOMS, ROOM_IDS, factsOf, isOn, type RoomId } from '../../../shared/roo
 import { HouseWiring } from '../hearth/HouseWiring';
 import { LightScenesSettings } from '../hearth/LightScenesSettings';
 import type { CircuitProps } from './shared';
+import { BrainPicker } from './BrainPicker';
 import { IdentityCircuit } from './IdentityCircuit';
 import { MemoriesCircuit } from './MemoriesCircuit';
 import { ReferencesCircuit } from './ReferencesCircuit';
@@ -82,7 +83,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
     blurb: 'The static core prompt, versioned and restorable. Voice ID.',
     title: 'Identity',
     sub: 'The static core, versioned. It rides every call — length is money.',
-    show: ({ open, ready, onBack }) => <IdentityCircuit open={open} ready={ready} onBack={onBack} />,
+    show: ({ open, ready, onBack }) => <IdentityCircuit open={open} ready={ready} onBack={onBack} thinksWith={<BrainPicker open={open} ready={ready} />} />,
   },
   {
     view: 'memories',

@@ -49,7 +49,7 @@ import { probe } from "./key-probe";
 import { HOUSE } from "./rooms";
 import { filled, type KeyVerdict, type RoomKey } from "./room-code";
 import { getSecret } from "./secrets";
-import { OWN_KEYS } from "./this-house";
+import { KEY_USES, OWN_KEYS } from "./this-house";
 
 export type KeyRegistryEntry = {
 	/**
@@ -103,7 +103,7 @@ const HOUSE_KEYS: RoomKey[] = [
 /** The managed set: the house's and its rooms', each in its place on the panel. */
 const KEYS: RoomKey[] = [...HOUSE_KEYS, ...HOUSE.flatMap((r) => r.keys ?? [])].sort((a, b) => a.place - b.place);
 
-export const KEY_REGISTRY: KeyRegistryEntry[] = KEYS.map((k) => ({ name: k.name, consumer: filled(HOUSE, k.consumer), testable: true }));
+export const KEY_REGISTRY: KeyRegistryEntry[] = KEYS.map((k) => ({ name: k.name, consumer: filled(HOUSE, KEY_USES[k.name] ?? k.consumer), testable: true }));
 
 const byName = new Map(KEYS.map((e) => [e.name, e]));
 

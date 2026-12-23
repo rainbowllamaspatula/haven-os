@@ -1,0 +1,1016 @@
+████ An old conversation, and a reply that only talks
+
+She says: What did you do for me this morning?
+
+── to Claude, 1 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 13:51 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— Sunday 13 December 2026 —\nPut oat milk on the list please."
+  },
+  {
+    "role": "assistant",
+    "content": "Done. Oat milk's on there."
+  },
+  {
+    "role": "user",
+    "content": "Thank you!"
+  },
+  {
+    "role": "assistant",
+    "content": "Any time."
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "What did you do for me this morning?",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── saved ──
+[
+  {
+    "conversation_id": "11111111-1111-4111-8111-111111111111",
+    "role": "elle",
+    "content": "What did you do for me this morning?"
+  },
+  {
+    "conversation_id": "11111111-1111-4111-8111-111111111111",
+    "role": "jay",
+    "content": "Let me think.",
+    "metadata": {
+      "cost": {
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "api_calls": 1,
+        "model": "claude-opus-5-5"
+      },
+      "did": []
+    }
+  }
+]
+
+── to her ──
+event: done
+data: {"created_at":"2026-12-13T14:10:00.000Z","cost":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"api_calls":1,"model":"claude-opus-5-5"},"reply":"Let me think."}
+
+
+████ A conversation with one of everything, and a reply that uses tools
+
+She says: Add bread too please.
+
+── to Claude, 1 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 14:01 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— The tools shown in your earlier replies are your own notes of what you did, there so you can answer about it and carry on from it. They aren't for checking your past words out loud. What you've said stands, unless you're sure it was wrong and it matters to the person you're talking to. Then say so, in a sentence. —\n— Saturday 12 December 2026 —\nDid you move the lesson?"
+  },
+  {
+    "role": "assistant",
+    "content": "I did."
+  },
+  {
+    "role": "user",
+    "content": "— Sunday 13 December 2026 —\nAdd oat milk to the list."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "On it."
+      },
+      {
+        "type": "tool_use",
+        "id": "did_3_0",
+        "name": "search_tools",
+        "input": {
+          "need": "add to the shopping list"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_0",
+        "content": "Now available — call the one you need:\n- kitchen_list\n(shortened in this note only: each came with a line about what it's for. They were loaded for that reply, so search again to use one now.)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_3_1",
+        "name": "kitchen_list",
+        "input": {
+          "action": "add",
+          "label": "Oat milk"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_1",
+        "content": "{\"changed\":{\"action\":\"added\",\"label\":\"Oat milk\"},\"note\":\"The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was … (shortened in this note only: you read all of it at the time)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Oat milk's on the list."
+  },
+  {
+    "role": "user",
+    "content": "How are you?"
+  },
+  {
+    "role": "assistant",
+    "content": "Better for seeing you."
+  },
+  {
+    "role": "user",
+    "content": "Read me the email from school."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_7_0",
+        "name": "mail_read",
+        "input": {
+          "id": "m1"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_7_0",
+        "content": "It worked. You saw the whole answer at the time, and what you said about it then still stands. It's private, so this note leaves it out: open it again if you need the words."
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "They want the form back by Friday."
+  },
+  {
+    "role": "user",
+    "content": "Turn the lamp off."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_9_0",
+        "name": "ha_turn_off",
+        "input": {
+          "name": "Lamp"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_9_0",
+        "content": "The lamp didn't answer.",
+        "is_error": true
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "It won't answer me. The lamp's still on."
+  },
+  {
+    "role": "user",
+    "content": "Write up the walk, and show me the new picture."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_11_0",
+        "name": "notion_create_page",
+        "input": {
+          "title": "The walk",
+          "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was o"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "did_11_1",
+        "name": "view_gallery",
+        "input": {
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_0",
+        "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. Th"
+      },
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_1",
+        "content": "A lighthouse at dusk.\n[a picture, which you saw at the time; this note leaves it out]"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Both done."
+  },
+  {
+    "role": "user",
+    "content": "Pin 'Bins out' on the board."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_12_0",
+        "name": "noticeboard_pin",
+        "input": {
+          "body": "Bins out"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_12_0",
+        "content": "Pinned."
+      },
+      {
+        "type": "text",
+        "text": "— Your reply broke off here, after those tools had run. What you were saying wasn't saved. —"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": "Are you there?"
+  },
+  {
+    "role": "assistant",
+    "content": "Here."
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "Add bread too please.",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── to Claude, 2 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory, kitchen_today, kitchen_list, enumerate_memories_by_category, notion_query_database, create_task
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 14:01 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— The tools shown in your earlier replies are your own notes of what you did, there so you can answer about it and carry on from it. They aren't for checking your past words out loud. What you've said stands, unless you're sure it was wrong and it matters to the person you're talking to. Then say so, in a sentence. —\n— Saturday 12 December 2026 —\nDid you move the lesson?"
+  },
+  {
+    "role": "assistant",
+    "content": "I did."
+  },
+  {
+    "role": "user",
+    "content": "— Sunday 13 December 2026 —\nAdd oat milk to the list."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "On it."
+      },
+      {
+        "type": "tool_use",
+        "id": "did_3_0",
+        "name": "search_tools",
+        "input": {
+          "need": "add to the shopping list"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_0",
+        "content": "Now available — call the one you need:\n- kitchen_list\n(shortened in this note only: each came with a line about what it's for. They were loaded for that reply, so search again to use one now.)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_3_1",
+        "name": "kitchen_list",
+        "input": {
+          "action": "add",
+          "label": "Oat milk"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_1",
+        "content": "{\"changed\":{\"action\":\"added\",\"label\":\"Oat milk\"},\"note\":\"The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was … (shortened in this note only: you read all of it at the time)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Oat milk's on the list."
+  },
+  {
+    "role": "user",
+    "content": "How are you?"
+  },
+  {
+    "role": "assistant",
+    "content": "Better for seeing you."
+  },
+  {
+    "role": "user",
+    "content": "Read me the email from school."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_7_0",
+        "name": "mail_read",
+        "input": {
+          "id": "m1"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_7_0",
+        "content": "It worked. You saw the whole answer at the time, and what you said about it then still stands. It's private, so this note leaves it out: open it again if you need the words."
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "They want the form back by Friday."
+  },
+  {
+    "role": "user",
+    "content": "Turn the lamp off."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_9_0",
+        "name": "ha_turn_off",
+        "input": {
+          "name": "Lamp"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_9_0",
+        "content": "The lamp didn't answer.",
+        "is_error": true
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "It won't answer me. The lamp's still on."
+  },
+  {
+    "role": "user",
+    "content": "Write up the walk, and show me the new picture."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_11_0",
+        "name": "notion_create_page",
+        "input": {
+          "title": "The walk",
+          "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was o"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "did_11_1",
+        "name": "view_gallery",
+        "input": {
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_0",
+        "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. Th"
+      },
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_1",
+        "content": "A lighthouse at dusk.\n[a picture, which you saw at the time; this note leaves it out]"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Both done."
+  },
+  {
+    "role": "user",
+    "content": "Pin 'Bins out' on the board."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_12_0",
+        "name": "noticeboard_pin",
+        "input": {
+          "body": "Bins out"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_12_0",
+        "content": "Pinned."
+      },
+      {
+        "type": "text",
+        "text": "— Your reply broke off here, after those tools had run. What you were saying wasn't saved. —"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": "Are you there?"
+  },
+  {
+    "role": "assistant",
+    "content": "Here."
+  },
+  {
+    "role": "user",
+    "content": "Add bread too please."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "One moment."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_1_1",
+        "name": "search_tools",
+        "input": {
+          "need": "shopping list"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_1_1",
+        "content": "Now available — call the one you need:\n- kitchen_today: Alex's Kitchen today — the next meal (planned, or three ideas), this week's plan, still to eat, the shopping list count.\n- kitchen_list: Alex's live shopping list (the same list as Home Assistant's) — read it with reasons, or add a thing by hand.\n- enumerate_memories_by_category: The complete set of memories in one category — full rosters (colleagues, people, rituals, projects, places).\n- notion_query_database: Query a Notion database (data source) with filters/sorts — structured rows back. The right tool for reading journal entries and tasks (by date, status, etc.).\n- create_task: Add a task to Alex's tasks list — title, date, optional time/category/priority.",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── to Claude, 3 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory, kitchen_today, kitchen_list, enumerate_memories_by_category, notion_query_database, create_task
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 14:01 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— The tools shown in your earlier replies are your own notes of what you did, there so you can answer about it and carry on from it. They aren't for checking your past words out loud. What you've said stands, unless you're sure it was wrong and it matters to the person you're talking to. Then say so, in a sentence. —\n— Saturday 12 December 2026 —\nDid you move the lesson?"
+  },
+  {
+    "role": "assistant",
+    "content": "I did."
+  },
+  {
+    "role": "user",
+    "content": "— Sunday 13 December 2026 —\nAdd oat milk to the list."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "On it."
+      },
+      {
+        "type": "tool_use",
+        "id": "did_3_0",
+        "name": "search_tools",
+        "input": {
+          "need": "add to the shopping list"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_0",
+        "content": "Now available — call the one you need:\n- kitchen_list\n(shortened in this note only: each came with a line about what it's for. They were loaded for that reply, so search again to use one now.)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_3_1",
+        "name": "kitchen_list",
+        "input": {
+          "action": "add",
+          "label": "Oat milk"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_3_1",
+        "content": "{\"changed\":{\"action\":\"added\",\"label\":\"Oat milk\"},\"note\":\"The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was … (shortened in this note only: you read all of it at the time)"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Oat milk's on the list."
+  },
+  {
+    "role": "user",
+    "content": "How are you?"
+  },
+  {
+    "role": "assistant",
+    "content": "Better for seeing you."
+  },
+  {
+    "role": "user",
+    "content": "Read me the email from school."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_7_0",
+        "name": "mail_read",
+        "input": {
+          "id": "m1"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_7_0",
+        "content": "It worked. You saw the whole answer at the time, and what you said about it then still stands. It's private, so this note leaves it out: open it again if you need the words."
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "They want the form back by Friday."
+  },
+  {
+    "role": "user",
+    "content": "Turn the lamp off."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_9_0",
+        "name": "ha_turn_off",
+        "input": {
+          "name": "Lamp"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_9_0",
+        "content": "The lamp didn't answer.",
+        "is_error": true
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "It won't answer me. The lamp's still on."
+  },
+  {
+    "role": "user",
+    "content": "Write up the walk, and show me the new picture."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_11_0",
+        "name": "notion_create_page",
+        "input": {
+          "title": "The walk",
+          "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was o"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "did_11_1",
+        "name": "view_gallery",
+        "input": {
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_0",
+        "content": "The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. The tide was out. Th"
+      },
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_11_1",
+        "content": "A lighthouse at dusk.\n[a picture, which you saw at the time; this note leaves it out]"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Both done."
+  },
+  {
+    "role": "user",
+    "content": "Pin 'Bins out' on the board."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "did_12_0",
+        "name": "noticeboard_pin",
+        "input": {
+          "body": "Bins out"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "did_12_0",
+        "content": "Pinned."
+      },
+      {
+        "type": "text",
+        "text": "— Your reply broke off here, after those tools had run. What you were saying wasn't saved. —"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": "Are you there?"
+  },
+  {
+    "role": "assistant",
+    "content": "Here."
+  },
+  {
+    "role": "user",
+    "content": "Add bread too please."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "One moment."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_1_1",
+        "name": "search_tools",
+        "input": {
+          "need": "shopping list"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_1_1",
+        "content": "Now available — call the one you need:\n- kitchen_today: Alex's Kitchen today — the next meal (planned, or three ideas), this week's plan, still to eat, the shopping list count.\n- kitchen_list: Alex's live shopping list (the same list as Home Assistant's) — read it with reasons, or add a thing by hand.\n- enumerate_memories_by_category: The complete set of memories in one category — full rosters (colleagues, people, rituals, projects, places).\n- notion_query_database: Query a Notion database (data source) with filters/sorts — structured rows back. The right tool for reading journal entries and tasks (by date, status, etc.).\n- create_task: Add a task to Alex's tasks list — title, date, optional time/category/priority."
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_2_0",
+        "name": "kitchen_list",
+        "input": {
+          "action": "add",
+          "label": "Bread"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_2_0",
+        "content": "{\"action\":\"added\",\"label\":\"Bread\",\"home_assistant\":\"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.\",\"on_the_list\":{\"for_the_plan\":[],\"staples_running_low\":[],\"added_by_hand\":[\"Bread\"]}}",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── saved ──
+[
+  {
+    "conversation_id": "11111111-1111-4111-8111-111111111111",
+    "role": "elle",
+    "content": "Add bread too please."
+  },
+  {
+    "conversation_id": "11111111-1111-4111-8111-111111111111",
+    "role": "jay",
+    "content": "One moment.\n\nBread's on.",
+    "metadata": {
+      "cost": {
+        "input_tokens": 30,
+        "output_tokens": 15,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "api_calls": 3,
+        "model": "claude-opus-5-5"
+      },
+      "did": [
+        {
+          "said": "One moment.",
+          "calls": [
+            {
+              "tool": "search_tools",
+              "input": {
+                "need": "shopping list"
+              },
+              "result": "Now available — call the one you need:\n- kitchen_today\n- kitchen_list\n- enumerate_memories_by_category\n- notion_query_database\n- create_task\n(shortened in this note only: each came with a line about what it's for. They were loaded for that reply, so search again to use one now.)"
+            }
+          ]
+        },
+        {
+          "calls": [
+            {
+              "tool": "kitchen_list",
+              "input": {
+                "action": "add",
+                "label": "Bread"
+              },
+              "result": "{\"action\":\"added\",\"label\":\"Bread\",\"home_assistant\":\"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.\",\"on_the_list\":{\"for_the_plan\":[],\"staples_running_low\":[],\"added_by_hand\":[\"Bread\"]}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
+
+── to her ──
+event: done
+data: {"created_at":"2026-12-13T14:10:00.000Z","cost":{"input_tokens":30,"output_tokens":15,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"api_calls":3,"model":"claude-opus-5-5"},"reply":"One moment.\n\nBread's on."}
+
+
+████ A reply that breaks off after a tool has run
+
+She says: Add bread too please.
+
+── to Claude, 1 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 13:41 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— Sunday 13 December 2026 —\nPut oat milk on the list please."
+  },
+  {
+    "role": "assistant",
+    "content": "Done. Oat milk's on there."
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "Add bread too please.",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── to Claude, 2 ──
+claude-sonnet-4-6, 3 parts of prompt, tools: search_tools, write_memory
+[
+  {
+    "role": "user",
+    "content": "— Your replies up to 13:41 on Sunday 13 December 2026 were saved without a record of the tools you used, so a missing record there doesn't mean nothing was done. Check, or say there's no record. —\n— Sunday 13 December 2026 —\nPut oat milk on the list please."
+  },
+  {
+    "role": "assistant",
+    "content": "Done. Oat milk's on there."
+  },
+  {
+    "role": "user",
+    "content": "Add bread too please."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_1_0",
+        "name": "kitchen_list",
+        "input": {
+          "action": "add",
+          "label": "Bread"
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_1_0",
+        "content": "{\"action\":\"added\",\"label\":\"Bread\",\"home_assistant\":\"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.\",\"on_the_list\":{\"for_the_plan\":[],\"staples_running_low\":[],\"added_by_hand\":[\"Bread\"]}}",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ]
+  }
+]
+
+── saved ──
+[
+  {
+    "conversation_id": "11111111-1111-4111-8111-111111111111",
+    "role": "elle",
+    "content": "Add bread too please."
+  },
+  {
+    "PATCH eq.row-3": {
+      "metadata": {
+        "did_unanswered": [
+          {
+            "calls": [
+              {
+                "tool": "kitchen_list",
+                "input": {
+                  "action": "add",
+                  "label": "Bread"
+                },
+                "result": "{\"action\":\"added\",\"label\":\"Bread\",\"home_assistant\":\"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.\",\"on_the_list\":{\"for_the_plan\":[],\"staples_running_low\":[],\"added_by_hand\":[\"Bread\"]}}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+]
+
+── to her ──
+event: error
+data: {"error":"Anthropic 500: overloaded (made up)"}

@@ -153,7 +153,7 @@ GET /api/fusebox/status
     → {"ok":true,"unlocked":true,"remaining_seconds":900}
 GET /api/fusebox/keys
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"keys":[{"name":"ANTHROPIC_API_KEY","secret_name":"ANTHROPIC_API_KEY","consumer":"the brain · voice render · Polish","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"ELEVENLABS_API_KEY","secret_name":"ELEVENLABS_API_KEY","consumer":"voice notes","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"GETIMG_API_KEY","secret_name":"GETIMG_API_KEY","consumer":"the Gallery","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"HA_MCP_URL","secret_name":"HA_MCP_URL","co… (1495 letters)
+    → {"ok":true,"keys":[{"name":"ANTHROPIC_API_KEY","secret_name":"ANTHROPIC_API_KEY","consumer":"thinking, if you chose Anthropic under Identity","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"ELEVENLABS_API_KEY","secret_name":"ELEVENLABS_API_KEY","consumer":"voice notes","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"GETIMG_API_KEY","secret_name":"GETIMG_API_KEY","consumer":"the Gallery","testable":true,"set":false,"modified":null,"tested":{"ok":true,"tested_at":"2026-12-13T14:10:00.000Z","detail":""}},{"name":"HA_MCP_URL","secret_name":"H… (1526 letters)
       GET api.cloudflare.com/client/v4/accounts/account/secrets_store/stores/store/secrets?per_page=100
       GET db.test/rest/v1/preferences?select=key,updated_at&key=like.keys.kept.%
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
@@ -437,6 +437,7 @@ GET /api/fusebox/waiting
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"waiting":[]}
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.brain.provider
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.keys.wanted
       GET db.test/rest/v1/rooms?select=name
@@ -444,9 +445,34 @@ POST /api/fusebox/waiting
     outside 401, in the house 401, Fuse Box open 404
     → {"ok":false,"error":"That key isn't waiting any more. Reload the page."}
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.brain.provider
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.keys.wanted
       GET db.test/rest/v1/rooms?select=name
+GET /api/fusebox/brain
+    outside 401, in the house 401, Fuse Box open 200
+    → {"ok":true,"service":"anthropic","model":"claude-sonnet-4-6","picks":{},"keys":{"anthropic":true,"openrouter":true,"other":false}}
+      GET db.test/rest/v1/preferences?select=key,value&key=in.(brain.provider,brain.model,brain.picks)
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
+GET /api/fusebox/brain/anthropic
+    outside 401, in the house 401, Fuse Box open 502
+    → {"ok":false,"error":"Anthropic models 503: not here"}
+      GET api.anthropic.com/v1/models?limit=1000
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
+GET /api/fusebox/brain/openrouter
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"OpenRouter's list of models didn't come (503). Try again in a minute."}
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
+      GET openrouter.ai/api/v1/models
+POST /api/fusebox/brain/models
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Paste the service's address. It looks like https://api.example.com/v1."}
+POST /api/fusebox/brain/key
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Choose a service first."}
+POST /api/fusebox/brain/choose
+    outside 401, in the house 401, Fuse Box open 400
+    → {"ok":false,"error":"Choose a service first."}
 GET /api/fusebox/kitchen
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"settings":{"ha_list":"Shopping list","pepsi_item":"","repeat_days":2,"ages_days":42,"favourite_days":60,"lunch_until":"14:30","breakfast_until":"11:00","carry_over_days":14,"breakfast_items":["Bread","Eggs","Yoghurt"]}}
@@ -816,6 +842,7 @@ GET /api/readiness
     outside 401, in the house 200, Fuse Box open 200
     → {"ok":true,"readiness":{"anthropic":true,"elevenlabs":true,"notion":true,"openrouter":true,"getimg":true,"ha":true,"hearth_rosters":true,"workshop_mappings":true}}
       GET db.test/rest/v1/preferences?select=key&key=in.(hearth.registry,hearth.vacuums,hearth.audio,workshop.mappings)
+      GET db.test/rest/v1/preferences?select=key,value&key=in.(brain.model,brain.provider)
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.health.%
       GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
 GET /api/rooms

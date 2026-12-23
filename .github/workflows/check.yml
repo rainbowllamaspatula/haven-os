@@ -34,7 +34,8 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          # Not simply 24: 24.24.0 crashes by itself in the tests that run a real Postgres (20 Dec 2026).
+          node-version: 24.22.1
           cache: npm
           cache-dependency-path: "**/package-lock.json"
 

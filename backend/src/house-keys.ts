@@ -69,6 +69,7 @@ export type Found = { is: "here"; value: string } | { is: "none" } | { is: "shut
 
 const STORE: Record<ManagedKeyName, true> = {
 	ANTHROPIC_API_KEY: true,
+	BRAIN_API_KEY: true,
 	ELEVENLABS_API_KEY: true,
 	GETIMG_API_KEY: true,
 	HA_MCP_URL: true,
@@ -127,6 +128,9 @@ export async function keptKey(env: Env, name: string): Promise<Found> {
 	const value = await unseal(env.SESSION_SECRET, name, rows.get(name));
 	return value === null ? { is: "shut" } : { is: "here", value };
 }
+
+/** One key as the row it's kept in, scrambled, for saving together with something else. */
+export const keptRow = async (env: Env, name: string, value: string): Promise<{ key: string; value: unknown }> => ({ key: PREFIX + name, value: await seal(env.SESSION_SECRET, name, value) });
 
 /** Takes one out, with what was said of it when it was tested. */
 export async function forgetKey(db: SupabaseClient, name: string): Promise<void> {

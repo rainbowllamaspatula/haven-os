@@ -43,7 +43,7 @@ import {
   type Identity,
 } from './identity';
 import { dayOf, houseFormat } from '../../shared/place';
-import { DrawerNotice, SetupWizard } from './this-house';
+import { THINKS_WITH, DrawerNotice, SetupWizard } from './this-house';
 import { monthDay } from './monthDay.ts';
 import { useWorkshopTools } from './workshop';
 
@@ -1676,6 +1676,7 @@ function App() {
       const decoder = new TextDecoder();
       let buffer = '';
       let streamError: string | null = null;
+      let plainError = false;
       let sawDone = false;
       let doneAt: string | null = null;
       let finalReply: string | null = null;
@@ -1692,7 +1693,7 @@ function App() {
           const dataLine = frame.split('\n').find((l) => l.startsWith('data:'));
           if (!eventLine || !dataLine) continue;
           const event = eventLine.slice(6).trim();
-          let data: { text?: string; label?: string; created_at?: string; reply?: string; error?: string };
+          let data: { text?: string; label?: string; created_at?: string; reply?: string; error?: string; plain?: boolean };
           try {
             data = JSON.parse(dataLine.slice(5).trim());
           } catch {
@@ -1714,6 +1715,8 @@ function App() {
             if (!received && finalReply) appendText(finalReply);
           } else if (event === 'error') {
             streamError = data.error ?? 'unknown error';
+            // Something the owner can put right, already in words for them.
+            plainError = data.plain === true;
           }
         }
       }
@@ -1721,7 +1724,7 @@ function App() {
 
       if (streamError) {
         // Show everything that actually arrived, then say what happened.
-        failReply(`(The reply stopped part-way: ${streamError})`);
+        failReply(plainError ? `(${streamError})` : `(The reply stopped part-way: ${streamError})`);
       } else if (sawDone) {
         finished = true;
         // Let the typing finish naturally, then reconcile the bubble against the
@@ -2058,14 +2061,14 @@ function App() {
             </div>
           )}
 
-          {/* Degradation (Haven): without the Anthropic key there is no one on
+          {/* Degradation (Haven): with nothing to think with there is no one on
               the other end — say so honestly instead of letting a send 500. */}
           {readiness && !readiness.anthropic && (
             <RoomNeeds
               icon="ti-message-circle"
               room="The Front Room"
-              needs="the Anthropic key — it's how the companion talks"
-              circuit="Keys"
+              needs={THINKS_WITH.needs}
+              circuit={THINKS_WITH.circuit}
               onOpenFuseBox={openFuseBox}
             />
           )}

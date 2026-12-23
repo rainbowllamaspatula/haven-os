@@ -25,6 +25,9 @@ const TIMEOUTS: Record<string, number> = {
 	ha: 15_000,
 	openmeteo: 15_000,
 	openrouter: 15_000,
+	// A model that isn't Anthropic's own doing the thinking (brain/openrouter.ts,
+	// brain/chat.ts): some take a minute before the first word.
+	other_brain: 120_000,
 	embed: 15_000,
 	// v3 renders a whole tagged performance per call — slow is fine, voice
 	// notes aren't latency-bound. (Its POST never blind-retries on 429.)

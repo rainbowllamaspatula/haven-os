@@ -40,6 +40,7 @@
 
 export type ManagedKeyName =
 	| "ANTHROPIC_API_KEY"
+	| "BRAIN_API_KEY"
 	| "ELEVENLABS_API_KEY"
 	| "GETIMG_API_KEY"
 	| "HA_MCP_URL"
@@ -76,7 +77,7 @@ export async function getSecret(env: Env, name: ManagedKeyName): Promise<string>
 		throw new Error(`${name} won't open: the house's SESSION_SECRET isn't the one it was saved with. Paste the key again in the Fuse Box, under Keys.`);
 	}
 
-	const binding = env[name] as unknown as SecretBinding | string | undefined;
+	const binding = (env as unknown as Record<string, unknown>)[name] as SecretBinding | string | undefined;
 	// A plain string is a key somebody put in the wrong place: say it isn't set, never quietly use it.
 	if (!binding || typeof binding === "string" || typeof binding.get !== "function") {
 		throw new Error(`${name} isn't set. Add it in the Fuse Box, under Keys.`);

@@ -2,7 +2,7 @@
 	"always": [
 		{
 			"name": "search_tools",
-			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); birthdays — Alex's birthday list (whose is coming up, add or fix one); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; Alex's Dressing Room — Alex's clothes and saved outfits (find pieces by anything, see them and Alex's outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what Alex wore, a declutter, and Alex's packing lists for trips: what's packed, adding to a list, what to pack); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
+			"description": "Load a capability you don't currently hold. Domains that exist: the calendar; full memory rosters; Notion (search, read/create/update pages, query databases, journal entries, tasks); birthdays — Alex's birthday list (whose is coming up, add or fix one); the Noticeboard — the note pinned where Alex sees it on opening Lantern House (pin a new one, read what's up now and whether it's been seen); Alex's Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list; Alex's Dressing Room — Alex's clothes and saved outfits (find pieces by anything, see them and Alex's outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what Alex wore, a declutter, and Alex's packing lists for trips: what's packed, adding to a list, what to pack); the house via Home Assistant (live state of lights/switches/sensors, turning things on and off, light settings, the vacuum); your voice (send Alex a voice note — your words, performed and playable in the thread); images (generate a real picture — you two, your home, a scene — into the thread and the Gallery; and view_gallery to SEE what's been made or check whether one finished). Say plainly what you're trying to do; you'll get back the tools that can do it, then call the one you need.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -484,7 +484,7 @@
 		},
 		{
 			"name": "kitchen_list",
-			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + label: put something on by hand — it's never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
+			"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + labels: put things on by hand, everything Alex asked for in one call — they're never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
 			"input_schema": {
 				"type": "object",
 				"properties": {
@@ -495,8 +495,12 @@
 							"add"
 						]
 					},
-					"label": {
-						"type": "string"
+					"labels": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "One for each thing to add."
 					}
 				}
 			},

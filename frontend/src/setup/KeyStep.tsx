@@ -100,11 +100,9 @@ export function KeyStep({ a, place, of, onBack, onDone }: Props) {
             </button>
           </div>
           {error && <p className="wizard__err">{error}</p>}
-          {!a.must && (
-            <button className="wizard__other" disabled={busy} onClick={() => void send('later', {})}>
-              Skip this for now. You can add it later in the Fuse Box
-            </button>
-          )}
+          <button className="wizard__other" disabled={busy} onClick={() => void send('later', {})}>
+            Skip this for now. You can add it later in the Fuse Box
+          </button>
         </>
       )}
     </>

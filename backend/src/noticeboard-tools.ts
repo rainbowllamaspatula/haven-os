@@ -62,7 +62,8 @@ export const NOTICEBOARD_TOOLS: NoticeboardTool[] = [
 		},
 		run: async (_env, supabase, input, door) => {
 			const note = await pinNote(supabase, input.body, door);
-			return JSON.stringify({ pinned: noteLine(note) });
+			// Said either way. Told only that the new one went up, a companion took back that the old one had come down (23 Dec 2026).
+			return JSON.stringify({ pinned: noteLine(note), came_down: note.took_down ?? "nothing: the board was empty" });
 		},
 	},
 	{

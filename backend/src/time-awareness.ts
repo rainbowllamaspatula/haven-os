@@ -60,7 +60,7 @@ export function longDate(when: Date, timeZone: string, withYear = true): string 
 }
 
 /** "15:21" — 24-hour clock. */
-function clockTime(when: Date, timeZone: string): string {
+export function clockTime(when: Date, timeZone: string): string {
 	return new Intl.DateTimeFormat("en-GB", {
 		timeZone,
 		hour: "2-digit",
@@ -68,6 +68,9 @@ function clockTime(when: Date, timeZone: string): string {
 		hourCycle: "h23",
 	}).format(when);
 }
+
+/** "15:21 on Tuesday 29 September 2026". */
+export const momentOf = (when: Date, timeZone: string): string => `${clockTime(when, timeZone)} on ${longDate(when, timeZone)}`;
 
 /** The marker prefixed to the first message of each day in his history. */
 export function dayDivider(when: Date, timeZone: string): string {

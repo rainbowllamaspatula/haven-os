@@ -50,6 +50,10 @@ export type ToolEntry = {
 	blurb?: string;
 	keywords?: string[];
 	requires?: Capability;
+	/** What it reads or writes is private: his record of it is a line, and never says what was in it (tool-record.ts). */
+	private?: boolean;
+	/** It makes or sends something new each time, so doing exactly the same again soon waits to be asked twice (tool-record.ts). */
+	makes?: boolean;
 };
 
 /**

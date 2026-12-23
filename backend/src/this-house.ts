@@ -18,6 +18,15 @@ export const HIDDEN_ACTIONS: Record<string, string> = {};
 /** Default chip names where Home Assistant's name isn't the one you'd use. */
 export const ACTION_NICKNAMES: Record<string, string> = {};
 
+/** Whether the owner can choose who does the thinking (brain/choice.ts). Until they do, it's Anthropic. */
+export const OTHER_BRAINS = true as boolean;
+
+/** The key for a service that's neither Anthropic nor OpenRouter (brain/chat.ts). */
+export { keyForAddress as otherBrainKey } from "./service-key";
+
+/** How many things go on a Home Assistant shopping list in one go (kitchen/tools.ts). Each is a call of its own, and Cloudflare's free plan stops a message at 50 of them. */
+export const LIST_AT_ONCE = 6 as number;
+
 /** The button on the page Claude connects through. */
 export const LET_IN = "Open the door";
 
@@ -80,3 +89,9 @@ export { firstDay } from "./first-day";
 
 /** Each minute before it has a database (index.ts): nothing but tidying up after a Connect that was left halfway. */
 export { whileWaiting } from "./supabase-connect";
+
+/** What a key is for, where this house says it differently from fusebox-keys.ts: either of these can do the thinking (Identity says which). */
+export const KEY_USES: Record<string, string> = {
+	ANTHROPIC_API_KEY: "thinking, if you chose Anthropic under Identity",
+	OPENROUTER_API_KEY: "memories, and thinking if you chose OpenRouter under Identity",
+};
