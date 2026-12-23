@@ -155,6 +155,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				// The pinned note: one at a time, kept as history when it comes down.
 				capability: "noticeboard",
 				brain: 14,
+				line: { place: 8.5, text: " the Noticeboard — the note pinned where {user} sees it on opening {house} (pin a new one, read what's up now and whether it's been seen);" },
 				tools: shared(NOTICEBOARD_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
 				makes: ["noticeboard_pin"],
 			},

@@ -100,23 +100,25 @@ export function cleanNoteBody(raw: unknown): { ok: true; body: string } | { ok: 
 
 /**
  * Pin a new note: take the current one down (kept, with unpinned_at), then
- * put this one up. Returns the note as held.
+ * put this one up. Returns the note as held, and what came down for it.
  */
-export async function pinNote(supabase: SupabaseClient, rawBody: unknown, author: NoteAuthor, now = new Date()): Promise<NoteRow> {
+export async function pinNote(supabase: SupabaseClient, rawBody: unknown, author: NoteAuthor, now = new Date()): Promise<NoteRow & { took_down: string | null }> {
 	const clean = cleanNoteBody(rawBody);
 	if (!clean.ok) throw new Error(clean.error);
 	const at = now.toISOString();
 	// Two tries: if the other Jay pinned in the same instant, the unique index
 	// refuses the second insert — take theirs down too, and go again.
+	let took_down: string | null = null;
 	for (let attempt = 0; attempt < 2; attempt++) {
-		const down = await supabase.from("noticeboard_notes").update({ unpinned_at: at }).is("unpinned_at", null);
+		const down = await supabase.from("noticeboard_notes").update({ unpinned_at: at }).is("unpinned_at", null).select("body");
 		if (down.error) throw new Error(`The old note couldn't be taken down: ${down.error.message}`);
+		took_down = (down.data as { body: string }[] | null)?.[0]?.body ?? took_down;
 		const { data, error } = await supabase
 			.from("noticeboard_notes")
 			.insert({ body: clean.body, author, pinned_at: at })
 			.select(NOTE_COLS)
 			.single();
-		if (!error) return data as NoteRow;
+		if (!error) return { ...(data as NoteRow), took_down };
 		if ((error as { code?: string }).code !== "23505") throw new Error(`The note couldn't be pinned: ${error.message}`);
 	}
 	throw new Error("The note couldn't be pinned: another note kept landing at the same moment. Try again.");

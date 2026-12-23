@@ -121,7 +121,7 @@ noticeboard_pin {"body":"x"}
     → error: Tool "noticeboard_pin" failed: The note couldn't be pinned: JSON object requested, multiple (or no) rows returned
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
-      PATCH db.test/rest/v1/noticeboard_notes?unpinned_at=is.null {"unpinned_at":"2026-12-13T14:10:00.000Z"}
+      PATCH db.test/rest/v1/noticeboard_notes?unpinned_at=is.null&select=body {"unpinned_at":"2026-12-13T14:10:00.000Z"}
       POST db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at {"body":"x","author":"vosjay","pinned_at":"2026-12-13T14:10:00.000Z"}
 notion_create_page {}
     → error: Tool "notion_create_page" failed: Pass exactly one parent: parent_page_id OR parent_data_source_id.

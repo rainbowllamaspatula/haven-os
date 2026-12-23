@@ -40,6 +40,8 @@ import {
 	findItem,
 	findRecipe,
 	itemViews,
+	kitchenChanged,
+	kitchenOnce,
 	loadKitchen,
 	logMeal,
 	nextMeal,
@@ -151,7 +153,7 @@ const pickSlot = (v: unknown, allowed: readonly string[]): string => {
 	return s;
 };
 
-export const KITCHEN_TOOLS: KitchenTool[] = [
+const TOOLS: KitchenTool[] = [
 	// ── Reading ──────────────────────────────────────────────────────────────
 	{
 		name: "kitchen_today",
@@ -162,7 +164,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			HOUSE,
 		input_schema: { type: "object", properties: {} },
 		run: async (_env, supabase) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const next = nextMeal(k);
 			const list = await readList(supabase);
 			return JSON.stringify({
@@ -209,7 +211,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 				max_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
 			};
 			const exclude = Array.isArray(input.exclude) ? input.exclude.map(String) : [];
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const ideas = suggestFor(k, slot, filter, exclude);
 			return JSON.stringify({
 				slot,
@@ -235,7 +237,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			},
 		},
 		run: async (_env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const views = itemViews(k);
 			const line = (v: (typeof views)[number]) => ({
 				item: v.name,
@@ -283,7 +285,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			},
 		},
 		run: async (_env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			if (text(input.recipe)) {
 				const r = findRecipe(k, text(input.recipe), true);
 				return JSON.stringify(recipeDetail(k, r));
@@ -588,7 +590,7 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 			},
 		},
 		run: async (env, supabase, input) => {
-			const k = await loadKitchen(supabase);
+			const k = await kitchenOnce(supabase);
 			const ha = await shoppingListOf(env, k.settings.ha_list);
 			const action = text(input.action).toLowerCase() || "read";
 			if (action !== "read" && action !== "add") throw new Error("action is read or add.");
@@ -629,6 +631,26 @@ export const KITCHEN_TOOLS: KitchenTool[] = [
 		},
 	},
 ];
+
+/** These only look (or, for the list, change nothing that kitchenOnce holds), so they share one reading of the Kitchen. */
+const LOOKS = new Set(["kitchen_today", "kitchen_suggest", "kitchen_pantry", "kitchen_recipes", "kitchen_list"]);
+
+/** Any other may have changed it, even one that failed partway: the next look reads it again. */
+export const KITCHEN_TOOLS: KitchenTool[] = TOOLS.map((t) =>
+	LOOKS.has(t.name)
+		? t
+		: {
+				...t,
+				run: async (env, supabase, input, door) => {
+					try {
+						return await t.run(env, supabase, input, door);
+					} finally {
+						kitchenChanged(supabase);
+					}
+				},
+			},
+);
+
 
 /** An idea as Jay reads it: the energy and the rough time, in words. */
 function ideaLine(s: ReturnType<typeof suggestFor>[number]) {
