@@ -26,7 +26,7 @@ export { ForSetup } from './fusebox/forSetup';
 type Gate = 'checking' | 'locked' | 'unlocked';
 
 /** The board itself: every circuit, before one is opened. */
-const BOARD = { title: 'The Fuse Box', sub: 'Service panel — configure the house without a terminal.' };
+const BOARD = { title: 'The Fuse Box', sub: "The house's settings." };
 
 export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: { view: string } | null }) {
   const [gate, setGate] = useState<Gate>('checking');
@@ -139,7 +139,7 @@ export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: {
             <i className="ti ti-bolt fusebox__gateicon" aria-hidden="true" />
             <div className="fusebox__gatetitle">The Fuse Box</div>
             <div className="fusebox__gatehint">
-              Same key as the house. The panel asks again.
+              Same password as the house. It asks again here.
             </div>
             <input
               ref={pwRef}
@@ -172,8 +172,8 @@ export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: {
               <div className="fusebox__title">{shown.title}</div>
               <div className="fusebox__sub">{shown.sub}</div>
             </div>
-            <div className="fusebox__ttl" title="The side gate re-locks; the server enforces it either way.">
-              <i className="ti ti-lock" aria-hidden="true" /> re-locks in {mm}:{ss}
+            <div className="fusebox__ttl" title="The Fuse Box locks itself after a while. Your password opens it again.">
+              <i className="ti ti-lock" aria-hidden="true" /> locks in {mm}:{ss}
             </div>
           </div>
 
@@ -189,10 +189,6 @@ export function FuseBox({ active, openAt = null }: { active: boolean; openAt?: {
                     <div className="fusebox__circuitblurb">{c.blurb}</div>
                   </div>
                 ))}
-              </div>
-
-              <div className="fusebox__foot">
-                Circuits go live in build order. Dashed means not wired yet.
               </div>
             </>
           )}

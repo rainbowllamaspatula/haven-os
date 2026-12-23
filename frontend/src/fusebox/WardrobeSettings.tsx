@@ -164,9 +164,9 @@ export function WardrobeSettings({ open, ready }: Pick<CircuitProps, 'open' | 'r
         </div>
       )}
       <div className="fusebox__foot">
-        Bands are judged on the day&apos;s feels-like high: Hot from the first number up, Warm from
-        the second, Cool from the third, Cold below that. Clear the place to leave it unset — {companion}{' '}
-        then says there&apos;s no forecast rather than guessing.
+        These go by how warm the day will feel at its warmest: Hot from the first number up, Warm from
+        the second, Cool from the third, and Cold below that. If you leave the place empty, {companion}{' '}
+        says there&apos;s no forecast and doesn&apos;t guess.
       </div>
     </>
   );

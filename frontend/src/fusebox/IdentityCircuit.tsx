@@ -67,10 +67,10 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
         setLanding(d.landing_room);
         setLandingRooms(Array.isArray(d.rooms) ? d.rooms : []);
       } else {
-        setLandingMsg({ ok: false, text: d.error ?? 'The landing setting is not answering.' });
+        setLandingMsg({ ok: false, text: d.error ?? "Couldn't read where the house opens." });
       }
     } catch {
-      setLandingMsg({ ok: false, text: 'The landing setting is not answering.' });
+      setLandingMsg({ ok: false, text: "Couldn't read where the house opens." });
     }
   }, []);
   const saveLanding = useCallback(async (room: string) => {
@@ -86,7 +86,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
       ).json();
       setLandingMsg(
         d.ok
-          ? { ok: true, text: 'Saved. The house opens there from the next load.' }
+          ? { ok: true, text: 'Saved. The house opens there next time.' }
           : { ok: false, text: d.error ?? 'Save failed.' },
       );
     } catch {
@@ -108,10 +108,10 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
         setBrainDefault(d.default ?? '');
         setBrainModels(Array.isArray(d.models) ? d.models : []);
       } else {
-        setBrainMsg({ ok: false, text: d.error ?? 'The model list is not answering.' });
+        setBrainMsg({ ok: false, text: d.error ?? "Couldn't read the list of models." });
       }
     } catch {
-      setBrainMsg({ ok: false, text: 'The model list is not answering.' });
+      setBrainMsg({ ok: false, text: "Couldn't read the list of models." });
     }
   }, []);
   const saveBrainModel = useCallback(async (model: string) => {
@@ -127,7 +127,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
         })
       ).json();
       if (d.ok) {
-        setBrainMsg({ ok: true, text: `Saved. ${said.His} next reply uses it — no deploy.` });
+        setBrainMsg({ ok: true, text: `Saved. ${said.His} next reply uses it.` });
       } else {
         setBrainModel(was);
         setBrainMsg({ ok: false, text: d.error ?? 'Save failed.' });
@@ -196,7 +196,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
       });
       const data = await res.json();
       if (data.ok) {
-        setProfileMsg({ ok: true, text: 'Saved. Every surface follows — no deploy.' });
+        setProfileMsg({ ok: true, text: 'Saved. Every page uses it now.' });
         markSaved('profile', profileDraft);
         window.dispatchEvent(new Event(IDENTITY_CHANGED_EVENT));
       } else {
@@ -231,7 +231,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
       });
       const data = await res.json();
       if (data.ok) {
-        setPromptMsg({ ok: true, text: 'Saved as the new active version. The next reply uses it.' });
+        setPromptMsg({ ok: true, text: 'Saved. The next reply uses it.' });
         markSaved('prompt', promptDraft);
         setDraftNote('');
         loadIdentity();
@@ -254,7 +254,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
         const res = await fbFetch(`/fusebox/prompt/${id}/restore`, { method: 'POST' });
         const data = await res.json();
         if (data.ok) {
-          setPromptMsg({ ok: true, text: 'Restored. The next reply reverts to this version.' });
+          setPromptMsg({ ok: true, text: 'Restored. The next reply uses this version.' });
           setPreview(null);
           loadIdentity();
         } else {
@@ -320,9 +320,9 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
     try {
       const res = await fbFetch('/fusebox/voice/validate', { method: 'POST' });
       const data = await res.json();
-      setVoiceMsg({ ok: !!data.valid, text: data.detail ?? 'No verdict.' });
+      setVoiceMsg({ ok: !!data.valid, text: data.detail ?? 'The check gave no answer.' });
     } catch {
-      setVoiceMsg({ ok: false, text: 'Validate failed — the panel is not answering.' });
+      setVoiceMsg({ ok: false, text: "Couldn't check it — the panel is not answering." });
     } finally {
       setIdentityBusy(false);
     }
@@ -337,27 +337,27 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
 
       {promptErr && <div className="fusebox__keyserr">{promptErr}</div>}
       {!promptData && !promptErr && (
-        <div className="fusebox__checking">Reading the identity circuit…</div>
+        <div className="fusebox__checking">Reading Identity…</div>
       )}
 
       {promptData && (
         <>
-          <div className="fusebox__seclabel">Static core prompt</div>
+          <div className="fusebox__seclabel">Who {houseIdentity.companion_name} is</div>
           <textarea
             className="fusebox__editor"
-            aria-label="Static core prompt"
+            aria-label={`Who ${houseIdentity.companion_name} is`}
             value={promptDraft}
             spellCheck={false}
             onChange={(e) => setPromptDraft(e.target.value)}
           />
           <div className="fusebox__editmeta">
             <span>
-              {promptDraft.length.toLocaleString()} chars · ≈{Math.round(promptDraft.length / 3.7).toLocaleString()} tokens
+              {promptDraft.length.toLocaleString()} characters · about {Math.round(promptDraft.length / 3.7).toLocaleString()} tokens with every message
             </span>
             <span className="fusebox__edithint">
               {promptData.active && promptDraft === promptData.active.content
-                ? 'unchanged from the active version'
-                : 'edited — save to make it live'}
+                ? 'no changes'
+                : 'changed — save to use it'}
             </span>
           </div>
           <div className="fusebox__saverow">
@@ -394,7 +394,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
               <div className="fusebox__keymain">
                 <span
                   className={`fusebox__keydot ${v.is_active ? 'fusebox__keydot--set' : ''}`}
-                  title={v.is_active ? `Active — this is what ${houseIdentity.companion_name} runs on` : 'History'}
+                  title={v.is_active ? `${houseIdentity.companion_name} uses this one` : 'An older version'}
                 />
                 <div className="fusebox__keyid">
                   <span className="fusebox__keyname">
@@ -462,8 +462,8 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
             </button>
           </div>
           <div className="fusebox__foot">
-            Validate checks the SAVED voice id against the ElevenLabs account — save
-            first, then validate. The next voice note uses whatever is saved here.
+            Save first, then press Validate to check the voice with ElevenLabs. The next voice note uses
+            the voice saved here.
           </div>
           {voiceMsg && (
             <div className={`fusebox__keynote ${voiceMsg.ok ? '' : 'fusebox__keynote--bad'}`}>
@@ -473,9 +473,8 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
 
           <div className="fusebox__seclabel">The names</div>
           <div className="fusebox__foot">
-            Who lives here — the house, the companion, you. Every surface
-            (composer, bubbles, labels, the launcher) follows a save with
-            no deploy.
+            What to call the house, your companion and you. Every page uses the new name as soon as you
+            save.
           </div>
           <div className="fusebox__voicerow">
             <Labelled as="House's name">
@@ -571,9 +570,8 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
 
           <div className="fusebox__seclabel">Where the house opens</div>
           <div className="fusebox__foot">
-            The room every device lands on, and where Back returns to. A ?room= link
-            still opens its own room. If this can&apos;t be read, the house opens on
-            the Front Room.
+            The room you see first, on every device. Back brings you here too. If the house can&apos;t
+            tell which one you picked, it opens in the Front Room.
           </div>
           {landing && (
             <div className="fusebox__voicerow">
@@ -584,7 +582,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
                 onChange={(e) => void saveLanding(e.target.value)}
               >
                 {!landingRooms.some((r) => r.name === landing) && (
-                  <option value={landing}>{landing} (not live)</option>
+                  <option value={landing}>{landing} (not in the house now)</option>
                 )}
                 {landingRooms.map((r) => (
                   <option key={r.name} value={r.name}>
@@ -604,9 +602,9 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
             <>
               <div className="fusebox__seclabel">Which Claude {said.he} thinks with</div>
               <div className="fusebox__foot">
-                The model behind {said.his} Front Room replies, from the models your Anthropic key
-                can use. Voice notes, the gallery and the little helpers keep their own. If
-                the pick is ever retired, {said.he} falls back to {brainDefault || 'the default'}.
+                The AI behind {said.his} replies in the Front Room. The list is what your Anthropic key can use.
+                Voice notes, the Gallery and small jobs use their own. If the one you pick is ever
+                retired, {said.he} uses {brainDefault || 'the usual one'} instead.
               </div>
               {brainModel && (
                 <div className="fusebox__voicerow">
@@ -617,7 +615,7 @@ export function IdentityCircuit({ open, ready, onBack, thinksWith }: CircuitProp
                     onChange={(e) => void saveBrainModel(e.target.value)}
                   >
                     {!brainModels.some((m) => m.id === brainModel) && (
-                      <option value={brainModel}>{brainModel} (not on the key's list)</option>
+                      <option value={brainModel}>{brainModel} (not on your key's list)</option>
                     )}
                     {brainModels.map((m) => (
                       <option key={m.id} value={m.id}>

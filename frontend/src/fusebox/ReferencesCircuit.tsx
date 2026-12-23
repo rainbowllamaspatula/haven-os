@@ -69,7 +69,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
     if (file && file.size > REF_MAX_MB * 1024 * 1024) {
       setRefMsg({
         ok: false,
-        text: `That image is ${(file.size / (1024 * 1024)).toFixed(1)} MiB — getimg caps references at ${REF_MAX_MB} MiB. Re-export it smaller.`,
+        text: `That picture is ${(file.size / (1024 * 1024)).toFixed(1)} MB, and getimg takes up to ${REF_MAX_MB} MB. Save a smaller copy and use that.`,
       });
       return;
     }
@@ -105,8 +105,8 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
         setRefMsg({
           ok: true,
           text: data.created
-            ? `Reference "${refForm.slug}" created — it is in the Gallery composer now, no deploy.`
-            : 'Saved. The render pass reads the new words on its next generation.',
+            ? `"${refForm.slug}" is added. You can pick it in the Gallery now.`
+            : 'Saved. The next picture uses the new words.',
         });
         setRefForm(null);
         if (refFileRef.current) refFileRef.current.value = '';
@@ -135,7 +135,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
         const data = await res.json();
         setRefMsg(
           data.ok
-            ? { ok: true, text: row.active ? `"${row.slug}" hidden from the composer.` : `"${row.slug}" back in the composer.` }
+            ? { ok: true, text: row.active ? `"${row.slug}" is hidden in the Gallery.` : `"${row.slug}" is back in the Gallery.` }
             : { ok: false, text: data.error ?? 'Update failed.' },
         );
         if (data.ok) loadRefs();
@@ -162,7 +162,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
         const data = await res.json();
         setRefMsg(
           data.ok
-            ? { ok: true, text: `Deleted "${row.slug}" — row and image both gone.` }
+            ? { ok: true, text: `Deleted "${row.slug}" and its picture.` }
             : { ok: false, text: data.error ?? 'Delete failed.' },
         );
         if (data.ok) loadRefs();
@@ -184,7 +184,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
 
       <div className="fusebox__memfilters">
         <span className="fusebox__edithint">
-          Descriptions are what the render pass weaves into prompts — canon lives here.
+          The Gallery reads the description when it draws, so say what matters most.
         </span>
         <span className="fusebox__memformspacer" />
         <button
@@ -251,7 +251,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
           <div className="fusebox__memformrow">
             <input ref={refFileRef} type="file" accept="image/png,image/jpeg,image/webp" className="fusebox__file" />
             <span className="fusebox__edithint">
-              {refForm.id ? 'leave empty to keep the current image' : `required · max ${REF_MAX_MB} MiB`}
+              {refForm.id ? 'leave empty to keep the picture it has' : `needs a picture, up to ${REF_MAX_MB} MB`}
             </span>
             <span className="fusebox__memformspacer" />
             <label className="fusebox__check">
@@ -260,7 +260,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
                 checked={refForm.active}
                 onChange={(e) => setRefForm((f) => f && { ...f, active: e.target.checked })}
               />
-              active
+              show in the Gallery
             </label>
             <button className="fusebox__keybtn" onClick={() => setRefForm(null)}>
               Cancel
@@ -287,7 +287,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
         </div>
       )}
       {refErr && <div className="fusebox__keyserr">{refErr}</div>}
-      {!refRows && !refErr && <div className="fusebox__checking">Reading the bank…</div>}
+      {!refRows && !refErr && <div className="fusebox__checking">Reading your references…</div>}
 
       {refRows?.map((r) => (
         <div key={r.id} className={`fusebox__keyrow ${r.active ? '' : 'fusebox__memrow--archived'}`}>
@@ -338,7 +338,7 @@ export function ReferencesCircuit({ open, ready, onBack }: CircuitProps) {
         </div>
       ))}
       {refRows && refRows.length === 0 && (
-        <div className="fusebox__checking">The bank is empty — add the first face.</div>
+        <div className="fusebox__checking">Nothing here yet. Add the first face or place.</div>
       )}
     </div>
   );

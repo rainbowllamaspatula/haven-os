@@ -72,7 +72,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
     name: 'Keys',
     blurb: <KeysBlurb />,
     title: 'Keys',
-    sub: 'Values go in, never come out. Rotation is deploy-free.',
+    sub: 'Once a key is saved, nobody can read it back, not even you.',
     show: ({ open, ready, onBack }) => <HouseKeys open={open} ready={ready} onBack={onBack} />,
   },
   {
@@ -80,9 +80,9 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 2,
     icon: 'ti-fingerprint',
     name: 'Identity',
-    blurb: 'The static core prompt, versioned and restorable. Voice ID.',
+    blurb: 'Who your companion is, their voice, and the names in the house.',
     title: 'Identity',
-    sub: 'The static core, versioned. It rides every call — length is money.',
+    sub: 'Who your companion is. Every version is kept. It goes with every message, so a longer one costs more.',
     show: ({ open, ready, onBack }) => <IdentityCircuit open={open} ready={ready} onBack={onBack} thinksWith={<BrainPicker open={open} ready={ready} />} />,
   },
   {
@@ -101,9 +101,9 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 4,
     icon: 'ti-photo',
     name: 'References',
-    blurb: 'The Gallery reference bank — faces, places, uploads.',
+    blurb: 'Faces and places for the Gallery to draw from.',
     title: 'References',
-    sub: 'The Gallery reference bank. A new face is an upload and a row — never a deploy.',
+    sub: 'Faces and places for the Gallery to draw from. Add a picture and describe it.',
     show: ({ open, ready, onBack }) => <ReferencesCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {
@@ -112,9 +112,9 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 5,
     icon: 'ti-sparkles',
     name: 'Gallery models',
-    blurb: "Which getimg models show in the Gallery composer — up to five, from getimg's live list.",
+    blurb: 'Which models you can pick from in the Gallery, up to five.',
     title: 'Gallery models',
-    sub: "The composer's model chips. Picked from getimg's live list — a new model is a tick, never a deploy.",
+    sub: 'Which models you can pick from in the Gallery. Tick up to five.',
     show: ({ open, ready, onBack }) => <GalleryModelsCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {
@@ -136,7 +136,7 @@ const HOUSE_CIRCUITS: Circuit[] = [
     name: 'Workshop blocks',
     blurb: 'Lists of your own from Notion, laid out in the Workshop.',
     title: 'Workshop blocks',
-    sub: 'One or more databases, one sorted list. A new block is a save, never a deploy.',
+    sub: 'Lists of your own, each from one or more databases.',
     show: ({ open, ready, onBack }) => <WorkshopCircuit open={open} ready={ready} onBack={onBack} mappings={false} />,
   },
   {
@@ -144,9 +144,9 @@ const HOUSE_CIRCUITS: Circuit[] = [
     place: 9,
     icon: 'ti-palette',
     name: 'Décor',
-    blurb: 'Themes as data — colours, fonts, versions. Repaint with a row.',
+    blurb: "Your house's colours and fonts.",
     title: 'Décor',
-    sub: 'The design system as data. Versioned like Identity — a bad paste never bricks the walls.',
+    sub: 'Colours and fonts. Every save is kept, so you can always go back.',
     show: ({ open, ready, onBack }) => <DecorCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {
@@ -179,7 +179,7 @@ const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
     name: 'Dressing Room',
     blurb: 'Home place for the weather, and where hot turns to warm, cool and cold.',
     title: 'Dressing Room',
-    sub: 'Where the weather is read for what to wear. A change is a save, never a deploy.',
+    sub: 'Which place the weather is for, and what counts as hot or cold.',
     show: wiring('wardrobe', ({ open, ready }) => <WardrobeSettings open={open} ready={ready} />),
   },
   kitchen: {
@@ -189,7 +189,7 @@ const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
     name: 'Kitchen',
     blurb: 'The shopping list it keeps, the quick button, and when lunch turns into dinner.',
     title: 'Kitchen',
-    sub: 'How the Kitchen thinks. A change is a save, never a deploy.',
+    sub: 'How the Kitchen suggests meals and keeps its list.',
     show: wiring('kitchen', ({ open, ready }) => <KitchenSettings open={open} ready={ready} />),
   },
   hearth: {
@@ -197,9 +197,9 @@ const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
     place: 6,
     icon: 'ti-flame',
     name: 'Hearth registry',
-    blurb: "Goodnight, vacuums, audio — this house's wiring, as data.",
+    blurb: 'Goodnight, the vacuums and the speakers.',
     title: 'Hearth registry',
-    sub: "Goodnight, vacuums, audio — this house's wiring, as data. Light scenes of the house's own, too.",
+    sub: "What Goodnight does, which vacuums and speakers the Hearth has, and the house's own light scenes.",
     show: ({ open, ready, onBack }) => (
       <HearthCircuit open={open} ready={ready} onBack={onBack} more={isOn('light_scenes') && <LightScenesSettings open={open} ready={ready} />} />
     ),
@@ -209,9 +209,9 @@ const ROOM_CIRCUITS: Record<RoomCircuit, Omit<Circuit, 'view'>> = {
     place: 7,
     icon: 'ti-home-cog',
     name: 'Hearth house',
-    blurb: "Every Home Assistant device by room, plus HA's scenes and scripts as quick actions: what the Hearth shows (and may touch), nicknames, order.",
+    blurb: 'Which Home Assistant devices the Hearth shows, their nicknames and their order.',
     title: 'Hearth house',
-    sub: "Home Assistant's devices, curated. Ticked is what the room sees and the only thing it may control.",
+    sub: "Tick what the Hearth shows. It can't control anything that isn't ticked.",
     show: wiring('hearthhouse', ({ onLocked, unlocks }) => <HouseWiring onLocked={onLocked} unlocks={unlocks} />),
   },
 };

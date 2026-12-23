@@ -92,7 +92,7 @@ export function GalleryModelsCircuit({ open, ready, onBack }: CircuitProps) {
           setGmMsg({
             ok: true,
             text: reset
-              ? 'Back to the curated five. The Gallery picks it up next time it opens.'
+              ? 'Back to the usual five. The Gallery shows them next time it opens.'
               : 'Saved. The Gallery shows these next time it opens.',
           });
         } else {
@@ -121,10 +121,10 @@ export function GalleryModelsCircuit({ open, ready, onBack }: CircuitProps) {
         <>
           <div className="fusebox__seclabel">
             Showing in the Gallery ({gmShown.length}/{MAX_SHOWN_MODELS})
-            {gmDefault && !gmDirty ? ' · the curated five' : ''}
+            {gmDefault && !gmDirty ? ' · the usual five' : ''}
           </div>
           <div className="fusebox__foot">
-            These are the composer&apos;s model chips, in this order. The first one is preselected.
+            These are the models you can pick from in the Gallery, in this order. The first one is already picked for you.
             {ALWAYS_DRAWS} with Nano Banana 2, whatever is picked here.
           </div>
           {gmShown.map((id, i) => {
@@ -138,7 +138,7 @@ export function GalleryModelsCircuit({ open, ready, onBack }: CircuitProps) {
                       <span className="fusebox__refslug">{id}</span>
                     </span>
                     <span className="fusebox__keyconsumer">
-                      {m ? `${i === 0 ? 'preselected · ' : ''}${m.maxRefs} refs` : "getimg doesn't list this one now"}
+                      {m ? `${i === 0 ? 'already picked · ' : ''}up to ${m.maxRefs} reference pictures` : "getimg doesn't list this one now"}
                     </span>
                   </div>
                   <div className="fusebox__keyactions">
@@ -162,7 +162,7 @@ export function GalleryModelsCircuit({ open, ready, onBack }: CircuitProps) {
               {gmBusy ? 'Saving…' : 'Save'}
             </button>
             <button className="fusebox__keybtn" disabled={gmBusy || (gmDefault && !gmDirty)} onClick={() => void saveGm(true)}>
-              Back to the curated five
+              Back to the usual five
             </button>
             <span className="fusebox__edithint">{gmShown.length === 0 ? 'pick at least one' : ''}</span>
             <UnsavedMark show={unsaved('gm', gmShown)} onDiscard={() => discard('gm', setGmShown)} />
@@ -200,8 +200,8 @@ export function GalleryModelsCircuit({ open, ready, onBack }: CircuitProps) {
                         <span className="fusebox__refslug">{m.id}</span>
                       </span>
                       <span className="fusebox__keyconsumer">
-                        {m.maxRefs > 0 ? `${m.maxRefs} refs` : 'no refs'} · {m.resolutions.join('/')} ·{' '}
-                        {m.aspectRatios.length} ratios
+                        {m.maxRefs > 0 ? `up to ${m.maxRefs} reference pictures` : 'no reference pictures'} · {m.resolutions.join('/')} ·{' '}
+                        {m.aspectRatios.length} shapes
                         {m.fromPrice ? ` · from $${Number(m.fromPrice).toFixed(3)}` : ''}
                       </span>
                     </div>

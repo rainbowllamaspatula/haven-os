@@ -156,7 +156,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
       });
       if (d.ok) {
         await load();
-        setMsg({ ok: true, text: 'Saved. The Hearth follows on its next poll.' });
+        setMsg({ ok: true, text: 'Saved. The Hearth shows it in a moment.' });
       } else setMsg({ ok: false, text: d.error ?? 'Save failed.' });
     } catch {
       setMsg({ ok: false, text: 'Save failed — the panel is not answering.' });
@@ -236,7 +236,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
         <section className="hw__section">
           <h3 className="hw__h">Room order</h3>
           <p className="hw__note">
-            HA's rooms, in the order the Hearth shows them. A room HA adds later joins the end.
+            Home Assistant's rooms, in the order the Hearth shows them. A new room joins at the end.
           </p>
           <ul className="hw__list">
             {rooms.map((r, i) => (
@@ -268,8 +268,9 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
         <section className="hw__section">
           <h3 className="hw__h">Quick actions</h3>
           <p className="hw__note">
-            Home Assistant's own scenes and scripts. Ticked ones are the Hearth's chips, in this order (Goodnight
-            stays a big button beside Everything off). Only a ticked one can be run from the room. A nickname changes the chip, not HA.
+            Home Assistant's own scenes and scripts. Tick the ones you want as buttons in the Hearth, in
+            this order. Only a ticked one can be run from there. A nickname changes the button, not Home
+            Assistant. Goodnight keeps its own big button.
           </p>
           {actionRows.map((r) => {
             const e = edits[r.id] ?? { shown: r.shown, nickname: '', tap: !!r.tap };
@@ -281,7 +282,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
                 <input
                   type="checkbox"
                   className="hw__check"
-                  aria-label={`Show ${label} as a chip`}
+                  aria-label={`Show ${label} as a button`}
                   checked={e.shown}
                   onChange={(ev) => edit(r.id, { shown: ev.target.checked })}
                 />
@@ -291,7 +292,7 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
                   {changed ? <span className="hw__changed"> · unsaved</span> : null}
                 </div>
                 <div className="hw__entmeta">
-                  {r.domain === 'scene' ? 'Scene' : 'Script'} · {r.id} · {r.defaultShown ? 'a chip' : 'hidden'} by
+                  {r.domain === 'scene' ? 'Scene' : 'Script'} · {r.id} · {r.defaultShown ? 'a button' : 'hidden'} by
                   default{r.defaultShown ? '' : `: ${r.why}`}
                 </div>
                 {e.shown && (
@@ -331,9 +332,9 @@ export function HouseWiring({ onLocked, unlocks }: { onLocked: () => void; unloc
         <section className="hw__section">
           <h3 className="hw__h">What the Hearth sees</h3>
           <p className="hw__note">
-            {totalShown} of {rows.length} entities shown. Ticked means the Hearth shows it, and only a ticked
-            light, speaker or vacuum can ever be controlled from the room. {READ_ONLY} stay read only. A
-            nickname replaces HA's name in the room.
+            {totalShown} of {rows.length} shown. Tick what you want to see in the Hearth. Only a ticked light, speaker or
+            vacuum can be controlled from there. {READ_ONLY} can be seen but not controlled, unless you allow a plug below.
+            A nickname is only used in the Hearth.
           </p>
           <div className="hw__row">
             <input

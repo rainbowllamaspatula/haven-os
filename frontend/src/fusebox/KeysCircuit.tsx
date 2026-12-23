@@ -82,8 +82,8 @@ export function KeysCircuit({
         if (data.ok) {
           // The save now carries its own live-test verdict (F7/F8) — show it
           // honestly: a stored-but-failing key must never read as a win.
-          const saved = data.created ? 'Created in the store' : 'Rotated in the store';
-          if (data.test?.ok) note(name, true, `${saved} — verified: ${data.test.detail}`);
+          const saved = data.created ? 'Saved' : 'Swapped';
+          if (data.test?.ok) note(name, true, `${saved}, and it works: ${data.test.detail}`);
           else if (data.test) note(name, false, `${saved}, but the test failed: ${data.test.detail}`);
           else note(name, true, `${saved}.`);
           setRotating(null);
@@ -93,7 +93,7 @@ export function KeysCircuit({
           note(name, false, data.error ?? 'Save failed.');
         }
       } catch {
-        note(name, false, 'Save failed — the store is not answering.');
+        note(name, false, 'Save failed — the panel is not answering.');
       } finally {
         setKeyBusy(null);
       }
@@ -109,7 +109,7 @@ export function KeysCircuit({
       try {
         const res = await fbFetch(`/fusebox/keys/${name}/test`, { method: 'POST' });
         const data = await res.json();
-        note(name, !!data.ok, data.detail ?? 'No verdict.');
+        note(name, !!data.ok, data.detail ?? 'The test gave no answer.');
         // The verdict is recorded server-side as the key's health flag —
         // refresh so the row's verified state matches what readiness now sees.
         loadKeys();
@@ -130,7 +130,7 @@ export function KeysCircuit({
       </button>
 
       {keysErr && <div className="fusebox__keyserr">{keysErr}</div>}
-      {!keys && !keysErr && <div className="fusebox__checking">Reading the registry…</div>}
+      {!keys && !keysErr && <div className="fusebox__checking">Reading your keys…</div>}
       {first?.(loadKeys)}
 
       {keys?.filter((k) => !elsewhere?.includes(k.name)).map((k) => (
@@ -150,9 +150,9 @@ export function KeysCircuit({
                 k.tested?.ok
                   ? 'Tested and passed'
                   : k.set && k.tested
-                    ? 'In the store, but failing its test'
+                    ? 'Saved, but it failed its test'
                     : k.set
-                      ? 'In the store, never tested — could be a deploy-time placeholder'
+                      ? 'Saved, but never tested'
                       : 'Not set yet'
               }
             />
@@ -162,11 +162,11 @@ export function KeysCircuit({
             </div>
             <span className="fusebox__keymeta">
               {k.tested?.ok
-                ? `verified ${agoLabel(new Date(k.tested.tested_at).getTime())}`
+                ? `tested ${agoLabel(new Date(k.tested.tested_at).getTime())}`
                 : k.set && k.tested
-                  ? 'failing its test'
+                  ? 'failed its test'
                   : k.set
-                    ? 'set, unverified'
+                    ? 'saved, not tested'
                     : 'not set'}
             </span>
             <div className="fusebox__keyactions">
@@ -229,9 +229,8 @@ export function KeysCircuit({
       {keys && connections}
 
       <div className="fusebox__foot">
-        Tests run against the value the house actually runs on, and every verdict is
-        recorded: rooms light only on a key that has passed. Rotation is live on the
-        next call; no deploy.
+        Press Test to check a key. A room only lights up once its key has passed. Press Rotate to
+        swap a key for a new one, and the house uses it straight away.
       </div>
     </div>
   );

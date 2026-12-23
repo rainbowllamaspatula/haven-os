@@ -25,9 +25,9 @@ export function LightScenesSettings({ open, ready }: Pick<CircuitProps, 'open' |
       .then((r) => r.json())
       .then((d) => {
         if (d.ok) arrive('scenes', { scene_lights: d.scene_lights, scenes: d.scenes }, setIt);
-        else setMsg({ ok: false, text: d.error ?? 'The light scenes are not answering.' });
+        else setMsg({ ok: false, text: d.error ?? "Couldn't read the light scenes." });
       })
-      .catch(() => setMsg({ ok: false, text: 'The light scenes are not answering.' }));
+      .catch(() => setMsg({ ok: false, text: "Couldn't read the light scenes." }));
   }, [open, ready, arrive]);
 
   const change = (f: (s: LightScenes) => LightScenes) => setIt((s) => s && f(s));
@@ -55,7 +55,7 @@ export function LightScenesSettings({ open, ready }: Pick<CircuitProps, 'open' |
     try {
       const d = await (await fbFetch('/fusebox/hearth/scenes/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it) })).json();
       if (d.ok) markSaved('scenes', it);
-      setMsg(d.ok ? { ok: true, text: 'Saved. The next scene tap uses it.' } : { ok: false, text: d.error ?? 'Save failed.' });
+      setMsg(d.ok ? { ok: true, text: 'Saved. The scene uses it from now on.' } : { ok: false, text: d.error ?? 'Save failed.' });
     } catch {
       setMsg({ ok: false, text: 'Save failed — the panel is not answering.' });
     } finally {
@@ -67,7 +67,7 @@ export function LightScenesSettings({ open, ready }: Pick<CircuitProps, 'open' |
   return (
     <>
       <div className="fusebox__seclabel">Light scenes of your own</div>
-      <div className="fusebox__edithint">Each is a chip in the Hearth. The lights first, then a brightness for each, 0 to 100.</div>
+      <div className="fusebox__edithint">Each one is a button in the Hearth. Pick the lights first, then a brightness for each, 0 to 100.</div>
       {!it && !msg && <div className="fusebox__checking">Reading the scenes…</div>}
       {it && (
         <>
@@ -86,9 +86,9 @@ export function LightScenesSettings({ open, ready }: Pick<CircuitProps, 'open' |
           ))}
           <div className="fusebox__memformrow">
             <button className="fusebox__keybtn" onClick={() => void ask()}>
-              Fetch lights from HA
+              Look in Home Assistant
             </button>
-            <span className="fusebox__edithint">what this house actually exposes — click to add</span>
+            <span className="fusebox__edithint">shows the lights the house can use. Press one to add it.</span>
           </div>
           {seen && (
             <div className="fusebox__halights">

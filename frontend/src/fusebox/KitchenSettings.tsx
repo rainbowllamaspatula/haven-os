@@ -42,7 +42,7 @@ export function KitchenSettings({ open, ready }: Pick<CircuitProps, 'open' | 're
         else
           setKitchenMsg({
             ok: false,
-            text: d.error ?? 'No Kitchen settings yet. They arrive with the Kitchen migration.',
+            text: d.error ?? 'No Kitchen settings yet.',
           });
       })
       .catch(() => setKitchenMsg({ ok: false, text: 'The Kitchen settings are not answering.' }));
@@ -62,7 +62,7 @@ export function KitchenSettings({ open, ready }: Pick<CircuitProps, 'open' | 're
       if (data.ok) markSaved('kitchen', kitchen);
       setKitchenMsg(
         data.ok
-          ? { ok: true, text: 'Saved. The Kitchen reads them on its next look.' }
+          ? { ok: true, text: 'Saved. The Kitchen uses them from now on.' }
           : { ok: false, text: data.error ?? 'Save failed.' },
       );
     } catch {
