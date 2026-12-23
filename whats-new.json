@@ -1,6 +1,11 @@
 {
 	"releases": [
 		{
+			"version": "1.4.1",
+			"date": "2026-12-23",
+			"new": ["When you try another AI service and go back to Anthropic, the model you had before is already picked."]
+		},
+		{
 			"version": "1.4.0",
 			"date": "2026-12-23",
 			"new": [

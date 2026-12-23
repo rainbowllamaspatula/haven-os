@@ -269,7 +269,8 @@ export async function thinking(db: SupabaseClient): Promise<Thinking> {
 		...(service === "other" ? { name: text(p.name), base: text(p.base) } : {}),
 		...(service === "anthropic" ? {} : { sees: p.sees !== false }),
 		...(pick?.label && pick.model === model ? { label: pick.label } : {}),
-		picks,
+		// A house that left before its Claude was remembered starts from the usual one, not from nothing.
+		picks: service === "anthropic" ? picks : { anthropic: { model: DEFAULT_BRAIN_MODEL }, ...picks },
 		keys: { anthropic: ok("ANTHROPIC_API_KEY"), openrouter: ok("OPENROUTER_API_KEY"), other: ok(SERVICE_KEY) },
 	};
 }
@@ -277,15 +278,23 @@ export async function thinking(db: SupabaseClient): Promise<Thinking> {
 /** Is there something to think with: a service, its key, and a model? */
 export const canThink = (t: Thinking): boolean => t.keys[t.service] && !!t.model;
 
+/** The Claude in use as the house moves off it. It may never have been picked here: it came with the house, or from before there was a choice. */
+function leaving(set: Map<string, unknown>): Picks {
+	const service = ((set.get(BRAIN_PROVIDER_KEY) ?? {}) as { service?: unknown }).service ?? "anthropic";
+	const model = set.get(BRAIN_MODEL_KEY);
+	const had = (set.get(PICKS) as Picks | undefined)?.anthropic;
+	return service === "anthropic" && isModelId(model) && had?.model !== model ? { anthropic: { model } } : {};
+}
+
 /** All in one go, so there's never a moment with one company's model and another's address or key. */
 async function keep(db: SupabaseClient, provider: object, model: string, picks: Picks, more: { key: string; value: unknown }[] = []): Promise<void> {
 	const now = new Date().toISOString();
-	const had = (await rows(db)).get(PICKS) as Picks | undefined;
+	const set = await rows(db);
 	const { error } = await db.from("preferences").upsert(
 		[
 			{ key: BRAIN_PROVIDER_KEY, value: provider, updated_at: now },
 			{ key: BRAIN_MODEL_KEY, value: model, updated_at: now },
-			{ key: PICKS, value: { ...had, ...picks }, updated_at: now },
+			{ key: PICKS, value: { ...(set.get(PICKS) as Picks | undefined), ...leaving(set), ...picks }, updated_at: now },
 			...more.map((r) => ({ ...r, updated_at: now })),
 		],
 		{ onConflict: "key" },
