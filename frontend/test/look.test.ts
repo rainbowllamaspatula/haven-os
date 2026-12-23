@@ -2,7 +2,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLOR_SLOTS, FONT_SLOTS, FONT_STACKS } from '../../backend/src/look.ts';
+import { COLOR_SLOTS, FONT_SLOTS, FONT_STACKS, WRITING } from '../../backend/src/look.ts';
+import { readableInk } from '../../shared/readable.ts';
 
 const css = readFileSync(new URL('../src/look.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const [dark, light] = css.split("[data-decor-mode='light']");
@@ -14,6 +15,17 @@ describe("the house's look", () => {
     for (const s of COLOR_SLOTS) {
       assert.equal(d.get(s.key)?.toUpperCase(), s.neutral.dark.toUpperCase(), `${s.key}, dark`);
       assert.equal((l.get(s.key) ?? d.get(s.key))?.toUpperCase(), s.neutral.light.toUpperCase(), `${s.key}, light`);
+    }
+  });
+
+  it("and so do the words on Lantern's own amber and ember", () => {
+    for (const [mode, css] of [['dark', tokens(dark)], ['light', tokens(light)]] as const) {
+      const c = Object.fromEntries(COLOR_SLOTS.map((s) => [s.key, s.neutral[mode]]));
+      for (const w of WRITING) {
+        const here = css.get(w.name)?.replace(/^var\(--([\w-]+)\)$/, (_, key: string) => c[key]);
+        if (mode === 'dark' && w.name === 'on-bronze') continue; // by night the ember button uses --bronze-ink
+        assert.equal(here?.toUpperCase(), readableInk(c[w.on], w.inks(c)).toUpperCase(), `${w.name}, ${mode}`);
+      }
     }
   });
 

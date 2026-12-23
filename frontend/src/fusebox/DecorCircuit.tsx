@@ -8,6 +8,7 @@ import { without } from '../without.ts';
 import { useIdentity } from '../identity';
 import { Labelled } from './Labelled';
 import { fbFetch, type CircuitProps } from './shared';
+import { readableInk } from '../../../shared/readable';
 import { themeTemplate } from '../../../shared/theme-template';
 import { place } from '../../../shared/place';
 import { KEEPS_ITS_COLOURS } from '../this-house';
@@ -546,7 +547,7 @@ export function DecorCircuit({ open, ready, onBack, pinned }: CircuitProps & { p
                   <span style={{ color: get('tx2') }}>secondary</span>
                   <span style={{ color: get('tx3') }}>muted</span>
                 </div>
-                <span className="fusebox__dchip" style={{ background: get('teal'), color: get('pure') }}>
+                <span className="fusebox__dchip" style={{ background: get('teal'), color: readableInk(get('teal'), [get('pure'), get('teal-ink')]) }}>
                   primary
                 </span>
                 <span

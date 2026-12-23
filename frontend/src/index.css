@@ -966,6 +966,32 @@ button.project:last-child { border-bottom: 0; }
   background: none;
   padding: 0;
 }
+/* A block with its Copy button. The bar stays at the top while a long one scrolls by. */
+.copyblock { margin: 0.6em 0; }
+.copyblock__bar {
+  position: sticky;
+  top: -16px; /* over the conversation's own padding, so no line shows above it */
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 6px;
+  background: var(--surface-2);
+  border-radius: 8px 8px 0 0;
+}
+.copyblock__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tx);
+  font: 500 13px var(--body);
+  cursor: pointer;
+}
+.copyblock__btn:hover { background: color-mix(in srgb, var(--tx) 10%, transparent); }
+.bubble .copyblock pre { margin: 0; border-radius: 0 0 8px 8px; }
 .bubble blockquote {
   padding: 2px 2px 2px 10px;
 }
@@ -1715,6 +1741,7 @@ button.hh-room__head { cursor: pointer; }
   /* Chat spans the whole stage so it grows with the window; the bubbles
      carry the reading measure instead of the column. */
   .convo { padding: 20px 32px; }
+  .copyblock__bar { top: -20px; }
   .composer,
   .composer-chips,
   .composer-chips__notice { margin-inline: 32px; }

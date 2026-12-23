@@ -23,7 +23,8 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { COLOR_SLOTS, FONT_KEYS, FONT_SLOTS, FONT_STACKS, type FontSlotKey } from "./look";
+import { readableInk } from "../../shared/readable";
+import { COLOR_SLOTS, FONT_KEYS, FONT_SLOTS, FONT_STACKS, WRITING, type FontSlotKey } from "./look";
 
 // The palette and the fonts: each house has its own (look.ts).
 export { COLOR_SLOTS, FONT_KEYS, FONT_SLOTS, FONT_STACKS, type ColorSlot, type FontSlotKey } from "./look";
@@ -155,13 +156,21 @@ export function resolveDecor(tokens: DecorTokens | null): {
  * [data-decor-mode="light"], carried for the future switch. Values are
  * validated hex / curated stacks, so the emission is structurally safe to
  * inline in HTML (no user text ever reaches this string).
+ *
+ * WRITING (look.ts) is what a house works out for itself: the colour of the words
+ * on its main colours, so a theme can pick any colour and its buttons still read.
  */
 export function decorCss(tokens: DecorTokens | null): string {
 	const { colors, fonts } = resolveDecor(tokens);
-	const dark = COLOR_SLOTS.map((s) => `--${s.key}: ${colors[s.key].dark};`).join(" ");
-	const light = COLOR_SLOTS.map((s) => `--${s.key}: ${colors[s.key].light};`).join(" ");
+	const set = (mode: "dark" | "light") => {
+		const c = Object.fromEntries(COLOR_SLOTS.map((s) => [s.key, colors[s.key][mode]]));
+		return [
+			...COLOR_SLOTS.map((s) => `--${s.key}: ${c[s.key]};`),
+			...WRITING.map((w) => `--${w.name}: ${readableInk(c[w.on], w.inks(c))};`),
+		].join(" ");
+	};
 	const type = FONT_SLOTS.map((f) => `--${f.key}: ${FONT_STACKS[fonts[f.key]]};`).join(" ");
-	return `:root { ${dark} ${type} }\n[data-decor-mode="light"] { ${light} }`;
+	return `:root { ${set("dark")} ${type} }\n[data-decor-mode="light"] { ${set("light")} }`;
 }
 
 // ── The active theme, per request ────────────────────────────────────────────

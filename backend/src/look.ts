@@ -93,3 +93,16 @@ export const COLOR_SLOTS: ColorSlot[] = [
 	{ key: "bronze-ink", label: "Ink on warm accent", group: "Accent derivatives", neutral: { dark: "#FBF2E2", light: "#FFF9EE" } },
 	{ key: "pure", label: "Pure (knobs, play glyph)", group: "Accent derivatives", neutral: { dark: "#FBF2E2", light: "#FFFFFF" } },
 ];
+
+// ── What's written on what ───────────────────────────────────────────────────
+/** Words on a main colour: the CSS name, the slot behind it, and the colours to try, in order (decorCss). */
+export type Writing = { name: string; on: string; inks: (c: Record<string, string>) => string[] };
+/** Halfway to black: what the light set writes in on ember (look.css). */
+const deep = (hex: string) =>
+	`#${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) >> 1).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+
+/** Lantern's amber wants dark words and a deep colour wants light ones, so the house works it out for each theme. */
+export const WRITING: Writing[] = [
+	{ name: "on-teal", on: "teal", inks: (c) => [c["teal-ink"], c.pure, deep(c.tx)] },
+	{ name: "on-bronze", on: "bronze", inks: (c) => [c["bronze-ink"], c.pure, deep(c.tx)] },
+];

@@ -13,8 +13,8 @@
 .work-stub__icon, .work-stub__title { color: var(--dusk-text); }
 .work-stub__hint { color: color-mix(in srgb, var(--dusk-text) 72%, transparent); }
 
-/* By day this button is ember too, and wants the dark writing (look.css, --on-teal). */
-[data-decor-mode='light'] .kt__ate { color: var(--on-teal); }
+/* By day this button is ember, and wants the dark writing (look.css, --on-bronze). */
+[data-decor-mode='light'] .kt__ate { color: var(--on-bronze); }
 
 /* Three tiles in this house's ambient bar, not four. */
 @media (min-width: 880px) {
