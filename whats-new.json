@@ -1,6 +1,15 @@
 {
 	"releases": [
 		{
+			"version": "1.6.0",
+			"date": "2026-12-24",
+			"new": [
+				"You can let the Claude app look things up in your house. In the Fuse Box, open Connected apps, tick the rooms it can see, and follow the steps.",
+				"You can share your companion's memories with it too, one topic at a time. It can only ever read them.",
+				"It's all switched off until you switch it on, and you can disconnect it at any time. It never sees your chats."
+			]
+		},
+		{
 			"version": "1.5.2",
 			"date": "2026-12-23",
 			"new": [

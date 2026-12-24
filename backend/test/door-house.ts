@@ -15,9 +15,22 @@ const ROOMS = ["front_room", "workshop", "hearth", "gallery", "kitchen", "wardro
 
 export type Rpc = { result?: { tools?: { name: string; annotations?: { readOnlyHint: boolean } }[]; content?: { text: string }[]; isError?: boolean; serverInfo?: { name: string } }; error?: { code: number; message: string } };
 
+export type Memory = { id: string; title: string; content: string; type: string; category: string; active: boolean; entry_date: string | null; updated_at: string };
+
+/** The memories a question asks for, the way the database reads it. */
+function found(rows: Memory[], q: URLSearchParams): Memory[] {
+	const among = (column: string) => q.get(column)?.match(/^in\.\((.*)\)$/)?.[1].split(",") ?? [];
+	const has = (m: Memory) => q.getAll("or").every((or) => [...or.matchAll(/(title|content)\.ilike\.\*(.*?)\*/g)].some(([, column, word]) => m[column as "title" | "content"].toLowerCase().includes(word.toLowerCase())));
+	const from = Number(q.get("offset") ?? 0);
+	return rows
+		.filter((m) => String(m.active) === q.get("active")?.slice(3) && among("type").includes(m.type) && among("category").includes(m.category) && has(m))
+		.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+		.slice(from, from + Number(q.get("limit") ?? 1000));
+}
+
 export async function doorHouse(settings: Record<string, unknown> = {}) {
 	const prefs = new Map<string, unknown>(Object.entries({ "house.set_up": true, "auth.password": await hashPassword(PASSWORD), ...settings }));
-	const house = { prefs, rooms: [...ROOMS], calls: [] as string[], writes: [] as string[], broken: false };
+	const house = { prefs, rooms: [...ROOMS], calls: [] as string[], writes: [] as string[], broken: false, memories: [] as Memory[], asked: [] as URLSearchParams[] };
 
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : String(input));
@@ -29,6 +42,10 @@ export async function doorHouse(settings: Record<string, unknown> = {}) {
 		if (url.host !== "db.test") return new Response("not here", { status: 503 });
 		const table = url.pathname.slice("/rest/v1/".length);
 		if (table === "rooms") return Response.json(house.rooms.map((name) => ({ id: name, name, display_name: name, status: "live" })));
+		if (table === "memories") {
+			house.asked.push(url.searchParams);
+			return Response.json(found(house.memories, url.searchParams));
+		}
 		if (table !== "preferences") return Response.json([]);
 		const key = url.searchParams.get("key") ?? "";
 		if (house.broken && key.includes("connect.settings")) return Response.json({ message: "the database is asleep" }, { status: 500 });

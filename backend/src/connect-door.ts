@@ -1,12 +1,14 @@
 /**
  * The door an AI app comes in by (/mcp, mcp-server.ts), run by the owner from the
  * Fuse Box's Connected apps page. It's shut until they open it, it shares only the
- * rooms they tick, and it only looks unless they say it may change things.
+ * rooms and the topics of memory they tick (connect-memories.ts), and it only looks
+ * unless they say it may change things. A memory it can only ever read.
  *
  * Every pass it gives out carries the door's turn. Disconnecting everything makes a
  * new turn, and passes with the old one stop working straight away.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MEMORIES_READ, TOPICS, memoriesTool } from "./connect-memories";
 import { lantern } from "./front-door";
 import { roomsIn } from "./house-rooms";
 import type { OwnersDoor, ToolKind } from "./owners-door";
@@ -118,7 +120,10 @@ export const LOOK_ONLY = "This house only lets you look, so nothing was changed.
 
 // ── How it's set ────────────────────────────────────────────────────────────
 
-export type DoorSettings = { on: boolean; change: boolean; rooms: string[]; turn: string };
+export type DoorSettings = { on: boolean; change: boolean; rooms: string[]; topics: string[]; turn: string };
+
+/** Those of a list that are ticked, in the list's own order. Anything else that was kept is nothing. */
+const known = (list: readonly { id: string }[], ticked: unknown): string[] => (Array.isArray(ticked) ? list.map((x) => x.id).filter((id) => ticked.includes(id)) : []);
 
 /** As the owner left it. A house that's never opened it has it shut, with nothing ticked. */
 export async function loadDoor(db: SupabaseClient): Promise<DoorSettings> {
@@ -130,7 +135,8 @@ export async function loadDoor(db: SupabaseClient): Promise<DoorSettings> {
 		// With no turn there's nothing to tell a good pass by.
 		on: v.on === true && turn !== "",
 		change: v.change === true,
-		rooms: Array.isArray(v.rooms) ? SHAREABLE.map((s) => s.id).filter((id) => (v.rooms as unknown[]).includes(id)) : [],
+		rooms: known(SHAREABLE, v.rooms),
+		topics: known(TOPICS, v.topics),
 		turn,
 	};
 }
@@ -142,9 +148,9 @@ async function keep(db: SupabaseClient, value: DoorSettings): Promise<DoorSettin
 }
 
 /** Keeps the owner's switches and ticks. Whoever is connected stays connected. */
-export async function saveDoor(db: SupabaseClient, wanted: { on: boolean; change: boolean; rooms: string[] }): Promise<DoorSettings> {
+export async function saveDoor(db: SupabaseClient, wanted: { on: boolean; change: boolean; rooms: string[]; topics?: string[] }): Promise<DoorSettings> {
 	const was = await loadDoor(db);
-	return keep(db, { on: wanted.on, change: wanted.change, rooms: SHAREABLE.map((s) => s.id).filter((id) => wanted.rooms.includes(id)), turn: was.turn || crypto.randomUUID() });
+	return keep(db, { on: wanted.on, change: wanted.change, rooms: known(SHAREABLE, wanted.rooms), topics: known(TOPICS, wanted.topics ?? was.topics), turn: was.turn || crypto.randomUUID() });
 }
 
 /** Ends every connection. The door stays as it was, so an app can come back with the password. */
@@ -154,7 +160,7 @@ export async function disconnectAll(db: SupabaseClient): Promise<DoorSettings> {
 
 // ── The door itself ─────────────────────────────────────────────────────────
 
-const names = (rooms: readonly Shareable[]): string => new Intl.ListFormat("en", { type: "conjunction" }).format(rooms.map((s) => s.name));
+const listed = (names: string[]): string => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
 
 /** The page's own colours, and what it wears here. The words on the button go before the page's own text, which is the same colour. */
 const WEARS: [string, string][] = [
@@ -192,15 +198,17 @@ export const connectDoor: OwnersDoor = {
 		if (!door.on) return null;
 		const here = await roomsIn(db);
 		const shared = SHAREABLE.filter((s) => door.rooms.includes(s.id) && here.has(s.row));
-		const kindOf = (tool: string): ToolKind | null => shared.find((s) => Object.hasOwn(s.tools, tool))?.tools[tool] ?? null;
+		const kindOf = (tool: string): ToolKind | null => shared.find((s) => Object.hasOwn(s.tools, tool))?.tools[tool] ?? (tool === MEMORIES_READ && door.topics.length ? "look" : null);
 
 		return {
 			turn: door.turn,
 			page: (html) => {
-				const says = shared.length
-					? `It can look at: ${names(shared)}. ${door.change ? "It can change things there too." : "It can't change anything."}`
-					: "Nothing is shared with it yet. You choose what is in the Fuse Box, under Connected apps.";
-				return dressed(html).replace("</p>\n", () => `</p>\n<p>${says}</p>\n`);
+				const says = [
+					...(shared.length ? [`It can look at: ${listed(shared.map((s) => s.name))}. ${door.change ? "It can change things there too." : "It can't change anything."}`] : []),
+					...(door.topics.length ? [`It can read memories about: ${listed(door.topics)}. It can't change them.`] : []),
+				];
+				if (!says.length) says.push("Nothing is shared with it yet. You choose what is in the Fuse Box, under Connected apps.");
+				return dressed(html).replace("</p>\n", () => `</p>\n${says.map((s) => `<p>${s}</p>\n`).join("")}`);
 			},
 			password: async (request, typed) => {
 				const wait = await waitFor(db, request, env.SESSION_SECRET);
@@ -212,6 +220,7 @@ export const connectDoor: OwnersDoor = {
 				const nowWait = await wrongOne(db, request, env.SESSION_SECRET);
 				return nowWait ? waitWords(nowWait) : "That's not the house password.";
 			},
+			tools: door.topics.length ? [memoriesTool(door.topics)] : [],
 			offers: (tool) => {
 				const kind = kindOf(tool);
 				if (door.change || !kind) return kind;

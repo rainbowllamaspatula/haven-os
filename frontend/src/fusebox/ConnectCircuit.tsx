@@ -9,7 +9,11 @@ import { useOnLeave, useRun } from '../hooks';
 import { fbFetch, type CircuitProps } from './shared';
 
 type Shareable = { id: string; name: string; icon: string; what: string; changes: string; shared: boolean };
-type Door = { address: string; on: boolean; change: boolean; rooms: Shareable[] };
+type Topic = { id: string; what: string; shared: boolean };
+type Door = { address: string; on: boolean; change: boolean; rooms: Shareable[]; topics: Topic[] };
+
+const ticked = (list: { id: string; shared: boolean }[]) => list.filter((x) => x.shared).map((x) => x.id);
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
   const [door, setDoor] = useState<Door | null>(null);
@@ -48,7 +52,7 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
 
   const save = async (next: Door) => {
     setBusy(true);
-    await ask('/fusebox/connect/save', { on: next.on, change: next.change, rooms: next.rooms.filter((r) => r.shared).map((r) => r.id) });
+    await ask('/fusebox/connect/save', { on: next.on, change: next.change, rooms: ticked(next.rooms), topics: ticked(next.topics) });
     setBusy(false);
   };
   const disconnect = async () => {
@@ -59,7 +63,7 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
   };
 
   if (!open) return null;
-  const nothing = door !== null && !door.rooms.some((r) => r.shared);
+  const nothing = door !== null && ![...door.rooms, ...door.topics].some((x) => x.shared);
   return (
     <div className="fusebox__house">
       <button className="fusebox__back" onClick={onBack}>
@@ -77,7 +81,7 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
         <>
           <p className="fusebox__housenote">
             Let the Claude app look things up in your house. Ask it what&apos;s for dinner, and it can check your Kitchen. It
-            only sees what you tick here. Your chats and memories stay private.
+            only sees what you tick here. It never sees your chats.
           </p>
           <label className="fusebox__switchrow">
             <input type="checkbox" checked={door.on} disabled={busy} onChange={(e) => void save({ ...door, on: e.target.checked })} />
@@ -106,6 +110,33 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
             </label>
           ))}
 
+          <div className="fusebox__seclabel">Your companion&apos;s memories</div>
+          <p className="fusebox__housenote">
+            Claude can read what your companion remembers, one topic at a time. The topics are the categories on your Memories
+            page. It can never add, change or delete a memory.
+          </p>
+          <p className="fusebox__warn">
+            <b>Memories can be very personal, and some are about other people.</b> What Claude reads goes to Anthropic and stays in
+            your chat there. Unticking a topic stops it reading more, but can&apos;t take back what it has read.
+          </p>
+          <div className="fusebox__topics">
+            {door.topics.map((topic) => (
+              <label key={topic.id} className="fusebox__switchrow">
+                <input
+                  type="checkbox"
+                  checked={topic.shared}
+                  disabled={busy}
+                  onChange={(e) => void save({ ...door, topics: door.topics.map((t) => (t.id === topic.id ? { ...t, shared: e.target.checked } : t)) })}
+                />
+                <span>
+                  <b>{capital(topic.id)}</b>
+                  <small>{topic.what}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="fusebox__housenote">Archived, resolved and roleplay memories always stay home, whatever you tick.</p>
+
           <div className="fusebox__seclabel">What it can do</div>
           <label className="fusebox__switchrow">
             <input type="checkbox" checked={door.change} disabled={busy} onChange={(e) => void save({ ...door, change: e.target.checked })} />
@@ -113,7 +144,7 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
               <b>Let it change things too</b>
               <small>
                 {door.change
-                  ? 'On. It can add and change things in the rooms you ticked.'
+                  ? 'On. It can add and change things in the rooms you ticked. Memories it can only read.'
                   : 'Off. It can look, but it can’t change anything.'}
               </small>
             </span>
@@ -122,7 +153,7 @@ export function ConnectCircuit({ open, ready, onBack }: CircuitProps) {
           {door.on && (
             <>
               <div className="fusebox__seclabel">Connect Claude</div>
-              {nothing && <p className="fusebox__housenote">Tick at least one room first, so there&apos;s something to see.</p>}
+              {nothing && <p className="fusebox__housenote">Tick at least one thing first, so there&apos;s something to see.</p>}
               <div className="fusebox__houserow">
                 <code className="fusebox__address">{door.address}</code>
                 <button
