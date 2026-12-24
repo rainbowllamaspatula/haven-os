@@ -31,7 +31,8 @@ import { passwordMatches } from "./auth";
 import { loadIdentityProfile, NEUTRAL_PROFILE, resolveIdentityDeep, resolveIdentityText } from "./identity";
 import { houseName } from "./house-place";
 import { HOUSE } from "./rooms";
-import { LET_IN } from "./this-house";
+import { LET_IN, OWNERS_DOOR } from "./this-house";
+import type { OpenDoor } from "./owners-door";
 import { chatTools, filled, filledAll, openRooms, roomOpen } from "./room-code";
 
 // ── OAuth 2.1 for the connector (claude.ai offers no bearer field) ───────────
@@ -77,6 +78,8 @@ type TokenPayload = {
 	/** code-only: the redirect_uri and PKCE challenge the code is bound to. */
 	ru?: string;
 	cc?: string;
+	/** In a house whose owner runs the door: its turn when this was given out (owners-door.ts). */
+	n?: string;
 };
 
 async function mintToken(env: Env, payload: TokenPayload): Promise<string> {
@@ -89,6 +92,7 @@ async function verifyToken(
 	env: Env,
 	token: string,
 	kind: TokenPayload["t"],
+	turn?: string,
 ): Promise<TokenPayload | null> {
 	const dot = token.lastIndexOf(".");
 	if (dot <= 0) return null;
@@ -98,6 +102,8 @@ async function verifyToken(
 	try {
 		const payload = JSON.parse(b64urlDecode(body)) as TokenPayload;
 		if (payload.t !== kind) return null;
+		// From before the owner disconnected everything.
+		if (payload.n !== turn) return null;
 		if (typeof payload.exp !== "number" || payload.exp < Date.now()) return null;
 		return payload;
 	} catch {
@@ -111,15 +117,14 @@ async function pkceChallengeFromVerifier(verifier: string): Promise<string> {
 }
 
 /** The one-field authorize page: the house password, VDS-flavoured, self-contained. */
-function authorizePage(params: URLSearchParams, error?: string): Response {
+function authorizePage(params: URLSearchParams, open: OpenDoor | null, error?: string): Response {
 	const esc = (s: string) =>
 		s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 	const house = esc(houseName() ?? "the house");
 	const hidden = ["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "response_type", "scope"]
 		.map((k) => `<input type="hidden" name="${k}" value="${esc(params.get(k) ?? "")}">`)
 		.join("");
-	return new Response(
-		`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+	const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${house} — connect</title>
 <style>body{background:#0F1717;color:#F4F3F1;font-family:Inter,system-ui,sans-serif;display:grid;place-items:center;min-height:100dvh;margin:0}
 form{background:#1A2424;border:1px solid #3A4D4D;border-radius:14px;padding:28px;width:min(340px,90vw)}
@@ -136,9 +141,30 @@ ${hidden}
 <input type="password" name="password" placeholder="house password" autofocus autocomplete="current-password">
 <button>${LET_IN}</button>
 ${error ? `<div class="err">${esc(error)}</div>` : ""}
-</form>`,
-		{ status: error ? 401 : 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
-	);
+</form>`;
+	return new Response(open ? open.page(html) : html, {
+		status: error ? 401 : 200,
+		headers: {
+			"Content-Type": "text/html; charset=utf-8",
+			// Never kept, and never shown inside somebody else's page.
+			...(open ? { "Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'none'" } : {}),
+		},
+	});
+}
+
+/**
+ * The door as the owner has it (this-house.ts). `own` is false in a house whose
+ * owner doesn't run it. If the house can't tell how it's set, it's shut.
+ */
+async function askOwner(env: Env): Promise<{ own: false; open: null } | { own: true; open: OpenDoor | null }> {
+	if (!OWNERS_DOOR) return { own: false, open: null };
+	try {
+		const db = mcpDb(env);
+		return { own: true, open: db ? await OWNERS_DOOR.open(env, db) : null };
+	} catch (err) {
+		console.error("the /mcp door: couldn't read how it's set, so it stays shut:", err);
+		return { own: true, open: null };
+	}
 }
 
 /**
@@ -150,6 +176,12 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 	const url = new URL(request.url);
 	const origin = url.origin;
 	const path = url.pathname;
+
+	const { own, open } = await askOwner(env);
+	if (own && !open) {
+		return path === "/oauth/authorize" ? OWNERS_DOOR!.shut() : Response.json({ error: "temporarily_unavailable", error_description: "This door is shut." }, { status: 503 });
+	}
+	const turn = open ? { n: open.turn } : {};
 
 	// RFC 9728 — some clients request the bare path, some append the resource path.
 	if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") {
@@ -187,7 +219,7 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 			{
 				// Historical, like GALLERY_MCP_TOKEN: the live connector registered
 				// under this id, so it stays put whatever the house is called.
-				client_id: "vale-os-gallery",
+				client_id: OWNERS_DOOR?.name ?? "vale-os-gallery",
 				redirect_uris: Array.isArray(body.redirect_uris) ? body.redirect_uris : [],
 				token_endpoint_auth_method: "none",
 				grant_types: ["authorization_code", "refresh_token"],
@@ -210,25 +242,28 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 		if (params.get("response_type") !== "code" || !challenge || params.get("code_challenge_method") !== "S256") {
 			return new Response("authorization_code with S256 PKCE required", { status: 400 });
 		}
-		if (request.method === "GET") return authorizePage(params);
+		if (request.method === "GET") return authorizePage(params, open);
 
 		// POST — the house password is the whole identity check (single-user house).
 		// Guarded on the env secret existing: without it, passwordMatches would be
-		// comparing against an empty string and an EMPTY password would pass. On a
-		// hash-password install (Haven) this door simply isn't offered in v1.
-		if (!env.VALE_PASSWORD) {
+		// comparing against an empty string and an EMPTY password would pass.
+		// A house whose owner runs the door checks it its own way (owners-door.ts).
+		if (open) {
+			const wrong = await open.password(request, params.get("password") ?? "");
+			if (wrong) return authorizePage(params, open, wrong);
+		} else if (!env.VALE_PASSWORD) {
 			return new Response("The connector door needs the env house password — not available on this install.", {
 				status: 503,
 			});
-		}
-		if (!passwordMatches(params.get("password") ?? "", env.VALE_PASSWORD)) {
-			return authorizePage(params, "That's not the house password.");
+		} else if (!passwordMatches(params.get("password") ?? "", env.VALE_PASSWORD)) {
+			return authorizePage(params, open, "That's not the house password.");
 		}
 		const code = await mintToken(env, {
 			t: "code",
 			exp: Date.now() + CODE_TTL_MS,
 			ru: redirectUri,
 			cc: challenge,
+			...turn,
 		});
 		const dest = new URL(redirectUri);
 		dest.searchParams.set("code", code);
@@ -241,7 +276,7 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 		const form = new URLSearchParams(await request.text());
 		const grant = form.get("grant_type");
 		if (grant === "authorization_code") {
-			const payload = await verifyToken(env, form.get("code") ?? "", "code");
+			const payload = await verifyToken(env, form.get("code") ?? "", "code", open?.turn);
 			if (!payload) {
 				return Response.json({ error: "invalid_grant" }, { status: 400 });
 			}
@@ -253,20 +288,20 @@ export async function handleOAuth(request: Request, env: Env): Promise<Response>
 				return Response.json({ error: "invalid_grant", error_description: "PKCE verification failed" }, { status: 400 });
 			}
 			return Response.json({
-				access_token: await mintToken(env, { t: "access", exp: Date.now() + ACCESS_TTL_MS }),
+				access_token: await mintToken(env, { t: "access", exp: Date.now() + ACCESS_TTL_MS, ...turn }),
 				token_type: "Bearer",
 				expires_in: Math.floor(ACCESS_TTL_MS / 1000),
-				refresh_token: await mintToken(env, { t: "refresh", exp: Date.now() + REFRESH_TTL_MS }),
+				refresh_token: await mintToken(env, { t: "refresh", exp: Date.now() + REFRESH_TTL_MS, ...turn }),
 			});
 		}
 		if (grant === "refresh_token") {
-			const payload = await verifyToken(env, form.get("refresh_token") ?? "", "refresh");
+			const payload = await verifyToken(env, form.get("refresh_token") ?? "", "refresh", open?.turn);
 			if (!payload) return Response.json({ error: "invalid_grant" }, { status: 400 });
 			return Response.json({
-				access_token: await mintToken(env, { t: "access", exp: Date.now() + ACCESS_TTL_MS }),
+				access_token: await mintToken(env, { t: "access", exp: Date.now() + ACCESS_TTL_MS, ...turn }),
 				token_type: "Bearer",
 				expires_in: Math.floor(ACCESS_TTL_MS / 1000),
-				refresh_token: await mintToken(env, { t: "refresh", exp: Date.now() + REFRESH_TTL_MS }),
+				refresh_token: await mintToken(env, { t: "refresh", exp: Date.now() + REFRESH_TTL_MS, ...turn }),
 			});
 		}
 		return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
@@ -395,20 +430,26 @@ function mcpDb(env: Env): SupabaseClient | null {
  * with the registry's {user} token resolved against the identity profile (a failed read falls back to the neutral profile —
  * the list must never fail).
  */
-export async function listTools(env: Env, supabase: SupabaseClient | null) {
-	const [profile, open] = await Promise.all([
+export async function listTools(env: Env, supabase: SupabaseClient | null, open: OpenDoor | null = null) {
+	const [profile, here] = await Promise.all([
 		loadIdentityProfile(env).catch(() => NEUTRAL_PROFILE),
 		supabase ? openRooms(HOUSE, supabase) : new Set(HOUSE.filter((r) => !r.open).map((r) => r.id)),
 	]);
-	return [
+	const list = [
 		...resolveIdentityDeep(TOOLS, profile),
-		...ROOM_TOOLS.filter(({ room }) => open.has(room.id)).map(({ tool }) => ({
+		...ROOM_TOOLS.filter(({ room }) => here.has(room.id)).map(({ tool }) => ({
 			name: tool.name,
 			// The words the house's rooms fill in ({+name}), then the names.
 			description: resolveIdentityText(filled(HOUSE, tool.description), profile),
 			inputSchema: resolveIdentityDeep(filledAll(HOUSE, tool.input_schema), profile),
 		})),
 	];
+	if (!open) return list;
+	// Only what the owner shares, each marked as one that only looks or one that changes something.
+	return list.flatMap((tool) => {
+		const kind = open.offers(tool.name);
+		return kind ? [{ ...tool, annotations: { readOnlyHint: kind === "look" } }] : [];
+	});
 }
 
 async function callGenerateImage(
@@ -542,7 +583,9 @@ export async function handleMcp(
 	env: Env,
 	ctx: ExecutionContext,
 ): Promise<Response> {
-	if (!env.GALLERY_MCP_TOKEN) {
+	const { own, open } = await askOwner(env);
+	if (own && !open) return Response.json({ ok: false, error: "This door is shut." }, { status: 503 });
+	if (!own && !env.GALLERY_MCP_TOKEN) {
 		return Response.json(
 			{ ok: false, error: "The /mcp surface isn't wired up — GALLERY_MCP_TOKEN isn't set." },
 			{ status: 503 },
@@ -554,8 +597,8 @@ export async function handleMcp(
 	const auth = request.headers.get("Authorization") ?? "";
 	const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
 	const authorised =
-		passwordMatches(token, env.GALLERY_MCP_TOKEN) ||
-		(token.includes(".") && (await verifyToken(env, token, "access")) !== null);
+		(!own && passwordMatches(token, env.GALLERY_MCP_TOKEN)) ||
+		(token.includes(".") && (await verifyToken(env, token, "access", open?.turn)) !== null);
 	if (!authorised) {
 		return Response.json(
 			{ ok: false, error: "Not authorised." },
@@ -593,14 +636,13 @@ export async function handleMcp(
 			return rpcResult(id, {
 				protocolVersion: PROTOCOL_VERSION,
 				capabilities: { tools: {} },
-				serverInfo: { name: "vale-os", version: "1.0.0" },
+				serverInfo: { name: OWNERS_DOOR?.name ?? "vale-os", version: "1.0.0" },
 			});
 		case "ping":
 			return rpcResult(id, {});
 		case "tools/list":
 			return rpcResult(id, {
-				tools: await listTools(env, mcpDb(env)),
-
+				tools: await listTools(env, mcpDb(env), open),
 			});
 		case "tools/call": {
 			const name = String(rpc.params?.name ?? "");
@@ -616,6 +658,12 @@ export async function handleMcp(
 				return rpcResult(id, lines.length && content ? { ...result, content: [...content, ...lines.map((text) => ({ type: "text", text }))] } : result);
 			};
 			try {
+				if (open) {
+					// Not shared answers exactly like a tool that doesn't exist.
+					if (!open.offers(name)) return rpcError(id, -32602, `Unknown tool "${name}"`);
+					const no = open.refuses(name, args);
+					if (no) return rpcResult(id, toolText(no, true));
+				}
 				if (name === "generate_image") {
 					return answer(
 						await callGenerateImage(env, supabase, args, (p) => ctx.waitUntil(p)),

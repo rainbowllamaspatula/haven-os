@@ -127,7 +127,11 @@ describe("a room switched off", () => {
 		expect(names(brainTools(HOUSE))).toContain("generate_image");
 		expect(names(brainTools(without))).not.toContain("generate_image");
 		expect(names(brainTools(without))).toContain("ha_turn_on");
-		expect(chatTools(without)).toEqual([]);
+		// What a connected app could be offered goes with its room, and only its room's.
+		const door = (rooms: typeof HOUSE) => chatTools(rooms).map(({ tool }) => tool.name);
+		expect(door(without)).toEqual(door(HOUSE));
+		expect(door(HOUSE)).toContain("kitchen_today");
+		expect(door(roomsWith(["kitchen"]))).toEqual(door(HOUSE).filter((name) => !name.startsWith("kitchen_")));
 		expect(capabilityByTool(without).has("generate_image")).toBe(false);
 	});
 

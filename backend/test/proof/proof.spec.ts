@@ -13,7 +13,7 @@ import { buildToolContext, residentDefinitions, resolveDefinitions, runTool, sea
 import { buildSystemPrompt } from "../../src/prompt";
 import { settleHere } from "../../src/house-place";
 import { PATHS } from "./routes";
-import { MCP_TOKEN, PROFILE, UUID, cookies, ctx, houseEnv, letGo, standStill } from "./house";
+import { PROFILE, UUID, cookies, ctx, houseEnv, letGo, standStill } from "./house";
 
 let house: ReturnType<typeof standStill>;
 let cookie: Awaited<ReturnType<typeof cookies>>;
@@ -129,8 +129,21 @@ describe("the companion's tools", () => {
 		await expect(`${out.join("\n")}\n`).toMatchFileSnapshot(photo("tool-calls.txt"));
 	}, 60_000);
 
+	/** In by the door, as an app comes: the house password, then a code, then a pass. */
+	const pass = async () => {
+		const redirect_uri = "https://claude.ai/api/mcp/auth_callback";
+		const code_verifier = "a-made-up-verifier-that-is-long-enough";
+		const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code_verifier)));
+		const code_challenge = btoa(String.fromCharCode(...digest)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+		const post = (path: string, fields: Record<string, string>) => ask("POST", path, {}, new URLSearchParams(fields).toString());
+		const said = await post("/oauth/authorize", { response_type: "code", redirect_uri, code_challenge, code_challenge_method: "S256", password: "made-up-password" });
+		const code = new URL(said.headers.get("Location")!).searchParams.get("code")!;
+		return ((await read(await post("/oauth/token", { grant_type: "authorization_code", code, redirect_uri, code_verifier }))) as { access_token: string }).access_token;
+	};
+
 	it("through the connector", async () => {
-		const rpc = async (method: string, params: unknown) => (await read(await ask("POST", "/mcp", { Authorization: `Bearer ${MCP_TOKEN}` }, JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })))) as { result?: Record<string, unknown>; error?: unknown };
+		const bearer = await pass();
+		const rpc = async (method: string, params: unknown) => (await read(await ask("POST", "/mcp", { Authorization: `Bearer ${bearer}` }, JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })))) as { result?: Record<string, unknown>; error?: unknown };
 		const { tools } = (await rpc("tools/list", {})).result as { tools: { name: string; inputSchema: Record<string, unknown> }[] };
 		const out: string[] = [pretty(tools)];
 		for (const t of tools) {

@@ -6,14 +6,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { houseName, named, settleHere } from "../src/house-place";
 import { handleOAuth } from "../src/mcp-server";
+import { doorHouse } from "./door-house";
 import { uncaughtResponse } from "../src/uncaught";
 
 const elsewhere = () => settleHere({ house_name: "Linden <House>", companion_name: "Kit", user_name: "Sam", timezone: "Europe/London" }, Infinity);
 const page = async (res: Response) => await res.text();
-const connect = () => handleOAuth(new Request("https://vale.test/oauth/authorize?response_type=code&client_id=x&code_challenge=y&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"), {} as Env).then(page);
+const connect = async () => {
+	const { env } = await doorHouse({ "connect.settings": { on: true, change: false, rooms: [], turn: "a-turn" } });
+	return await page(await handleOAuth(new Request("https://vale.test/oauth/authorize?response_type=code&client_id=x&code_challenge=y&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"), env));
+};
 const broke = () => page(uncaughtResponse(new Error("boom"), new Request("https://vale.test/"), {}));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 
 describe("in our house, word for word as before", () => {
 	it("a tool's note", () => {

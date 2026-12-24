@@ -15,7 +15,6 @@ import { DEFAULT_SETTINGS } from "../../src/kitchen/rules";
 export const UUID = "11111111-1111-4111-8111-111111111111";
 export const NOW = new Date("2026-12-13T14:10:00.000Z");
 const SESSION_SECRET = "made-up-session-secret";
-export const MCP_TOKEN = "made-up-mcp-token";
 
 const KEYS = ["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "GETIMG_API_KEY", "HA_MCP_URL", "HA_TOKEN", "NOTION_TOKEN", "OPENROUTER_API_KEY"];
 
@@ -30,6 +29,8 @@ export const BLOCK = {
 };
 
 const SETTINGS: Record<string, unknown> = {
+	// The door is open, everything is ticked, and an app may change things (connect-door.ts).
+	"connect.settings": { on: true, change: true, rooms: ["kitchen", "wardrobe", "birthdays", "noticeboard", "gallery"], turn: "the-made-up-turn" },
 	"identity.profile": PROFILE,
 	"identity.voice": { voice_id: "voice", model_id: "eleven_v3" },
 	"hearth.registry": { scene_lights: ["Lamp", "Shelf"], scenes: [{ name: "Film night", icon: "ti-movie", values: [30, 0] }, { name: "Reading", icon: "ti-book", values: [80, 40] }], goodnight: { light: "Lamp", brightness: 20 } },
@@ -80,7 +81,6 @@ export function houseEnv(over: Record<string, unknown> = {}): Env {
 		R2_SECRET_ACCESS_KEY: "made-up",
 		VALE_PASSWORD: "made-up-password",
 		SESSION_SECRET,
-		GALLERY_MCP_TOKEN: MCP_TOKEN,
 		ASSETS: {
 			fetch: async (r: Request) => {
 				const { pathname } = new URL(r.url);

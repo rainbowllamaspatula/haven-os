@@ -21,6 +21,7 @@ import { DecorCircuit } from './DecorCircuit';
 import { UpdatesBlurb, UpdatesCircuit } from './UpdatesCircuit';
 import { HouseKeys, KeysBlurb } from './WaitingKeys';
 import { RoomsCircuit } from './RoomsCircuit';
+import { ConnectCircuit } from './ConnectCircuit';
 import { KitchenSettings } from './KitchenSettings';
 import { WardrobeSettings } from './WardrobeSettings';
 import { loadHouseRooms, useHouseRooms } from './house';
@@ -158,6 +159,16 @@ const HOUSE_CIRCUITS: Circuit[] = [
     title: 'Rooms',
     sub: 'Every room Haven has, and which ones are yours.',
     show: ({ open, ready, onBack }) => <RoomsCircuit open={open} ready={ready} onBack={onBack} />,
+  },
+  {
+    view: 'connect',
+    place: 10.5,
+    icon: 'ti-plug-connected',
+    name: 'Connected apps',
+    blurb: 'Let the Claude app look things up in your house. You choose what it sees.',
+    title: 'Connected apps',
+    sub: 'Shut until you open it.',
+    show: ({ open, ready, onBack }) => <ConnectCircuit open={open} ready={ready} onBack={onBack} />,
   },
   {
     view: 'updates',
