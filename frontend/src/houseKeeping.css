@@ -71,6 +71,23 @@
 .fusebox__waitfield span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--tx2); }
 .fusebox__waitfield .fusebox__keyinput { width: 100%; box-sizing: border-box; }
 
+/* The Connected apps page (ConnectCircuit.tsx): a tick and what it does, the whole row pressable. */
+.fusebox__switchrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 44px;
+  padding: 12px 2px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--bd);
+  cursor: pointer;
+}
+.fusebox__switchrow input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--teal); }
+.fusebox__switchrow b { display: block; font-size: 14.5px; font-weight: 600; color: var(--tx); }
+.fusebox__switchrow small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--tx2); }
+.fusebox__address { min-width: 0; font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.fusebox__disconnect { margin-top: 14px; }
+
 .fusebox__rooms { margin: 14px 0 0; padding: 0; list-style: none; }
 .fusebox__room {
   display: grid;

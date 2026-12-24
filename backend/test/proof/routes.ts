@@ -16,7 +16,7 @@ export const PATHS = [
 		"hearth", "hearth/save", "hearth/available", "hearth/vacuums", "hearth/vacuums/save", "hearth/audio", "hearth/audio/save", "hearth/validate-area", "hearth/house", "hearth/house/save", "hearth/scenes", "hearth/scenes/save",
 		"workshop", "workshop/save", "workshop/databases", "workshop/blocks", "workshop/blocks/save", "workshop/schema", `workshop/schema?id=${UUID}`,
 		"decor", "decor/import-parse", "decor/deactivate", `decor/${UUID}`, `decor/${UUID}/activate`,
-		"notion", "notion/save", "notion/databases", `notion/columns?id=${UUID}`, "updates", "updates/start", "rooms", "rooms/gallery/add", "rooms/gallery/remove", "rooms/cellar/add", "waiting",
+		"notion", "notion/save", "notion/databases", `notion/columns?id=${UUID}`, "updates", "updates/start", "rooms", "rooms/gallery/add", "rooms/gallery/remove", "rooms/cellar/add", "connect", "connect/save", "connect/disconnect", "waiting",
 		"brain", "brain/anthropic", "brain/openrouter", "brain/models", "brain/key", "brain/choose",
 		"kitchen", "kitchen/save", "wardrobe",
 	]),

@@ -30,6 +30,9 @@ export const LIST_AT_ONCE = 6 as number;
 /** The button on the page Claude connects through. */
 export const LET_IN = "Open the door";
 
+/** The /mcp door, as its owner has it set in the Fuse Box. */
+export { connectDoor as OWNERS_DOOR } from "./connect-door";
+
 /** The plugs the Hearth may toggle. Everything else in switch.* is read only. */
 export const TAP_PLUGS: ReadonlySet<string> = new Set([]);
 

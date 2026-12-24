@@ -33,6 +33,7 @@ import { handleGalleryModelsCircuit } from "./routes/fusebox/gallery-models";
 import { handleHearthCircuits } from "./routes/fusebox/hearth";
 import { handleUpdatesCircuit } from "./routes/fusebox/updates";
 import { handleRoomsCircuit } from "./routes/fusebox/rooms";
+import { handleConnectCircuit } from "./routes/fusebox/connect";
 import { handleWaitingKeys } from "./routes/fusebox/waiting-keys";
 import { handleBrain } from "./routes/fusebox/brain";
 import { handleUpdateNotice } from "./routes/update-notice";
@@ -76,7 +77,7 @@ const CODE: Record<RoomId, RoomCode> = {
 	front_room: {
 		doors: [handlePhotos, handleVoice, handleUpdateNotice],
 		// What looks after the house itself goes with the room that's always here.
-		circuits: [handleUpdatesCircuit, handleRoomsCircuit, handleWaitingKeys, handleBrain],
+		circuits: [handleUpdatesCircuit, handleRoomsCircuit, handleConnectCircuit, handleWaitingKeys, handleBrain],
 		jobs: [{ run: keepLevel }, { due: onTheHour, run: keepAwake }],
 		tools: [
 			{
@@ -112,6 +113,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				// Add and change; no delete.
 				capability: null,
 				brain: 10,
+				chatjay: 3,
 				line: { place: 8, text: " birthdays — {user}'s birthday list (whose is coming up, add or fix one);" },
 				tools: shared(BIRTHDAY_TOOLS, (t, env, supabase, input) => t.run(env, supabase, input)),
 				makes: ["birthday_save"],
@@ -155,6 +157,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				// The pinned note: one at a time, kept as history when it comes down.
 				capability: "noticeboard",
 				brain: 14,
+				chatjay: 4,
 				line: { place: 8.5, text: " the Noticeboard — the note pinned where {user} sees it on opening {house} (pin a new one, read what's up now and whether it's been seen);" },
 				tools: shared(NOTICEBOARD_TOOLS, (t, env, supabase, input, caller) => t.run(env, supabase, input, caller)),
 				makes: ["noticeboard_pin"],
@@ -183,6 +186,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				capability: "wardrobe",
 				keywords: WARDROBE_KEYWORDS,
 				brain: 8,
+				chatjay: 2,
 				line: {
 					place: 12,
 					text: " {user}'s Dressing Room — {their} clothes and saved outfits (find pieces by anything, see them and {their} outfit pictures, what to wear for a day from the forecast, keeping an outfit you put together, stamping what {they} wore, a declutter, and {their} packing lists for trips: what's packed, adding to a list, what to pack);",
@@ -201,6 +205,7 @@ const CODE: Record<RoomId, RoomCode> = {
 				// Every write hands back the state as held, plus what the shopping list did about it.
 				capability: "kitchen",
 				brain: 5,
+				chatjay: 1,
 				line: {
 					place: 10,
 					text: " {user}'s Kitchen — food: the next meal or three ideas from what's in, recipes, the pantry and what's set aside, the meal plan (add, swap, skip, defer), logging what was eaten, stock and receipts, the shopping list;",

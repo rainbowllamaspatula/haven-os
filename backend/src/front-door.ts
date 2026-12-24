@@ -6,7 +6,8 @@
  */
 import { COLOR_SLOTS } from "./look";
 
-const lantern = (key: string): string => {
+/** One of Lantern's colours, by its slot. */
+export const lantern = (key: string): string => {
 	const slot = COLOR_SLOTS.find((s) => s.key === key);
 	if (!slot) throw new Error(`Lantern has no ${key}.`);
 	return slot.neutral.dark;

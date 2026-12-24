@@ -44,6 +44,9 @@
 			"required": [
 				"intent"
 			]
+		},
+		"annotations": {
+			"readOnlyHint": false
 		}
 	},
 	{
@@ -57,6 +60,1189 @@
 					"description": "How many rows (default 10, max 25)."
 				}
 			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "kitchen_today",
+		"description": "The Kitchen right now: the next meal (lunch until about half two, then dinner) — the planned one with whether everything's in, or three ideas from what's actually available — today's and this week's plan (with plan_ids, and each meal's extras), meals still to eat this week (deferred, still holding their ingredients), lapsed ones waiting on 'carry over?', what's been eaten today (with log_ids, for undo), and how many things are on the shopping list. Start here for 'what's for dinner?'.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "kitchen_suggest",
+		"description": "Three ideas for a slot from AVAILABLE stock (never eating into a planned meal): recipes for that slot that can be made now, leaning toward favourites, skipping what Alex's had in the last couple of days, and now and then one Alex hasn't had in ages. Each comes with its spoons (the energy it takes, 1 = barely any, 5 = a lot), its rough time start to finish, when Alex last had it, and why it's here. max_spoons keeps to recipes needing at most that many spoons (a low-spoons evening: 1 or 2); max_minutes keeps to ones that take at most about that long. Use either, both or neither; exclude takes recipe ids already offered ('show me different ones'). Breakfast is a weekend scrounge more than a recipe — kitchen_today says what's up for grabs.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"slot": {
+					"type": "string",
+					"enum": [
+						"breakfast",
+						"lunch",
+						"dinner"
+					]
+				},
+				"max_spoons": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 5,
+					"description": "At most this many spoons of energy."
+				},
+				"max_minutes": {
+					"type": "number",
+					"description": "At most about this long, start to finish, in minutes."
+				},
+				"exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Recipe ids to leave out."
+				}
+			},
+			"required": [
+				"slot"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "kitchen_pantry",
+		"description": "The pantry. view: low (running low or out — staples, basics, and anything a planned meal is short of), all (everything), or item (one item in full: its products and pack sizes, quantity, what's set aside and for which meal, what's available). Stock is pooled per item (two little tins and a big tin of sweetcorn = 6 servings). Numbers are servings or counts and they drift — that's fine. not_counted_yet means nobody has said how much is in since it was made (it never lists as running low until someone does, but a planned meal that needs it lists it For the plan). view all also names the items taken out of the pantry (removed).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"view": {
+					"type": "string",
+					"enum": [
+						"low",
+						"all",
+						"item"
+					],
+					"description": "Default low."
+				},
+				"item": {
+					"type": "string",
+					"description": "For view item: the item's name or id."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "kitchen_recipes",
+		"description": "The recipe library ('recipe' is loose: an ingredient set to check against the pantry). Pass recipe (name or id) for one in full — ingredients with what's left of each, steps, notes, last eaten, times this month, recent history. Otherwise list, optionally with query (name search) and filter: all, can_make (everything's available now), work_lunch (packs the night before), ages (not had in ages). Each shows spoons, rough time, slots, last eaten, times this month, and can make now or what's missing.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"recipe": {
+					"type": "string",
+					"description": "One recipe's name or id, for the full thing."
+				},
+				"query": {
+					"type": "string"
+				},
+				"filter": {
+					"type": "string",
+					"enum": [
+						"all",
+						"can_make",
+						"work_lunch",
+						"ages"
+					]
+				},
+				"include_archived": {
+					"type": "boolean"
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "kitchen_log",
+		"description": "Log something Alex ate, as ONE entry: slot (breakfast, lunch, dinner, snack — ask Alex if Alex hasn't said; never guess it from the time), date (default today, London), and any mix of: recipe (name or id; its ingredients come out of stock, sprinkles like the cheese on chilli never do), items (pantry items eaten straight from the pantry: [{item, qty?} or {item, packs?}] — qty is servings or a count, default 1; packs uses the item's pack size, so 'two bags of Smith's' is packs: 2; product names the pack only if there's more than one size), and other_note (eating out, or anything off-library — touches no stock). At least one. In / low / out items (milk, butter) can be logged but are never counted down: the result lists them under state_items so you can ask Alex whether it's low or out now (then kitchen_stock state). If the recipe was planned for that day or waiting in still-to-eat, that plan entry is marked eaten automatically (or pass plan_id) — and if you leave items out, that meal's planned extras are logged as eaten with it; pass items (even []) to say what Alex actually had instead. action undo + log_id reverses one entry completely — stock back, the plan entry back to how it was, the list re-worked (kitchen_today lists today's log_ids). The result is the log row, each touched item as now held, and what the shopping list did — tell Alex THAT.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"enum": [
+						"log",
+						"undo"
+					],
+					"description": "Default log."
+				},
+				"slot": {
+					"type": "string",
+					"enum": [
+						"breakfast",
+						"lunch",
+						"dinner",
+						"snack"
+					]
+				},
+				"date": {
+					"type": "string",
+					"description": "YYYY-MM-DD, London. Default today."
+				},
+				"recipe": {
+					"type": "string",
+					"description": "The recipe's name or id."
+				},
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"item": {
+								"type": "string",
+								"description": "The pantry item's name or id."
+							},
+							"qty": {
+								"type": "number",
+								"description": "In the item's own units (servings, or a count). Default 1. Halves are fine: 0.5 is half a bag."
+							},
+							"packs": {
+								"type": "number",
+								"description": "Instead of qty: how many packs (a bag of Smith's is 2 servings). 0.5 is half a pack."
+							},
+							"product": {
+								"type": "string",
+								"description": "Which pack, only if the item comes in more than one size."
+							}
+						},
+						"required": [
+							"item"
+						]
+					},
+					"description": "Pantry items eaten, with amounts."
+				},
+				"other_note": {
+					"type": "string",
+					"description": "For anything not in the library or the pantry."
+				},
+				"plan_id": {
+					"type": "string"
+				},
+				"log_id": {
+					"type": "string",
+					"description": "For undo: the entry to reverse."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "kitchen_plan",
+		"description": "The loose weekly plan (lunch and dinner only — breakfast is never planned). action: add (date + slot + recipe, and optional extras; its ingredients are set aside at once), swap (plan_id with with_plan_id to exchange two planned meals — each meal's extras go with it — or plan_id + recipe to replace the recipe: the old one's ingredients release, the new one's reserve, and the extras stay on the slot), skip (releases its ingredients and extras at once), defer (the DEFAULT when Alex isn't up to it: off the grid into still-to-eat, still holding its ingredients and extras until the end of the next Friday, then they go back to the pool and it waits as 'carry over?'), clear (a mistake, removed entirely), carry_over (plan_id + date + slot: a deferred or lapsed meal gets a day again, extras and all), let_go (a lapsed meal's carry-over answered no), extras (plan_id + extras: the meal's whole extras list, [] clears it). Extras are pantry items on the side of THAT meal on THAT day (garlic bread with the pasta) — [{item, qty?} or {item, packs?}] — never a new recipe variant; they're set aside exactly like ingredients. kitchen_today shows plan_ids. The result is the plan entry as held and what the shopping list did about it.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"enum": [
+						"add",
+						"swap",
+						"skip",
+						"defer",
+						"clear",
+						"carry_over",
+						"let_go",
+						"extras"
+					]
+				},
+				"plan_id": {
+					"type": "string"
+				},
+				"with_plan_id": {
+					"type": "string"
+				},
+				"date": {
+					"type": "string",
+					"description": "YYYY-MM-DD, London."
+				},
+				"slot": {
+					"type": "string",
+					"enum": [
+						"lunch",
+						"dinner"
+					]
+				},
+				"recipe": {
+					"type": "string",
+					"description": "The recipe's name or id."
+				},
+				"extras": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"item": {
+								"type": "string",
+								"description": "The pantry item's name or id."
+							},
+							"qty": {
+								"type": "number",
+								"description": "In the item's own units (servings, or a count). Default 1. Halves are fine: 0.5 is half a bag."
+							},
+							"packs": {
+								"type": "number",
+								"description": "Instead of qty: how many packs (a bag of Smith's is 2 servings). 0.5 is half a pack."
+							},
+							"product": {
+								"type": "string",
+								"description": "Which pack, only if the item comes in more than one size."
+							}
+						},
+						"required": [
+							"item"
+						]
+					},
+					"description": "add / extras: pantry items on the side of this meal."
+				}
+			},
+			"required": [
+				"action"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "kitchen_stock",
+		"description": "Change what's in. mode: receipt (lines: [{text, packs?, qty?}] read off a receipt photo — a line matched to a product adds packs × its servings per pack, a big tin of sweetcorn adds 4; matched to an item adds qty; a state item goes back to in; lines it can't match come back as unmatched for you to resolve with kitchen_product_save, adding the receipt spelling as an alias, then run the receipt again with the same lines, receipt_no and receipt_date: only what's missing is added), set (item + quantity — what's actually there, e.g. from a pantry photo), adjust (item + delta, + or −), state (item + in/low/out). reason: manual, photo or correction (receipt mode is always receipt). Halves (and other fractions) are fine anywhere: set 1.5, adjust −0.5 for half a bag. Quantities clamp at 0 and never block anything. The result is each item as now held, and what the shopping list did.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"mode": {
+					"type": "string",
+					"enum": [
+						"receipt",
+						"set",
+						"adjust",
+						"state"
+					]
+				},
+				"lines": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string"
+							},
+							"packs": {
+								"type": "number"
+							},
+							"qty": {
+								"type": "number"
+							}
+						},
+						"required": [
+							"text"
+						]
+					}
+				},
+				"item": {
+					"type": "string",
+					"description": "The item's name or id (set / adjust / state)."
+				},
+				"quantity": {
+					"type": "number"
+				},
+				"delta": {
+					"type": "number"
+				},
+				"state": {
+					"type": "string",
+					"enum": [
+						"in",
+						"low",
+						"out"
+					]
+				},
+				"reason": {
+					"type": "string",
+					"enum": [
+						"manual",
+						"photo",
+						"correction"
+					]
+				},
+				"ref": {
+					"type": "string",
+					"description": "Optional: which receipt or photo this came from."
+				},
+				"receipt_no": {
+					"type": "string",
+					"description": "receipt mode: the receipt or transaction number printed on it (Woolworths: TRANS; Coles: Receipt). Pass it with receipt_date whenever the receipt shows them: they are how the Kitchen knows a receipt it has already added, even if you read a line differently this time."
+				},
+				"receipt_date": {
+					"type": "string",
+					"description": "receipt mode: the date printed on the receipt, YYYY-MM-DD."
+				},
+				"again": {
+					"type": "boolean",
+					"description": "receipt mode only. A receipt is added once: lines already added are skipped. Set true ONLY when Alex confirms it is a second, separate shop with the same things on it, or to add a line from looks_already_added that you have checked is its own line on the receipt (send only that line)."
+				}
+			},
+			"required": [
+				"mode"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "kitchen_recipe_save",
+		"description": "Create a recipe, or edit one (pass id — its name or id). Fields: name; spoons (1–5, the energy it takes: 1 = barely any, e.g. something to grab or heat; 5 = a lot); minutes (rough time start to finish — it's rounded to ~5, 10, 15, 20, 30, 45 min, 1, 1½, 2, 3 or 4 hr, never to the minute); both are required for a new recipe and are separate things (a slow cooker meal is low spoons but hours); slots (breakfast, lunch, dinner); work_lunch (packs the night before and survives till 12:30 — its own thing, enough on its own; it never implies the lunch slot); steps (markdown, optional — some recipes have none); notes; archived. ingredients REPLACES the whole list: [{item, amount, is_sprinkle}] with amount in the item's own units (servings or a count; leave it out for in/low/out items like butter). is_sprinkle = a garnish (the handful of cheese on chilli): shown, but it never takes stock and never blocks. An item the pantry doesn't know needs tracking (servings, count or state) to be created with it, and starts not counted yet. The result is the recipe as now held, plus not_counted_yet: the ingredients nobody has said how much is in for (new ones always). Ask Alex what's in and set it with kitchen_stock — or, once the recipe is planned, expect them on the shopping list as 'not counted yet'.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "To edit: the recipe's name or id."
+				},
+				"name": {
+					"type": "string"
+				},
+				"spoons": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 5
+				},
+				"minutes": {
+					"type": "number",
+					"description": "Rough time start to finish; rounded to one of 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240."
+				},
+				"slots": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"breakfast",
+							"lunch",
+							"dinner"
+						]
+					}
+				},
+				"work_lunch": {
+					"type": "boolean"
+				},
+				"steps": {
+					"type": "string"
+				},
+				"notes": {
+					"type": "string"
+				},
+				"archived": {
+					"type": "boolean"
+				},
+				"ingredients": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"item": {
+								"type": "string"
+							},
+							"amount": {
+								"type": "number"
+							},
+							"is_sprinkle": {
+								"type": "boolean"
+							},
+							"tracking": {
+								"type": "string",
+								"enum": [
+									"servings",
+									"count",
+									"state"
+								],
+								"description": "Only to create a new item."
+							}
+						},
+						"required": [
+							"item"
+						]
+					}
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "kitchen_product_save",
+		"description": "A product is a specific pack of a pantry item: name ('Big tin'), servings_per_pack (or units per pack for counted items — 'Carton of 30' eggs is 30), receipt_aliases (how it appears on a Woolies receipt; replaces the list) or add_aliases (adds to it). Stock stays pooled per item. Pass item (name or id) to say which item; if the pantry doesn't have it, pass tracking (servings, count, state) and it's created. Pass id to edit an existing product. The item's own settings ride along: is_staple (auto-lists when low), is_basic (never blocks a recipe, still listed when low/out), reorder_at, auto_list (false = never auto-listed), unit_label, item_name (rename) — leave out name to change only the item. What's in: quantity (servings / count items) or state (in / low / out items) — on a new item it's the starting stock (leave both out and it starts not counted yet: never listed as running low until set, only For the plan if a planned meal needs it; never guess 'out'); on an existing one it sets the stock like kitchen_stock. tracking on an existing item changes how it's counted: servings ↔ count keeps the number; to state takes state (or reads it off the number) and clears recipe amounts for it; from state to a number takes quantity (without one it's 0 and not counted yet). archived: true takes an item out of the pantry (made by mistake, no longer bought) — hidden from the pantry, the list and the tools, refused while a live recipe uses it; archived: false puts it back. The result is the item and product as held.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "To edit a product: its id."
+				},
+				"item": {
+					"type": "string",
+					"description": "The pantry item's name or id."
+				},
+				"name": {
+					"type": "string",
+					"description": "The product, e.g. Big tin."
+				},
+				"servings_per_pack": {
+					"type": "number"
+				},
+				"receipt_aliases": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"add_aliases": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"tracking": {
+					"type": "string",
+					"enum": [
+						"servings",
+						"count",
+						"state"
+					]
+				},
+				"is_staple": {
+					"type": "boolean"
+				},
+				"is_basic": {
+					"type": "boolean"
+				},
+				"auto_list": {
+					"type": "boolean"
+				},
+				"reorder_at": {
+					"type": "number"
+				},
+				"unit_label": {
+					"type": "string"
+				},
+				"item_name": {
+					"type": "string"
+				},
+				"quantity": {
+					"type": "number",
+					"description": "What's in now (servings / count items)."
+				},
+				"state": {
+					"type": "string",
+					"enum": [
+						"in",
+						"low",
+						"out"
+					],
+					"description": "What's in now (in / low / out items)."
+				},
+				"archived": {
+					"type": "boolean",
+					"description": "true takes the item out of the pantry; false puts it back."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "kitchen_list",
+		"description": "The live shopping list, kept in step with the Home Assistant shopping list. action read (default): every open line grouped as for_the_plan (a planned meal needs it — including items not counted yet, whose why ends 'not counted yet': nobody's said what's in, so check or buy), staples_running_low, and added_by_hand (including things added straight into Home Assistant), each with its reason. action add + labels: put things on by hand, everything Alex asked for in one call — they're never auto-removed. The Kitchen adds and removes its own lines itself as plans and stock change; nobody needs to tidy it. There's no shopping day — the list is just right whenever Alex looks.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"enum": [
+						"read",
+						"add"
+					]
+				},
+				"labels": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "One for each thing to add."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "wardrobe_pieces",
+		"description": "Alex's clothes in the Dressing Room. Filter by any field and get one compact line per piece (id, name, category, colours, temperature bands, occasions, feel, fate, wear, when last worn, and its notes if it has any); pass `id` for one piece in full. look: true returns the matching pieces' THUMBNAILS as images (up to 6) so you SEE them — use it when what a piece looks like matters (a print, a shade, telling two tees apart) rather than guessing from words. Archived pieces (gone, but remembered) are left out unless archived: true. Bands are temperature bands (hot, warm, cool, cold, plus away for cold-trip-only pieces); feel words are Alex's (soft, scratchy, too-hot, tight, bad-day-safe, and any Alex adds); fate is for a declutter (keep, maybe, donate, bin). House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "One piece in full."
+				},
+				"category": {
+					"type": "string",
+					"description": "A category, by its value or its name (Alex edits the list; e.g. tshirts, tops, jeans)."
+				},
+				"colour": {
+					"type": "string",
+					"enum": [
+						"black",
+						"white",
+						"cream",
+						"beige",
+						"camel",
+						"brown",
+						"chocolate",
+						"grey",
+						"charcoal",
+						"navy",
+						"blue",
+						"lightblue",
+						"teal",
+						"green",
+						"olive",
+						"sage",
+						"yellow",
+						"mustard",
+						"orange",
+						"rust",
+						"red",
+						"burgundy",
+						"pink",
+						"blush",
+						"lilac",
+						"purple",
+						"gold",
+						"silver",
+						"print"
+					]
+				},
+				"band": {
+					"type": "string",
+					"enum": [
+						"hot",
+						"warm",
+						"cool",
+						"cold",
+						"away"
+					]
+				},
+				"occasion": {
+					"type": "string",
+					"enum": [
+						"school",
+						"home",
+						"out",
+						"travel",
+						"date"
+					]
+				},
+				"feel": {
+					"type": "string",
+					"description": "A feel word, e.g. bad-day-safe or scratchy."
+				},
+				"fate": {
+					"type": "string",
+					"enum": [
+						"keep",
+						"maybe",
+						"donate",
+						"bin"
+					]
+				},
+				"wear": {
+					"type": "string",
+					"enum": [
+						"often",
+						"sometimes",
+						"rarely"
+					]
+				},
+				"has_photo": {
+					"type": "boolean"
+				},
+				"archived": {
+					"type": "boolean",
+					"description": "true: only archived pieces. Default: archived left out."
+				},
+				"search": {
+					"type": "string",
+					"description": "Words in the name, brand or notes."
+				},
+				"sort": {
+					"type": "string",
+					"enum": [
+						"newest",
+						"category",
+						"wear",
+						"worn"
+					],
+					"description": "Default newest."
+				},
+				"limit": {
+					"type": "number",
+					"description": "Default 60."
+				},
+				"look": {
+					"type": "boolean",
+					"description": "Also return the matching pieces' thumbnails as images (up to 6)."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "wardrobe_outfits",
+		"description": "Alex's saved outfits in the Dressing Room: a few pieces put together on a canvas and kept as one picture. Each comes back with its name, occasions, the temperature bands it suits (worked out from its pieces — an outfit suits a band when every piece does), its pieces by name, and when it was last worn. An outfit with a gone piece (donated, binned or archived) still shows, with that piece marked gone, and is never suggested. Filter by occasion or band; pass `id` (or the exact name) for one in full with its pieces' ids. look: true returns the outfit PICTURES as images (up to 6) so you SEE them. An outfit you saved has no picture until Alex first opens it in the room — say so plainly. To put Alex in one in a picture of you two, generate_image takes reference_image 'outfit:<name>'. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "One outfit (its id or exact name) in full."
+				},
+				"occasion": {
+					"type": "string",
+					"enum": [
+						"school",
+						"home",
+						"out",
+						"travel",
+						"date"
+					]
+				},
+				"band": {
+					"type": "string",
+					"enum": [
+						"hot",
+						"warm",
+						"cool",
+						"cold",
+						"away"
+					]
+				},
+				"look": {
+					"type": "boolean",
+					"description": "Also return the outfit pictures as images (up to 6)."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "wardrobe_suggest",
+		"description": "What Alex could wear for a day, from Alex's real clothes. It reads the day first and tells you: the forecast (high, low, feels-like high, rain chance) and the temperature band that gives, at home (the Fuse Box's home place) or a named trip place; Alex's Classroom day (classes, duties, relief, school events); and Alex's own calendar's events. Then Alex's SAVED OUTFITS that suit the day (every piece passes the rules below, none gone; on a Home day only shoe-less ones unless going_out) — lead with one of these when there is one, by name — and then candidates by slot — top, bottom or one-piece, shoes, a layer on a Cool or Cold or rainy day, loungewear on a Home day — up to 3 each with a reason. YOU build the outfit from them, in your own words. The rules: only keep/maybe pieces; the band and the occasion must be on a piece (untagged ones trail); Away pieces only on a trip whose band is Cold; a Home day has no shoes slot (Alex's barefoot in the house) unless going_out — read Alex's calendar events and set going_out when one of them means leaving the house; hard_day leads with Bad-day safe and drops Tight and Scratchy; Too hot never on a Hot or Warm day; Scratchy only when nothing else fits; anything worn in the last two days sits at the back. date defaults to today before 10:00 London, otherwise tomorrow; occasion defaults to school on a teaching day, home otherwise. If a source didn't answer it says so — never guess a temperature. exclude takes piece or outfit ids already offered ('show me others'). If Alex likes a combination you built, wardrobe_save_outfit keeps it. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"date": {
+					"type": "string",
+					"description": "YYYY-MM-DD. Default: today before 10:00 London, else tomorrow."
+				},
+				"place": {
+					"type": "string",
+					"description": "A town for a trip. Add the state or country when the name is shared ('Portland, Maine', 'Paris, Texas' — plain 'Paris' finds Paris, France). The result names the match it used; omit for home."
+				},
+				"occasion": {
+					"type": "string",
+					"enum": [
+						"school",
+						"home",
+						"out",
+						"travel",
+						"date"
+					],
+					"description": "Default: school on a teaching day, home otherwise."
+				},
+				"hard_day": {
+					"type": "boolean",
+					"description": "Alex's said it's a hard day (or will be)."
+				},
+				"going_out": {
+					"type": "boolean",
+					"description": "On a Home day: Alex's leaving the house, so shoes are back."
+				},
+				"exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Piece or outfit ids already offered."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "wardrobe_worn",
+		"description": "Stamp pieces as worn — ONLY when Alex tells you what Alex's wearing or wore. Never ask whether Alex wore something, never prompt, never keep a streak. ids: one piece or several; or outfit_id for a saved outfit (stamps the outfit and every piece in it). date defaults to today (London). A later stamp is never moved back to an earlier date. The result is each piece as held. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Piece ids from wardrobe_pieces (an exact name works too)."
+				},
+				"outfit_id": {
+					"type": "string",
+					"description": "A saved outfit (id or exact name): stamps it and every piece in it."
+				},
+				"date": {
+					"type": "string",
+					"description": "YYYY-MM-DD. Default today, London."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "wardrobe_tag",
+		"description": "Change pieces' tags — for a declutter chat ('those three go to donate': fate) and the feel notes Alex gives ('that jumper's scratchy': feel_add). ids plus any of: fate (keep, maybe, donate, bin), feel_add / feel_remove (feel words; Alex's can be new), bands (replaces the list), occasions (replaces the list), wear (often, sometimes, rarely), notes (replaces the piece's notes; \"\" clears them) or append_notes (added to the end, a blank line between; read the current notes with wardrobe_pieces). You can't add, archive or delete pieces, or change photos — that's Alex's, in the room. The result is each piece as held. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Piece ids from wardrobe_pieces (an exact name works too)."
+				},
+				"fate": {
+					"type": "string",
+					"enum": [
+						"keep",
+						"maybe",
+						"donate",
+						"bin"
+					]
+				},
+				"feel_add": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"feel_remove": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"bands": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"hot",
+							"warm",
+							"cool",
+							"cold",
+							"away"
+						]
+					}
+				},
+				"occasions": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"school",
+							"home",
+							"out",
+							"travel",
+							"date"
+						]
+					}
+				},
+				"wear": {
+					"type": "string",
+					"enum": [
+						"often",
+						"sometimes",
+						"rarely"
+					]
+				},
+				"notes": {
+					"type": "string",
+					"description": "Replaces the notes. \"\" clears them."
+				},
+				"append_notes": {
+					"type": "string",
+					"description": "Added to the end of each piece's notes instead."
+				}
+			},
+			"required": [
+				"ids"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "wardrobe_save_outfit",
+		"description": "Keep a combination as a saved outfit — when Alex says Alex likes one you put together ('keep that one'). ids: the pieces; name: short, in Alex's words if Alex gave any ('Friday school one'), otherwise a plain one you'd both recognise; occasions optional. The pieces are laid out on the canvas automatically by slot (layer behind the top, top high, bottom low, shoes at the foot, a bag to the side); there's no picture until Alex first opens it in the room, which composes it, and Alex can rearrange it there. Don't save without Alex saying so. The result is the outfit as held. House facts: last_worn is a fact, never a nag: don't remark on how long something's gone unworn unless Alex asks or Alex's started a declutter. A feel word describes the garment, never Alex's body — never comment on size or fit as a judgement. Only what's in the catalogue: if a slot is empty, say so; never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Piece ids from wardrobe_pieces (an exact name works too)."
+				},
+				"name": {
+					"type": "string"
+				},
+				"occasions": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"school",
+							"home",
+							"out",
+							"travel",
+							"date"
+						]
+					}
+				},
+				"notes": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"ids",
+				"name"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "wardrobe_trips",
+		"description": "Alex's packing lists in the Dressing Room. Without trip: every trip (upcoming first) with its dates, place, and how much is packed. With trip (its name or id): that list in full, grouped as the room shows it — pieces by kind, extras by kind (toiletries, meds, electronics, documents, clothing not in the catalogue, other) — each line with its id and whether it's packed; a gone piece (donated, binned, archived) is marked gone. You can't create or delete trips — that's Alex's. House facts: A packing list is a plan, never a nag: don't chase Alex about what isn't packed unless Alex asks. Never pack to a weight or a number Alex hasn't asked for. A feel word describes the garment, never Alex's body. Only what's in the catalogue: never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"trip": {
+					"type": "string",
+					"description": "A trip's name or id, for its full list."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "wardrobe_pack",
+		"description": "Change one of Alex's packing lists (trip: its name or id). Any of: add_pieces (piece ids or exact names — each once per trip; ones already on are skipped and named back), add_outfit (a saved outfit: all its pieces), add_extras ([{label, kind, qty?}] — kind is one of toiletries, meds, electronics, documents, clothing, other), add_moving (true: every keep and maybe piece, and the whole Basics drawer — for the move), add_basics ([{basic, qty}] — a drawer basic by name or id and how many to pack, once per trip), tick / untick (lines by id or by name: when Alex says Alex's packed something), remove (lines by id or name). To take on a wardrobe_pack_suggest proposal, pass ONLY the accepted groups' items here — never add a group Alex didn't say yes to. The result is the list as held. House facts: A packing list is a plan, never a nag: don't chase Alex about what isn't packed unless Alex asks. Never pack to a weight or a number Alex hasn't asked for. A feel word describes the garment, never Alex's body. Only what's in the catalogue: never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"trip": {
+					"type": "string"
+				},
+				"add_pieces": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"add_outfit": {
+					"type": "string",
+					"description": "An outfit's id or exact name."
+				},
+				"add_outfits": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Several outfit ids (from a suggestion)."
+				},
+				"add_extras": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"label": {
+								"type": "string"
+							},
+							"kind": {
+								"type": "string",
+								"enum": [
+									"toiletries",
+									"meds",
+									"electronics",
+									"documents",
+									"clothing",
+									"other"
+								]
+							},
+							"qty": {
+								"type": "number"
+							}
+						},
+						"required": [
+							"label",
+							"kind"
+						]
+					}
+				},
+				"add_moving": {
+					"type": "boolean"
+				},
+				"add_basics": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"basic": {
+								"type": "string",
+								"description": "A drawer basic's name or id."
+							},
+							"qty": {
+								"type": "number"
+							}
+						},
+						"required": [
+							"basic",
+							"qty"
+						]
+					}
+				},
+				"tick": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"untick": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"remove": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			},
+			"required": [
+				"trip"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "wardrobe_pack_suggest",
+		"description": "PROPOSE what Alex could pack for one of Alex's trips (trip: its name or id), from its length, its place and the forecast there (or `band` when it's too far out for a forecast — ask Alex what weather to expect rather than guessing). It returns groups — tops, bottoms, shoes, layers (on a Cool, Cold or rainy trip; Away pieces only for a Cold trip), basics (from Alex's Basics drawer, one a day plus a spare, capped at what Alex owns), outfits (Alex's saved ones that suit it), extras (the never-forget meds, charger, toiletries, ID) — each with its lines and an `accept` payload. It WRITES NOTHING. Tell Alex the groups, let Alex say yes to some and no to others, then pass ONLY the accepted groups' accept payloads to wardrobe_pack (item_ids → add_pieces, outfit_ids → add_outfits, extras → add_extras, basics → add_basics as [{basic: id, qty}]). Pieces already on the list and gone pieces are left out. House facts: A packing list is a plan, never a nag: don't chase Alex about what isn't packed unless Alex asks. Never pack to a weight or a number Alex hasn't asked for. A feel word describes the garment, never Alex's body. Only what's in the catalogue: never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"trip": {
+					"type": "string"
+				},
+				"band": {
+					"type": "string",
+					"enum": [
+						"hot",
+						"warm",
+						"cool",
+						"cold"
+					],
+					"description": "The weather to pack for when there's no forecast (too far out) — from Alex, not a guess."
+				},
+				"days": {
+					"type": "number",
+					"description": "How many days, when the trip has no dates."
+				}
+			},
+			"required": [
+				"trip"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "wardrobe_basics",
+		"description": "Alex's Basics drawer: the things Alex counts rather than photographs (socks, knickers, bras and the like) with how many Alex owns, so Alex knows before Alex buys another multipack. Without changes it reads the drawer. Change counts ONLY on Alex's word: set ([{name, qty}] — the count Alex gives; a name not in the drawer yet is added), adjust ([{name, by}] — \"I bought a 5-pack\" is by 5, \"binned 3 pairs\" is by -3; never below 0), remove (names to take out of the drawer). Never nudge Alex to buy more or to throw any out. For a trip, wardrobe_pack takes add_basics. House facts: A packing list is a plan, never a nag: don't chase Alex about what isn't packed unless Alex asks. Never pack to a weight or a number Alex hasn't asked for. A feel word describes the garment, never Alex's body. Only what's in the catalogue: never invent a piece.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"set": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {
+								"type": "string"
+							},
+							"qty": {
+								"type": "number"
+							},
+							"notes": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"name",
+							"qty"
+						]
+					}
+				},
+				"adjust": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {
+								"type": "string"
+							},
+							"by": {
+								"type": "number"
+							}
+						},
+						"required": [
+							"name",
+							"by"
+						]
+					}
+				},
+				"remove": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "birthday_list",
+		"description": "Alex's birthday list (the Workshop's Birthdays), soonest first: each person's birthday, the next one's date, days until it, and the age they turn when the year is known. within_days narrows it (30 = the next month).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"within_days": {
+					"type": "integer",
+					"description": "Only birthdays this many days away or fewer."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
+	},
+	{
+		"name": "birthday_save",
+		"description": "Add a birthday to Alex's list, or change one (pass its id from birthday_list). name and date to add: date is YYYY-MM-DD, or MM-DD when the year isn't known. Changing: only what you pass changes. There's no delete — that's Alex's, in the Workshop. The answer is the birthday as saved.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "To change one. Leave out to add."
+				},
+				"name": {
+					"type": "string"
+				},
+				"date": {
+					"type": "string",
+					"description": "YYYY-MM-DD, or MM-DD without the year."
+				},
+				"note": {
+					"type": "string",
+					"description": "Anything worth remembering (who they are, gift ideas)."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "noticeboard_pin",
+		"description": "Pin a short note (up to 500 characters) on the Noticeboard for Alex to find. Only one note is up at a time: pinning a new one takes the current one down (it's kept as history, never deleted). Returns the note as pinned. The Noticeboard is the room Alex lands on when Alex opens Lantern House; a pinned note sits at the top of it, like a card pinned to a board, for Alex to find. It is NOT a task, a reminder or a notification: nothing pings Alex, it just waits there. Write it as Robin, to Alex. Check noticeboard_read first if you want to know whether Alex's seen the last one, or to avoid repeating yourself.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"body": {
+					"type": "string",
+					"description": "The note itself, in Robin's voice. 500 characters at most."
+				}
+			},
+			"required": [
+				"body"
+			]
+		},
+		"annotations": {
+			"readOnlyHint": false
+		}
+	},
+	{
+		"name": "noticeboard_read",
+		"description": "The note currently pinned on the Noticeboard (who pinned it, when, and whether and when Alex has seen it — Alex sees it by tapping it), plus the last five notes that have been taken down. Use it to see whether the last note landed, and to avoid saying the same thing twice. The Noticeboard is the room Alex lands on when Alex opens Lantern House; a pinned note sits at the top of it, like a card pinned to a board, for Alex to find. It is NOT a task, a reminder or a notification: nothing pings Alex, it just waits there. Write it as Robin, to Alex.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {}
+		},
+		"annotations": {
+			"readOnlyHint": true
 		}
 	}
 ]
@@ -65,10 +1251,299 @@ generate_image
     → {"content":[{"type":"text","text":"The image was NOT started (500: JSON object requested, multiple (or no) rows returned). Nothing was generated or billed — say so plainly if asked."}],"isError":true}
       GET db.test/rest/v1/gallery_references?select=slug,kind,display_name,description,storage_path&active=eq.true&order=kind.asc
       GET db.test/rest/v1/images?select=*&id=eq.11111111-1111-4111-8111-111111111111
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
       GET db.test/rest/v1/preferences?select=value&key=eq.gallery.shown_models
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
       HEAD db.test/rest/v1/images?select=id&created_at=gt.2026-12-13T14:09:00.000Z
       HEAD db.test/rest/v1/images?select=id&status=eq.pending&attempted_at=gt.2026-12-13T13:55:00.000Z
       POST db.test/rest/v1/images?select=* {"id":"11111111-1111-4111-8111-111111111111","source":"chatjay","status":"pending","path":"authored","prompt_raw":"x","model":"gemini-3-1-flash-image","aspect_ratio":null,"resolution":"1K","output_format":"png","reference_images":null,"oneoff_reference":null,"conversation_id":null}
 list_recent_images
     → {"content":[{"type":"text","text":"{\"images\":[]}"}]}
       GET db.test/rest/v1/images?select=id,source,status,path,error,prompt_raw,prompt_rendered,model,aspect_ratio,resolution,cost,favourite,thumbnail_path,created_at,completed_at&order=created_at.desc&limit=10
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+kitchen_today
+    → {"content":[{"type":"text","text":"{\"today\":\"2026-12-13\",\"next_meal\":{\"when\":\"lunch\",\"date\":\"2026-12-13\",\"slot\":\"lunch\",\"planned\":null,\"ideas\":[]},\"this_week\":[{\"date\":\"2026-12-13\",\"day\":\"Sun\",\"lunch\":\"open\",\"dinner\":\"open\"}],\"still_to_eat\":[],\"carry_over\":[],\"eaten_today\":[],\"shopping_list\":0}"}]}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_suggest
+    → {"content":[{"type":"text","text":"{\"slot\":\"breakfast\",\"ideas\":[],\"note\":\"Nothing in the library can be made from what's available for that slot.\"}"}]}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_pantry
+    → {"content":[{"type":"text","text":"{\"view\":\"low\",\"count\":0,\"items\":[]}"}]}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_recipes
+    → {"content":[{"type":"text","text":"{\"filter\":\"all\",\"count\":0,\"recipes\":[]}"}]}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_log
+    → {"content":[{"type":"text","text":"Tool failed: slot is one of: breakfast, lunch, dinner, snack."}],"isError":true}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_plan
+    → {"content":[{"type":"text","text":"Tool failed: date must look like 2026-10-09."}],"isError":true}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_stock
+    → {"content":[{"type":"text","text":"Tool failed: receipt mode needs lines: [{ text, packs? }]."}],"isError":true}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_recipe_save
+    → {"content":[{"type":"text","text":"Tool failed: A recipe needs a name."}],"isError":true}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_product_save
+    → {"content":[{"type":"text","text":"Tool failed: Which item is this a pack of? Pass item."}],"isError":true}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+kitchen_list
+    → {"content":[{"type":"text","text":"{\"on_the_list\":{\"for_the_plan\":[],\"staples_running_low\":[],\"added_by_hand\":[]},\"home_assistant\":\"NOT in step — Couldn't reach Home Assistant: Home Assistant MCP endpoint answered 503: not here.\"}"}]}
+      GET db.test/rest/v1/kitchen_items?select=id,name,tracking,quantity,state,reorder_at,is_staple,is_basic,auto_list,unit_label,stock_set,archived_at&order=name.asc
+      GET db.test/rest/v1/kitchen_list?select=id,item_id,label,reason,detail,ha_uid,on_ha,done,created_at&order=created_at.asc
+      GET db.test/rest/v1/kitchen_log?select=id,eaten_on,slot,recipe_id,other_note,plan_id,source,created_at,items,plan_before&eaten_on=gte.2025-11-08&order=eaten_on.desc
+      GET db.test/rest/v1/kitchen_plan?select=id,date,slot,recipe_id,status,deferred_at,deferred_from,hold_until,created_at&or=(date.is.null,date.gte.2026-08-15)
+      GET db.test/rest/v1/kitchen_plan_extras?select=id,plan_id,item_id,qty,packs,product_id
+      GET db.test/rest/v1/kitchen_products?select=id,item_id,name,servings_per_pack,receipt_aliases&order=name.asc
+      GET db.test/rest/v1/kitchen_recipe_ingredients?select=recipe_id,item_id,amount,is_sprinkle
+      GET db.test/rest/v1/kitchen_recipes?select=id,name,spoons,minutes,slots,work_lunch,steps,notes,archived,kept_at,created_at&order=name.asc
+      GET db.test/rest/v1/preferences?select=key,value&key=like.keys.kept.%
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.kitchen.settings
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      POST ha-mcp.test/ {"jsonrpc":"2.0","id":13,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vale-os","version":"1.0"}}}
+wardrobe_pieces
+    → {"content":[{"type":"text","text":"{\"count\":0,\"pieces\":[]}"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+wardrobe_outfits
+    → {"content":[{"type":"text","text":"{\"count\":0,\"outfits\":[],\"note\":\"No outfits saved yet.\"}"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+wardrobe_suggest
+    → {"content":[{"type":"text","text":"{\"day\":{\"date\":\"2026-12-14\",\"date_words\":\"14 Dec\",\"place\":null,\"forecast\":null,\"band\":null,\"why\":\"No home place set in the Fuse Box — no forecast, so no band. (Alex sets it in the Fuse Box's Dressing Room section.)\",\"occasion\":\"home\",\"calendar\":[]},\"candidates\":{},\"nothing_for\":[\"top — nothing in the catalogue fits; say so, don't invent one\",\"bottom — nothing in the catalogue fits; say so, don't invent one\",\"loungewear — nothing in the catalogue fits; say so, don't invent one\"],\"left_out\":[\"shoes: a Home day — barefoot in the house (pass going_out if Alex's heading out)\"],\"note\":\"The Dressing Room is empty — nothin… (726 letters)
+      GET db.test/rest/v1/preferences?select=key,value&key=in.(wardrobe.place,wardrobe.bands)
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+      POST db.test/rest/v1/rpc/read_calendar {"start_date":"2026-12-14","end_date":"2026-12-14"}
+wardrobe_worn
+    → {"content":[{"type":"text","text":"Tool failed: Pass ids: a list of piece ids (or exact names)."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+wardrobe_tag
+    → {"content":[{"type":"text","text":"Tool failed: Pass ids: a list of piece ids (or exact names)."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+wardrobe_save_outfit
+    → {"content":[{"type":"text","text":"Tool failed: Pass ids: a list of piece ids (or exact names)."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+wardrobe_trips
+    → {"content":[{"type":"text","text":"{\"count\":0,\"trips\":[],\"note\":\"No trips yet.\"}"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.wardrobe.categories
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_trip_entries?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_trips?select=*&order=created_at.desc
+wardrobe_pack
+    → {"content":[{"type":"text","text":"Tool failed: No trip \"x\" — Alex hasn't made any trips yet."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_basics?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_trip_entries?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_trips?select=*&order=created_at.desc
+wardrobe_pack_suggest
+    → {"content":[{"type":"text","text":"Tool failed: No trip \"x\" — Alex hasn't made any trips yet."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_items?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_outfits?select=*&order=created_at.desc
+      GET db.test/rest/v1/wardrobe_trip_entries?select=*&order=position.asc
+      GET db.test/rest/v1/wardrobe_trips?select=*&order=created_at.desc
+wardrobe_basics
+    → {"content":[{"type":"text","text":"{\"drawer\":[],\"note\":\"The drawer is empty — Alex has not counted anything in yet.\"}"}]}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/wardrobe_basics?select=*&order=position.asc
+birthday_list
+    → {"content":[{"type":"text","text":"{\"today\":\"2026-12-13\",\"count\":0,\"birthdays\":[]}"}]}
+      GET db.test/rest/v1/birthdays?select=id,name,month,day,year,note
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+birthday_save
+    → {"content":[{"type":"text","text":"Tool failed: Adding one needs its date: YYYY-MM-DD, or MM-DD without the year."}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+noticeboard_pin
+    → {"content":[{"type":"text","text":"Tool failed: The note couldn't be pinned: JSON object requested, multiple (or no) rows returned"}],"isError":true}
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+      PATCH db.test/rest/v1/noticeboard_notes?unpinned_at=is.null&select=body {"unpinned_at":"2026-12-13T14:10:00.000Z"}
+      POST db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at {"body":"x","author":"chatjay","pinned_at":"2026-12-13T14:10:00.000Z"}
+noticeboard_read
+    → {"content":[{"type":"text","text":"{\"current\":null,\"history\":[]}"}]}
+      GET db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at&unpinned_at=is.null&order=pinned_at.desc&limit=1
+      GET db.test/rest/v1/noticeboard_notes?select=id,body,author,pinned_at,seen_at,unpinned_at&unpinned_at=not.is.null&order=pinned_at.desc&limit=5
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
+      GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
