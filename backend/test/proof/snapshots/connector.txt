@@ -1244,6 +1244,34 @@
 		"annotations": {
 			"readOnlyHint": true
 		}
+	},
+	{
+		"name": "memories_read",
+		"description": "Read what Robin, Alex's companion at home in Lantern House, remembers. Only the topics Alex chose to share are here: ask with none to look through all of them, newest first. Robin wrote these, so \"I\" in a memory is Robin, not you. They're private notes about Alex's life: use what helps with what Alex asked, and leave the rest unsaid. Reading only: nothing here can add, change or remove a memory.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"topic": {
+					"type": "string",
+					"enum": [
+						"health",
+						"people"
+					],
+					"description": "Optional: only memories filed under this."
+				},
+				"words": {
+					"type": "string",
+					"description": "Optional: only memories with all of these words in them. One or two plain words find more than a sentence."
+				},
+				"page": {
+					"type": "number",
+					"description": "Optional: 30 memories come at a time. 2 is the next 30, and so on."
+				}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true
+		}
 	}
 ]
 
@@ -1546,4 +1574,10 @@ noticeboard_read
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
+      GET db.test/rest/v1/rooms?select=name
+memories_read
+    → {"content":[{"type":"text","text":"{\"topics_shared\":[\"health\",\"people\"],\"memories\":[]}"}]}
+      GET db.test/rest/v1/memories?select=title,content,category,entry_date,updated_at&active=eq.true&type=in.(anchor,canon,daily,weekly)&category=in.(health,people)&order=updated_at.desc,id.asc&offset=0&limit=31
+      GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
+      GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name

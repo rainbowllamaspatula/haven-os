@@ -437,7 +437,7 @@ export async function listTools(env: Env, supabase: SupabaseClient | null, open:
 	]);
 	const list = [
 		...resolveIdentityDeep(TOOLS, profile),
-		...ROOM_TOOLS.filter(({ room }) => here.has(room.id)).map(({ tool }) => ({
+		...[...ROOM_TOOLS.filter(({ room }) => here.has(room.id)).map(({ tool }) => tool), ...(open?.tools ?? [])].map((tool) => ({
 			name: tool.name,
 			// The words the house's rooms fill in ({+name}), then the names.
 			description: resolveIdentityText(filled(HOUSE, tool.description), profile),
@@ -674,8 +674,9 @@ export async function handleMcp(
 				}
 				const found = ROOM_TOOLS.find((t) => t.tool.name === name);
 				// Shut, a flagged room's tools answer exactly like a tool that doesn't exist.
-				if (found && (await roomOpen(found.room, supabase))) {
-					const r = await found.tool.run(env, supabase, args, "chatjay");
+				const tool = found ? ((await roomOpen(found.room, supabase)) ? found.tool : undefined) : open?.tools.find((t) => t.name === name);
+				if (tool) {
+					const r = await tool.run(env, supabase, args, "chatjay");
 					if (typeof r === "string") return answer(toolText(r));
 					// Same eyes as the vosjay door, MCP dialect: thumbnails as real image content.
 					return answer({

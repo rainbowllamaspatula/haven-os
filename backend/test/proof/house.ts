@@ -30,7 +30,7 @@ export const BLOCK = {
 
 const SETTINGS: Record<string, unknown> = {
 	// The door is open, everything is ticked, and an app may change things (connect-door.ts).
-	"connect.settings": { on: true, change: true, rooms: ["kitchen", "wardrobe", "birthdays", "noticeboard", "gallery"], turn: "the-made-up-turn" },
+	"connect.settings": { on: true, change: true, rooms: ["kitchen", "wardrobe", "birthdays", "noticeboard", "gallery"], topics: ["health", "people"], turn: "the-made-up-turn" },
 	"identity.profile": PROFILE,
 	"identity.voice": { voice_id: "voice", model_id: "eleven_v3" },
 	"hearth.registry": { scene_lights: ["Lamp", "Shelf"], scenes: [{ name: "Film night", icon: "ti-movie", values: [30, 0] }, { name: "Reading", icon: "ti-book", values: [80, 40] }], goodnight: { light: "Lamp", brightness: 20 } },

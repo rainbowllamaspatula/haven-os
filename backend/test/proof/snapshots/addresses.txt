@@ -501,7 +501,7 @@ POST /api/fusebox/rooms/cellar/add
     → {"ok":false,"error":"There's no room called that."}
 GET /api/fusebox/connect
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"address":"https://haven.test/mcp","on":true,"change":true,"rooms":[{"id":"kitchen","name":"The Kitchen","icon":"ti-tools-kitchen-2","what":"Your recipes, what's in the cupboards, what you've eaten, the meal plan and the shopping list.","changes":"Log meals, plan them, save recipes, and change what's in and what's on the list.","shared":true},{"id":"wardrobe","name":"The Dressing Room","icon":"ti-hanger","what":"Your clothes, outfits and packing lists, with their pictures.","changes":"Save outfits, note what you wore, tag clothes, and change your packing lists.","shared":true},{"id":"birthdays","name":"Birthdays","icon":"ti-cake","what":"The people on your birthday list, their dat… (1162 letters)
+    → {"ok":true,"address":"https://haven.test/mcp","on":true,"change":true,"rooms":[{"id":"kitchen","name":"The Kitchen","icon":"ti-tools-kitchen-2","what":"Your recipes, what's in the cupboards, what you've eaten, the meal plan and the shopping list.","changes":"Log meals, plan them, save recipes, and change what's in and what's on the list.","shared":true},{"id":"wardrobe","name":"The Dressing Room","icon":"ti-hanger","what":"Your clothes, outfits and packing lists, with their pictures.","changes":"Save outfits, note what you wore, tag clothes, and change your packing lists.","shared":true},{"id":"birthdays","name":"Birthdays","icon":"ti-cake","what":"The people on your birthday list, their dat… (2390 letters)
       GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
@@ -510,11 +510,11 @@ POST /api/fusebox/connect/save
     → {"ok":false,"error":"That isn't how the door is set."}
 POST /api/fusebox/connect/disconnect
     outside 401, in the house 401, Fuse Box open 200
-    → {"ok":true,"address":"https://haven.test/mcp","on":true,"change":true,"rooms":[{"id":"kitchen","name":"The Kitchen","icon":"ti-tools-kitchen-2","what":"Your recipes, what's in the cupboards, what you've eaten, the meal plan and the shopping list.","changes":"Log meals, plan them, save recipes, and change what's in and what's on the list.","shared":true},{"id":"wardrobe","name":"The Dressing Room","icon":"ti-hanger","what":"Your clothes, outfits and packing lists, with their pictures.","changes":"Save outfits, note what you wore, tag clothes, and change your packing lists.","shared":true},{"id":"birthdays","name":"Birthdays","icon":"ti-cake","what":"The people on your birthday list, their dat… (1162 letters)
+    → {"ok":true,"address":"https://haven.test/mcp","on":true,"change":true,"rooms":[{"id":"kitchen","name":"The Kitchen","icon":"ti-tools-kitchen-2","what":"Your recipes, what's in the cupboards, what you've eaten, the meal plan and the shopping list.","changes":"Log meals, plan them, save recipes, and change what's in and what's on the list.","shared":true},{"id":"wardrobe","name":"The Dressing Room","icon":"ti-hanger","what":"Your clothes, outfits and packing lists, with their pictures.","changes":"Save outfits, note what you wore, tag clothes, and change your packing lists.","shared":true},{"id":"birthdays","name":"Birthdays","icon":"ti-cake","what":"The people on your birthday list, their dat… (2390 letters)
       GET db.test/rest/v1/preferences?select=value&key=eq.connect.settings
       GET db.test/rest/v1/preferences?select=value&key=eq.house.rooms_taken_out
       GET db.test/rest/v1/rooms?select=name
-      POST db.test/rest/v1/preferences?on_conflict=key {"key":"connect.settings","value":{"on":true,"change":true,"rooms":["kitchen","wardrobe","birthdays","noticeboard","gallery"],"turn":"11111111-1111-4111-8111-111111111111"},"updated_at":"2026-12-13T14:10:00.000Z"}
+      POST db.test/rest/v1/preferences?on_conflict=key {"key":"connect.settings","value":{"on":true,"change":true,"rooms":["kitchen","wardrobe","birthdays","noticeboard","gallery"],"topics":["health","people"],"turn":"11111111-1111-4111-8111-111111111111"},"updated_at":"2026-12-13T14:10:00.000Z"}
 GET /api/fusebox/waiting
     outside 401, in the house 401, Fuse Box open 200
     → {"ok":true,"waiting":[]}

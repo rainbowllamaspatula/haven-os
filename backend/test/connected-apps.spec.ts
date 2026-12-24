@@ -2,11 +2,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { SHAREABLE, connectDoor, disconnectAll, loadDoor, saveDoor } from "../src/connect-door";
+import { MEMORIES_READ, TOPICS } from "../src/connect-memories";
+import { CATEGORIES } from "../src/tools";
 import { mintFuseboxToken } from "../src/fusebox";
 import { mintToken } from "../src/auth";
 import { HOUSE as MANIFEST } from "../src/rooms";
 import { chatTools } from "../src/room-code";
-import { CALLBACK, PASSWORD, doorHouse } from "./door-house";
+import { CALLBACK, PASSWORD, doorHouse, type Memory } from "./door-house";
 
 const ALL = SHAREABLE.map((s) => s.id);
 const TURN = "the-first-turn";
@@ -42,7 +44,7 @@ describe("a door nobody has opened", () => {
 	});
 	it("starts shut, with nothing ticked and nothing to change", async () => {
 		await doorHouse();
-		expect(await loadDoor(db())).toEqual({ on: false, change: false, rooms: [], turn: "" });
+		expect(await loadDoor(db())).toEqual({ on: false, change: false, rooms: [], topics: [], turn: "" });
 	});
 	it("a switch without a turn isn't open: there'd be nothing to tell a good pass by", async () => {
 		const h = await doorHouse(set({ turn: "" }));
@@ -84,6 +86,10 @@ describe("coming in", () => {
 		expect(await (await h.page()).text()).toContain("It can look at: The Kitchen. It can change things there too.");
 		h.prefs.set("connect.settings", set({ rooms: [] })["connect.settings"]);
 		expect(await (await h.page()).text()).toContain("Nothing is shared with it yet.");
+		h.prefs.set("connect.settings", set({ rooms: [], topics: ["work", "health"], change: true })["connect.settings"]);
+		const memories = await (await h.page()).text();
+		expect(memories).toContain("It can read memories about: health and work. It can't change them.");
+		expect(memories).not.toContain("It can look at");
 	});
 
 	it("only Claude's own address gets an answer", async () => {
@@ -166,7 +172,7 @@ describe("what it's offered", () => {
 		const h = await doorHouse(set({ rooms: [] }));
 		const { access_token } = await h.signIn();
 		expect(await toolsOf(h, access_token)).toEqual([]);
-		for (const name of ["birthday_list", "generate_image", "recall_memories", "toString"]) {
+		for (const name of ["birthday_list", "generate_image", MEMORIES_READ, "enumerate_memories_by_category", "write_memory", "toString"]) {
 			expect((await h.rpc(access_token, "tools/call", { name, arguments: {} })).error).toEqual({ code: -32602, message: `Unknown tool "${name}"` });
 		}
 	});
@@ -239,6 +245,99 @@ describe("changing things, once the owner says so", () => {
 	});
 });
 
+describe("memories", () => {
+	const memory = (over: Partial<Memory>): Memory => ({ id: over.title ?? "m", title: "A title", content: "Some words.", type: "canon", category: "health", active: true, entry_date: null, updated_at: "2026-01-01T10:00:00Z", ...over });
+	const read = async (h: Awaited<ReturnType<typeof doorHouse>>, bearer: string, args: Record<string, unknown> = {}) => {
+		const text = (await h.rpc(bearer, "tools/call", { name: MEMORIES_READ, arguments: args })).result!.content![0].text;
+		return { text, titles: text.startsWith("{") ? (JSON.parse(text) as { memories: { title: string }[] }).memories.map((m) => m.title) : null };
+	};
+
+	it("the topics are the ones a memory can be filed under, each with its own words", () => {
+		expect(TOPICS.map((t) => t.id)).toEqual(CATEGORIES);
+		expect(new Set(TOPICS.map((t) => t.what)).size).toBe(TOPICS.length);
+	});
+
+	it("with every room ticked and no topic, there's no such tool and nothing asks for a memory", async () => {
+		const h = await doorHouse(set({ change: true }));
+		const { access_token } = await h.signIn();
+		expect((await toolsOf(h, access_token)).map((t) => t.name)).not.toContain(MEMORIES_READ);
+		expect((await h.rpc(access_token, "tools/call", { name: MEMORIES_READ, arguments: { topic: "health" } })).error!.message).toContain("Unknown tool");
+		expect(h.asked).toEqual([]);
+	});
+
+	it("only the ticked topics come out, and never what's archived, finished or roleplay", async () => {
+		const h = await doorHouse(set({ rooms: [], topics: ["health", "work"] }));
+		h.house.memories = [
+			memory({ title: "Sleeps badly", updated_at: "2026-01-03T10:00:00Z" }),
+			memory({ title: "The Monday shift", category: "work", type: "anchor", updated_at: "2026-01-02T10:00:00Z" }),
+			memory({ title: "A day", type: "daily", entry_date: "2025-12-31" }),
+			memory({ title: "Not ticked", category: "people" }),
+			memory({ title: "Archived", active: false }),
+			memory({ title: "Finished", type: "resolved" }),
+			memory({ title: "A scene", type: "roleplay" }),
+			memory({ title: "A kind nobody has decided on", type: "secret" }),
+		];
+		const { access_token } = await h.signIn();
+		const all = await read(h, access_token);
+		expect(all.titles).toEqual(["Sleeps badly", "The Monday shift", "A day"]);
+		expect(JSON.parse(all.text)).toEqual({
+			topics_shared: ["health", "work"],
+			memories: [
+				{ title: "Sleeps badly", memory: "Some words.", topic: "health", date: "2026-01-03" },
+				{ title: "The Monday shift", memory: "Some words.", topic: "work", date: "2026-01-02" },
+				{ title: "A day", memory: "Some words.", topic: "health", date: "2025-12-31" },
+			],
+		});
+		expect((await read(h, access_token, { topic: " Work " })).titles).toEqual(["The Monday shift"]);
+		expect((await read(h, access_token, { words: "monday" })).titles).toEqual(["The Monday shift"]);
+		expect((await read(h, access_token, { words: "monday badly" })).titles).toEqual([]);
+	});
+
+	it("asking for a topic that isn't ticked gets the ones that are, and the database is never asked", async () => {
+		const h = await doorHouse(set({ rooms: [], topics: ["health"] }));
+		h.house.memories = [memory({ title: "Not ticked", category: "people" })];
+		const { access_token } = await h.signIn();
+		for (const topic of ["people", "nonsense", "health,people", "health)"]) expect((await read(h, access_token, { topic })).text).toBe(`Nothing is shared under "${topic}". Shared: health.`);
+		expect(h.asked).toEqual([]);
+	});
+
+	it("whatever is asked, the question keeps to the ticked topics", async () => {
+		const h = await doorHouse(set({ rooms: [], topics: ["health"] }));
+		h.house.memories = [memory({ title: "Not ticked", category: "people" }), memory({ title: "Archived", active: false })];
+		const { access_token } = await h.signIn();
+		for (const args of [{ words: "*),category.eq.people,(title.ilike.*" }, { words: "ticked&category=in.(people)" }, { topic: ["people"] }, { topic: { toString: "people" } }, { category: "people", active: false }, { page: -4 }, { page: "x" }, { words: 7 }])
+			expect((await read(h, access_token, args)).titles, JSON.stringify(args)).toEqual([]);
+		for (const q of h.asked) {
+			expect([q.getAll("category"), q.getAll("active"), q.getAll("type")]).toEqual([["in.(health)"], ["eq.true"], ["in.(anchor,canon,daily,weekly)"]]);
+			for (const or of q.getAll("or")) expect(or).toMatch(/^\(title\.ilike\.\*[\p{L}\p{N}]+\*,content\.ilike\.\*[\p{L}\p{N}]+\*\)$/u);
+		}
+		expect(h.asked.length).toBe(8);
+	});
+
+	it("comes a page at a time", async () => {
+		const h = await doorHouse(set({ rooms: [], topics: ["health"] }));
+		h.house.memories = Array.from({ length: 31 }, (_, i) => memory({ id: String(i), title: `Number ${i}`, updated_at: new Date(Date.UTC(2026, 0, 1, 0, 60 - i)).toISOString() }));
+		const { access_token } = await h.signIn();
+		const first = await read(h, access_token);
+		expect([first.titles!.length, JSON.parse(first.text).more]).toEqual([30, "Ask for page 2."]);
+		const second = await read(h, access_token, { page: 2 });
+		expect([second.titles, JSON.parse(second.text).more]).toEqual([["Number 30"], undefined]);
+	});
+
+	it("is only ever a tool that looks, even where changes are allowed, and unticking takes it away at once", async () => {
+		const h = await doorHouse(set({ rooms: ["birthdays"], topics: ["health"], change: true }));
+		const { access_token } = await h.signIn();
+		const tool = (await toolsOf(h, access_token)).find((t) => t.name === MEMORIES_READ)!;
+		expect(tool.annotations!.readOnlyHint).toBe(true);
+		expect(JSON.stringify(tool)).not.toMatch(/people|\{user\}|\{companion\}/);
+		h.writes.length = 0;
+		await read(h, access_token);
+		expect(h.writes).toEqual([]);
+		await saveDoor(db(), { on: true, change: true, rooms: ["birthdays"], topics: [] });
+		expect((await toolsOf(h, access_token)).map((t) => t.name)).not.toContain(MEMORIES_READ);
+	});
+});
+
 describe("the Fuse Box page's side of it", () => {
 	const cookie = async (h: Awaited<ReturnType<typeof doorHouse>>) => {
 		const secret = (h.env as unknown as { SESSION_SECRET: string }).SESSION_SECRET;
@@ -249,11 +348,12 @@ describe("the Fuse Box page's side of it", () => {
 		const Cookie = await cookie(h);
 		const send = async (path: string, body?: unknown) => {
 			const res = await h.ask(`/api/fusebox/${path}`, { headers: { Cookie }, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }) });
-			return { status: res.status, said: (await res.json()) as { ok: boolean; on: boolean; address: string; rooms: { id: string; shared: boolean }[] } };
+			return { status: res.status, said: (await res.json()) as { ok: boolean; on: boolean; address: string; rooms: { id: string; shared: boolean }[]; topics: { id: string; shared: boolean }[] } };
 		};
 		const before = await send("connect");
 		expect(before.said).toMatchObject({ ok: true, on: false, change: false, address: "https://house.test/mcp" });
 		expect(before.said.rooms.map((r) => [r.id, r.shared])).toEqual(ALL.map((id) => [id, false]));
+		expect(before.said.topics.map((t) => [t.id, t.shared])).toEqual(CATEGORIES.map((id) => [id, false]));
 
 		const after = await send("connect/save", { on: true, change: false, rooms: ["kitchen"] });
 		expect(after.said.rooms.filter((r) => r.shared).map((r) => r.id)).toEqual(["kitchen"]);
@@ -266,7 +366,12 @@ describe("the Fuse Box page's side of it", () => {
 		expect((await send("connect/disconnect", {})).said).toMatchObject({ ok: true, on: true });
 		expect((await h.knock(access_token, "ping")).status).toBe(401);
 
-		for (const bad of [{}, { on: "yes", change: false, rooms: [] }, { on: true, change: false, rooms: ["cellar"] }, { on: true, change: false, rooms: [7] }]) expect((await send("connect/save", bad)).status).toBe(400);
+		expect((await send("connect/save", { on: true, change: false, rooms: [], topics: ["work"] })).said.topics.filter((t) => t.shared).map((t) => t.id)).toEqual(["work"]);
+		// A page from before there were topics leaves them as they were, and so does disconnecting.
+		await send("connect/save", { on: true, change: false, rooms: ["kitchen"] });
+		expect((await send("connect/disconnect", {})).said.topics.filter((t) => t.shared).map((t) => t.id)).toEqual(["work"]);
+
+		for (const bad of [{ on: true, change: false, rooms: [], topics: ["secrets"] }, { on: true, change: false, rooms: [], topics: "work" }, {}, { on: "yes", change: false, rooms: [] }, { on: true, change: false, rooms: ["cellar"] }, { on: true, change: false, rooms: [7] }]) expect((await send("connect/save", bad)).status).toBe(400);
 	});
 	it("a locked Fuse Box changes nothing", async () => {
 		const h = await doorHouse();

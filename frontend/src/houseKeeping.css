@@ -85,6 +85,16 @@
 .fusebox__switchrow input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--teal); }
 .fusebox__switchrow b { display: block; font-size: 14.5px; font-weight: 600; color: var(--tx); }
 .fusebox__switchrow small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--tx2); }
+.fusebox__topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
+.fusebox__house .fusebox__warn {
+  margin: 14px 0 6px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--amber);
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--tx);
+}
 .fusebox__address { min-width: 0; font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
 .fusebox__disconnect { margin-top: 14px; }
 
